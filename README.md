@@ -7,7 +7,9 @@ O repositório contém dois clientes da mesma demonstração.
 
 ## Publicar a web na Vercel
 
-Importe este repositório e configure **Root Directory** como `web`. Configure `DATABASE_URL` no projeto Vercel com a conexão do Postgres dedicado. Execute `npm run db:migrate` em `web/` com a mesma conexão antes da primeira demonstração. O build usa `npm run build`.
+Importe este repositório e configure **Root Directory** como `web`. Configure `DATABASE_URL` no projeto Vercel com a conexão do Postgres dedicado. O build usa `npm run build`.
+
+O GitHub Actions executa `npm run db:migrate` a cada push na `main`, usando o segredo `LINA_DATABASE_URL_POOLED`. O workflow também pode ser iniciado manualmente na aba Actions.
 
 ## Rodar o Android
 
