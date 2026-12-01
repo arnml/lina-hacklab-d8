@@ -13,6 +13,8 @@ O GitHub Actions executa `npm run db:migrate` a cada push na `main`, usando o se
 
 ## Rodar o Android
 
-Em `android/`, execute `npm ci`. Configure `EXPO_PUBLIC_API_URL` com a origem HTTPS da implantação web, sem `/api/demo`. Execute `npm run android` com um dispositivo Android ou emulador. A sessão de demonstração é guardada no armazenamento seguro do telefone e sua retomada pede desbloqueio do dispositivo quando a biometria estiver disponível.
+Em `android/`, execute `npm ci`. Copie `.env.example` para `.env` e configure `EXPO_PUBLIC_API_URL` com a origem HTTPS da implantação web, sem `/api/demo`. Execute `npm run android` com um dispositivo Android ou emulador. A sessão de demonstração é guardada no armazenamento seguro do telefone e sua retomada pede desbloqueio do dispositivo quando a biometria estiver disponível.
+
+Para usar o Android Studio, abra `android/android/` como projeto Gradle. O código da interface fica em `android/App.js`. O JavaScript é empacotado durante o build com a URL configurada em `android/.env`. Para testar com Metro, rode `npm start` em `android/` e execute o app no Android Studio.
 
 O Pix, o registro de cotas e o resgate continuam simulados. As duas interfaces usam os mesmos estados e pedidos do Postgres.
