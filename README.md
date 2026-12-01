@@ -1,15 +1,16 @@
 # Lina · Hacklab Glina D-8
 
-Demo responsiva do fluxo da Luiza Moya, com estado persistente no Neon. Login, Pix, registro de cotas e resgate são simulados. O Postgres guarda o histórico da sessão e determina o saldo.
+O repositório contém dois clientes da mesma demonstração.
 
-## Rodar
+- `web/` contém o Next.js responsivo, a API `/api/demo` e a persistência no Postgres.
+- `android/` contém o aplicativo Expo para Android. Ele chama a API pública do projeto web.
 
-1. Instale as dependências com `npm ci`.
-2. Configure `DATABASE_URL` em `.env.local` ou `.env` com a conexão do banco dedicado à Lina.
-3. Prepare a tabela com `npm run db:migrate`.
-4. Rode `npm run build` e `npm start -- --port 3108`.
-5. Em outro terminal, rode `npm run test:e2e`.
+## Publicar a web na Vercel
 
-Na demo, simule o pagamento e deixe o registro pendente para conferir a retomada pela carteira. Após consultar o registro, o recibo abre e o saldo é atualizado.
+Importe este repositório e configure **Root Directory** como `web`. Configure `DATABASE_URL` no projeto Vercel com a conexão do Postgres dedicado. Execute `npm run db:migrate` em `web/` com a mesma conexão antes da primeira demonstração. O build usa `npm run build`.
 
-Escopo e critérios. [Catálogo D-8, pp. 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22)
+## Rodar o Android
+
+Em `android/`, execute `npm ci`. Configure `EXPO_PUBLIC_API_URL` com a origem HTTPS da implantação web, sem `/api/demo`. Execute `npm run android` com um dispositivo Android ou emulador. A sessão de demonstração é guardada no armazenamento seguro do telefone e sua retomada pede desbloqueio do dispositivo quando a biometria estiver disponível.
+
+O Pix, o registro de cotas e o resgate continuam simulados. As duas interfaces usam os mesmos estados e pedidos do Postgres.

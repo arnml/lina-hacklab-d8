@@ -11,6 +11,9 @@ const transitions = {
 };
 
 function session(request) {
+  const authorization = request.headers.get("authorization");
+  const token = authorization?.startsWith("Bearer ") ? authorization.slice(7) : null;
+  if (token && uuid.test(token)) return token;
   const value = request.cookies.get(cookie)?.value;
   return value && uuid.test(value) ? value : null;
 }
@@ -34,7 +37,8 @@ export async function POST(request) {
   const current = session(request);
   if (body.action === "signIn") {
     const id = current ?? randomUUID();
-    const response = NextResponse.json(await wallet(id));
+    const nativeClient = request.headers.get("x-lina-client") === "android";
+    const response = NextResponse.json({ ...await wallet(id), ...(nativeClient ? { sessionToken: id } : {}) });
     response.cookies.set(cookie, id, { path: "/", httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", maxAge: 86400 });
     return response;
   }
