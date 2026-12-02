@@ -14,6 +14,11 @@ Há dois perfis prontos para a demonstração: Luiza Moya e sua pessoa de confia
 
 ## Como a compra funciona
 
+- **Escolha:** Luiza informa quantas cotas quer comprar e a Lina cria um pedido, inicialmente aguardando o Pix.
+- **Pagamento:** ela confirma o Pix simulado; o pedido passa para “Pix recebido”. Sem essa confirmação, nenhuma emissão é solicitada.
+- **Emissão:** Luiza continua o mesmo pedido e a API envia a transação para a Sepolia, onde o contrato ERC-20 emite as cotas para a carteira demonstrativa.
+- **Recibo e saldo:** após confirmar a transação, a Lina salva o hash, registra as cotas e mostra o recibo com link para conferência. O saldo só aumenta depois dessa confirmação.
+
 ```mermaid
 sequenceDiagram
     actor Luiza
@@ -39,8 +44,6 @@ sequenceDiagram
     API-->>App: Devolve recibo com link de conferência
 ```
 
-O saldo só aumenta depois que a emissão é confirmada. Sem confirmar o Pix, não há emissão.
-
 ## O que é real e o que é simulado
 
 - **Sepolia:** a compra de Luiza emite cotas ERC-20 de teste. [Conferir transação](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365).
@@ -55,7 +58,7 @@ O saldo só aumenta depois que a emissão é confirmada. Sem confirmar o Pix, n�
 | **Médio** | Emissão das cotas como ERC-20 na rede de teste, com recibo conferível. | Compra da Luiza demonstrada na Sepolia. |
 | **Difícil** | Transferência, limite diário, recuperação por pessoa de confiança e saga de resgate aparecem como jornadas simuladas. | Safe/passkeys, gás patrocinado, contas independentes e execução/verificação on-chain ainda não estão implementados. |
 
-O nível Difícil é uma direção do roadmap, não uma capacidade que estamos alegando como pronta. Consulte o [catálogo oficial D-8, páginas 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22) e o [ADR da conta inteligente e saga de resgate](web/docs/adr/0001-smart-account-and-redemption-saga.md).
+Além da compra com emissão verificável, a Lina apresenta jornadas de transferência, limite diário, recuperação por pessoa de confiança e resgate. Veja o que já funciona e os limites da demonstração em [Limitações](LIMITATIONS.md), com contexto no [catálogo oficial D-8, páginas 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22) e no [ADR da conta inteligente e saga de resgate](web/docs/adr/0001-smart-account-and-redemption-saga.md).
 
 ## Código e documentação
 
