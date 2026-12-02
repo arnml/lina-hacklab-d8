@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ORDER_STATE } from "../lib/orders.mjs";
+import { MIN_QUANTITY, ORDER_STATE } from "../lib/orders.mjs";
 import { PhonePreview } from "./phone-preview";
 import { fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
 import { Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, Wallet, Welcome } from "./screens";
@@ -29,18 +29,17 @@ const VIEW_BY_ORDER_STATE = {
 };
 
 const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY];
-const BACK_TARGETS = { [VIEW.PIX]: VIEW.OFFER, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
+const BACK_TARGETS = { [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
 const GUIDE_TIPS = {
   [VIEW.IDENTITY]: "Esta conta é de demonstração. A confirmação não cria uma passkey real.",
-  [VIEW.WALLET]: "O saldo só muda depois que a compra é registrada. Transferências e resgates usam o limite diário.",
+  [VIEW.WALLET]: "O saldo só muda depois que a compra é registrada.",
   [VIEW.OFFER]: "Escolha as cotas e gere um Pix fictício. Nenhuma cota entra no saldo antes do registro.",
   [VIEW.PIX]: "O pagamento é simulado. Sem confirmar o Pix, o pedido continua aguardando.",
   [VIEW.PROCESSING]: "Se a rede demorar, consulte o mesmo pedido. Não gere outro Pix.",
   [VIEW.RECEIPT]: "Este recibo mostra as cotas registradas e, no modo Sepolia, o link da transação.",
   [VIEW.REDEEM]: "Confira a quantidade, o valor estimado, o destino Pix e o limite restante.",
-  [VIEW.REDEEMED]: "Cada botão avança uma etapa persistida da saga de resgate simulada.",
+  [VIEW.REDEEMED]: "Acompanhe as etapas do mesmo pedido. O pagamento desta demonstração não é real.",
   [VIEW.TRANSFER]: "A transferência é imediata na simulação e consome o limite diário de saídas.",
-  [VIEW.TRANSFERRED]: "A pessoa de confiança recebe as cotas sem precisar aceitar o envio.",
 };
 
 export default function Lina() {
@@ -98,7 +97,7 @@ export default function Lina() {
   }
 
   function reviewRedeem() {
-    setRedeemQuantity(Math.min(wallet.balance, wallet.dailyLimit?.remaining ?? 5));
+    setRedeemQuantity(Math.max(MIN_QUANTITY, Math.min(wallet.balance, wallet.dailyLimit?.remaining ?? 5)));
     setRedemptionId(crypto.randomUUID());
     setView(VIEW.REDEEM);
   }
@@ -196,9 +195,18 @@ export default function Lina() {
       onCancel={goTo(VIEW.WELCOME)} onConfirm={() => act("signIn", VIEW.WALLET, { profileId: welcomeProfile })} />
   );
 
+  const guideText = view === VIEW.TRANSFERRED
+    ? `${wallet.profile?.id === "luiza" ? "A pessoa de confiança" : "Luiza Moya"} recebe as cotas sem precisar aceitar o envio.`
+    : view === VIEW.WALLET && wallet.chainMode === "sepolia"
+      ? "As compras da Luiza são registradas na Sepolia. Resgates e transferências não estão disponíveis neste modo."
+      : view === VIEW.WALLET && wallet.chainMode === "invalid"
+        ? "As ações estão indisponíveis enquanto a configuração da rede é corrigida."
+        : view === VIEW.WALLET
+          ? "O saldo só muda depois que a compra é registrada. Resgates e transferências usam o limite diário."
+          : GUIDE_TIPS[view] || "Use as duas contas para explorar a demonstração da Lina.";
   const guide = view !== VIEW.LOADING && !WELCOME_VIEWS.includes(view) && <section className={`guide-card${guideEnabled && !guideDismissed ? " active" : ""}`}>
     {guideEnabled && !guideDismissed
-      ? <><p>{GUIDE_TIPS[view] || "Use as duas contas para explorar a demonstração da Lina."}</p><div>
+      ? <><p>{guideText}</p><div>
           <button type="button" className="guide-dismiss" onClick={() => setGuideDismissed(true)}>Entendi</button>
           <button type="button" className="guide-disable" onClick={() => toggleGuide(false)}>Desligar guia</button>
         </div></>
@@ -211,6 +219,7 @@ export default function Lina() {
         {backTarget && <Button variant="back" aria-label="Voltar" onClick={goTo(backTarget)}>‹</Button>}
         <span>{screenTitle}</span>
       </header>}
+      {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
       {view === VIEW.LOADING && <p>Carregando…</p>}
       {isWelcome && <Welcome busy={busy} onContinue={profileId => {
         setWelcomeProfile(profileId);
@@ -223,24 +232,23 @@ export default function Lina() {
           onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={signOut} />
       )}
       {view === VIEW.OFFER && (
-        <Offer quantity={quantity} busy={busy} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />
+        <Offer quantity={quantity} chainMode={wallet.chainMode} busy={busy} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />
       )}
       {view === VIEW.PIX && order && (
         <Pix order={order} orderCode={orderCode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} onPay={() => act("pay", VIEW.PROCESSING)} />
       )}
       {view === VIEW.PROCESSING && order && (
-        <Processing order={order} busy={busy} onViewWallet={goTo(VIEW.WALLET)} onCheckRegistration={() => act("register", VIEW.RECEIPT)} />
+        <Processing order={order} chainMode={wallet.chainMode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} onCheckRegistration={() => act("register", VIEW.RECEIPT)} />
       )}
       {view === VIEW.RECEIPT && order && <Receipt order={order} orderCode={orderCode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
       {view === VIEW.REDEEM && (
-        <Redeem balance={wallet.balance} quantity={redeemQuantity} dailyLimit={wallet.dailyLimit} pixDestination={wallet.profile?.pixDestination ?? "Conta demonstrativa"}
+        <Redeem balance={wallet.balance} quantity={redeemQuantity} dailyLimit={wallet.dailyLimit} pixDestination={wallet.profile?.pixDestination ?? "Conta demonstrativa"} chainMode={wallet.chainMode}
           busy={busy} onQuantityChange={changeRedeemQuantity} onAuthorize={authorizeRedeem} />
       )}
-      {view === VIEW.REDEEMED && redemption && <RedemptionProgress redemption={redemption} busy={busy} onAdvance={advanceRedemption} onCancel={cancelCurrentRedemption} onViewWallet={goTo(VIEW.WALLET)} />}
-      {view === VIEW.TRANSFER && <Transfer balance={wallet.balance} quantity={transferQuantity} receiver={transferReceiver} dailyLimit={wallet.dailyLimit} busy={busy}
+      {view === VIEW.REDEEMED && redemption && <RedemptionProgress redemption={redemption} chainMode={wallet.chainMode} busy={busy} onAdvance={advanceRedemption} onCancel={cancelCurrentRedemption} onViewWallet={goTo(VIEW.WALLET)} />}
+      {view === VIEW.TRANSFER && <Transfer balance={wallet.balance} quantity={transferQuantity} receiver={transferReceiver} dailyLimit={wallet.dailyLimit} chainMode={wallet.chainMode} busy={busy}
         onQuantityChange={setTransferQuantity} onAuthorize={authorizeTransfer} />}
       {view === VIEW.TRANSFERRED && <Transferred quantity={transferQuantity} receiver={transferReceiver} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
-      {error && !dialog && <p role="alert">{error}</p>}
     </PhonePreview>
   );
 }

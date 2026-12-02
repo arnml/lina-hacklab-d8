@@ -24,6 +24,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
@@ -59,6 +60,7 @@ fun Heading(value: String, light: Boolean = false) =
         value, color = if (light) Color.White else Ink,
         fontSize = if (light) 44.sp else 32.sp, lineHeight = if (light) 50.sp else 39.sp,
         fontWeight = FontWeight.Bold,
+        modifier = Modifier.semantics { heading() },
     )
 
 @Composable
