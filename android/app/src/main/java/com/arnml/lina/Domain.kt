@@ -91,6 +91,7 @@ fun redemptionStatus(state: String) = when (state) {
     "pix_credited" -> "Pix liberado"
     "finalized" -> "Cotas finalizadas"
     "cancelled" -> "Cancelado"
+    "failed" -> "Não concluído; cotas devolvidas"
     else -> "Em andamento"
 }
 

@@ -431,18 +431,22 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-        RecoveryPanel(guardian, simulationAvailable)
+        RecoveryPanel(guardian, wallet.chainMode)
     }
 
     @Composable
-    private fun RecoveryPanel(guardian: Boolean, simulationAvailable: Boolean) {
+    private fun RecoveryPanel(guardian: Boolean, chainMode: String) {
         val recovery = wallet.recovery
         if (guardian && recovery == null) return
         Spacer(Modifier.height(24.dp))
         Subheading(if (guardian) "Pedido de recuperação" else "Perdeu acesso ao aparelho?")
         Spacer(Modifier.height(8.dp))
-        if (!simulationAvailable) {
-            Text("A recuperação ainda não está habilitada na Sepolia.", color = Muted)
+        if (chainMode != "simulation") {
+            Text(
+                if (chainMode == "sepolia") "A recuperação ainda não está habilitada na Sepolia."
+                else "A recuperação está indisponível porque a configuração da rede é inválida.",
+                color = Muted,
+            )
             return
         }
         when (recovery?.state) {
@@ -652,6 +656,7 @@ class MainActivity : FragmentActivity() {
     private fun RedeemedScreen(redemption: Redemption) {
         val finalized = redemption.state == "finalized"
         val cancelled = redemption.state == "cancelled"
+        val failed = redemption.state == "failed"
         val continueLabel = when (redemption.state) {
             "locked" -> "Conferir pedido"
             "verified" -> "Liberar Pix simulado"
@@ -661,22 +666,30 @@ class MainActivity : FragmentActivity() {
         Heading(when {
             finalized -> "Resgate concluído"
             cancelled -> "Resgate cancelado"
+            failed -> "Resgate não concluído"
             else -> "Resgate em andamento"
         })
         Intro(
             when {
                 finalized -> "O resgate simulado de ${shares(redemption.quantity)} e o pagamento foram registrados."
                 cancelled -> "As cotas foram devolvidas para sua carteira."
+                failed -> "A operação não foi concluída. As cotas foram devolvidas para sua carteira."
                 else -> "As cotas continuam reservadas. Retome a próxima etapa sem repetir o pagamento."
             },
         )
-        Detail("Valor estimado", redemptionValue(redemption.quantity))
-        Detail("Destino do Pix", redemption.pixDestination)
+        if (!cancelled && !failed) {
+            Detail("Valor estimado", redemptionValue(redemption.quantity))
+            Detail("Destino do Pix", redemption.pixDestination)
+        }
         Detail("Etapa", redemptionStatus(redemption.state))
-        if (wallet.chainMode != "simulation" && !finalized) {
+        if (wallet.chainMode != "simulation" && redemption.state in setOf("locked", "verified", "pix_credited")) {
             Card(tinted = true) {
-                Subheading("Resgate da simulação")
-                Text("Esta etapa não está habilitada na Sepolia.", color = Muted)
+                Subheading(if (wallet.chainMode == "sepolia") "Resgate da simulação" else "Resgate indisponível")
+                Text(
+                    if (wallet.chainMode == "sepolia") "Esta etapa não está habilitada na Sepolia."
+                    else "A configuração da rede está inválida. Tente novamente mais tarde.",
+                    color = Muted,
+                )
             }
         }
         if (continueLabel != null && wallet.chainMode == "simulation") {
