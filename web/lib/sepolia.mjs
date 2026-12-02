@@ -21,7 +21,7 @@ function config() {
     throw new Error("Emissão Sepolia indisponível: configure RPC, emissor, contrato, bloco de deploy e carteira demo.");
   }
   if (logBlockRange < 1n || logBlockRange > 5_000n) throw new Error("LINA_RPC_LOG_BLOCK_RANGE deve estar entre 1 e 5000.");
-  const account = privateKeyToAccount(privateKey);
+  const account = privateKeyToAccount(privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`);
   const transport = http(rpcUrl, { timeout: 20_000, retryCount: 1 });
   return {
     account,

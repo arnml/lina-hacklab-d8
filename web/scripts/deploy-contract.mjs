@@ -9,7 +9,7 @@ for (const file of [".env.local", ".env"]) if (existsSync(file)) loadEnvFile(fil
 const rpcUrl = process.env.LINA_SEPOLIA_RPC_URL;
 const privateKey = process.env.LINA_ISSUER_PRIVATE_KEY;
 if (!rpcUrl || !privateKey) throw new Error("Configure LINA_SEPOLIA_RPC_URL e LINA_ISSUER_PRIVATE_KEY.");
-const account = privateKeyToAccount(privateKey);
+const account = privateKeyToAccount(privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`);
 const artifact = JSON.parse(await readFile("contracts/artifacts/LinaShare.json", "utf8"));
 const transport = http(rpcUrl);
 const publicClient = createPublicClient({ chain: sepolia, transport });
