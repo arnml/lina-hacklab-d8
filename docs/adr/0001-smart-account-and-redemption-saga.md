@@ -6,7 +6,7 @@
 
 ## Contexto
 
-A entrega precisa ser fácil de testar no navegador, mas demonstrar uma jornada funcional em rede de teste e aproximar-se do nível Difícil do D-8. A Lina já tem uma aplicação web Next.js, uma API `/api/demo`, persistência em Postgres e um app Android nativo em Kotlin. Hoje, a compra, a emissão e o resgate continuam simulados; o teste HTTP existente cobre estados, repetição e concorrência no banco, mas ainda não prova integração on-chain. Consulte `web/README.md` e `web/scripts/verify.mjs` para o estado atual.
+A entrega precisa ser fácil de testar no navegador, mas demonstrar uma jornada funcional em rede de teste e aproximar-se do nível Difícil do D-8. A Lina já tem uma aplicação web Next.js, uma API `/api/demo`, persistência em Postgres e um app Android nativo em Kotlin. Em 2 de dezembro de 2026, a demo pública completou uma compra com Pix simulado e emissão ERC-20 real na Sepolia; o recibo foi conferido no Etherscan. O teste HTTP cobre estados, repetição e concorrência do banco, mas não prova por si só integração on-chain. Resgate continua fora da Sepolia. Consulte `web/README.md` e `web/scripts/verify.mjs` para o estado atual.
 
 O desafio exige emissão de cotas em rede de teste no nível Médio. O nível Difícil acrescenta conta inteligente com passkey e gás patrocinado, recuperação por guardiões, limite diário e um verificador que só libera pagamento simulado após validar eventos on-chain. Liquidação atômica é uma extensão além desses requisitos. Consulte o [catálogo D-8, páginas 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22) e o [contexto do projeto](../../../contexto-hacklab-glina-desafio-8.md), que fica no diretório pai deste repositório.
 
@@ -68,7 +68,7 @@ A UI distingue pedido em processamento, pagamento simulado liberado e cotas fina
 
 ## Ordem recomendada
 
-1. Fechar a compra web/API com emissão e recibo reais na Sepolia.
+1. **Concluído em 2 de dezembro de 2026:** compra web/API com emissão e recibo verificável na Sepolia.
 2. Integrar Safe/passkey e patrocínio ERC-4337 sem segredo de usuário no backend.
 3. Adicionar transferência, limite contratual, recuperação e verificador/saga de resgate.
 4. Conectar a experiência Android às mesmas duas contas e API; concluir testes e evidências.
@@ -84,13 +84,21 @@ A UI distingue pedido em processamento, pagamento simulado liberado e cotas fina
 
 ## Consequências e pendências para implementação
 
+### Estado de implementação em 2 de dezembro de 2026
+
+- **Implementado e demonstrado:** compra web de Luiza com Pix simulado, emissão ERC-20 idempotente na Sepolia, recibo com link verificável, persistência do hash e retomada do mesmo pedido após atraso de confirmação. A transação de prova está documentada em `web/README.md`.
+- **Ainda não implementado:** Safe/passkeys, contas independentes para Luiza e a pessoa de confiança, autorização pelo usuário, ERC-4337/paymaster, transferência on-chain, limite contratual ativo no deployment Sepolia, recuperação on-chain e saga de resgate on-chain. O Android usa biometria para desbloquear uma sessão local, não para autorizar uma transação.
+- **Perfis da demo:** Luiza e a pessoa de confiança são visões alternáveis dentro da mesma sessão do navegador; os dados continuam isolados entre sessões de visitantes. Não há duas sessões autenticadas ou duas contas independentes para a jornada de guardião.
+- **Modelo operacional atual:** uma chave operacional do emissor fica no ambiente do servidor e paga o gás de teste; a API emite para uma carteira demo fixa. A chave do usuário não é recebida porque a demo ainda não tem assinatura do usuário. Isso prova emissão em rede de teste, mas não autocustódia ou autorização por passkey.
+- **RPC:** o provedor configurado é Alchemy; no plano gratuito, `eth_getLogs` está limitado a intervalos de 10 blocos. Configurar `LINA_RPC_LOG_BLOCK_RANGE=10` e persistir o cursor de recuperação. Essa limitação pode variar conforme o plano/provedor.
+
 - O saldo de cotas deve reconciliar os eventos/estado do contrato; Postgres mantém pedidos Pix, pagamentos simulados, estados da saga, identidade demo e auditoria. Não tratar uma sessão bearer como assinatura de carteira.
 - A saga precisa de um orquestrador persistido, operações idempotentes e uma forma de retomar/reconciliar após reinício do servidor.
-- Ainda escolher o provedor concreto de RPC, bundler e paymaster e validar se as versões/deployments Safe passkey, ERC-4337 e recuperação selecionados são compatíveis na Sepolia.
+- Ainda escolher bundler e paymaster e validar se as versões/deployments Safe passkey, ERC-4337 e recuperação selecionados são compatíveis na Sepolia. O RPC atual é Alchemy; o plano gratuito limita `eth_getLogs` a dez blocos por consulta.
 - Fechar a estratégia de passkey de Luiza entre web e Android (credencial sincronizada ou nova credencial adicionada ao mesmo Safe por recuperação/owner management).
 - Definir a política de expiração off-chain da solicitação de recuperação e os estados exatos de compensação quando o crédito Pix simulado foi gravado, mas a finalização on-chain falha repetidamente.
 - A entrega pública continua sendo a web no navegador, sem cadastro nem instalação; o Android reforça a apresentação e a prova de aprovação nativa.
 
 ## Handoff para o próximo chat
 
-Trate as decisões deste ADR como aprovadas; não reabra as escolhas fechadas. Antes de editar, leia o `AGENTS.md` do diretório de trabalho, este ADR, `web/AGENTS.md`, `web/README.md` e o contexto do desafio linkado acima. Compare o ADR com o código atual, proteja os segredos de `.env` e comece pelo primeiro marco: compra web/API com emissão e recibo verificáveis na Sepolia. Trabalhe em fatias revisáveis e mantenha as pendências técnicas listadas acima visíveis.
+Trate as decisões arquiteturais deste ADR como aprovadas; não reabra as escolhas fechadas. Consulte a seção de estado de implementação antes de apresentar capacidades. O primeiro marco de compra Sepolia está concluído; priorize agora retomada previsível, saldo conciliado à rede, UX pública acessível e prova nos dois clientes. Proteja os segredos de `.env`, trabalhe em fatias revisáveis e mantenha as pendências técnicas listadas acima visíveis.

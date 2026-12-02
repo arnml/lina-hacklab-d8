@@ -23,9 +23,9 @@ export function Welcome({ busy, profileId, onProfileChange, onContinue }) {
     <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
     <div className="welcome-art"><Image className="mascot" src={lina} alt="" priority /></div>
     <h1>Bem-vinda</h1><p>Acompanhe suas cotas e resgates nesta conta de demonstração.</p>
-    <div className="profile-choice" aria-label="Escolha uma conta de demonstração">
-      <Button variant={profileId === "luiza" ? "profile-choice selected" : "profile-choice"} onClick={() => onProfileChange("luiza")}>Luiza Moya</Button>
-      <Button variant={profileId === "guardian" ? "profile-choice selected" : "profile-choice"} onClick={() => onProfileChange("guardian")}>Pessoa de confiança</Button>
+    <div className="profile-choice" role="group" aria-label="Escolha uma conta de demonstração">
+      <Button aria-pressed={profileId === "luiza"} variant={profileId === "luiza" ? "profile-choice selected" : "profile-choice"} onClick={() => onProfileChange("luiza")}>Luiza Moya</Button>
+      <Button aria-pressed={profileId === "guardian"} variant={profileId === "guardian" ? "profile-choice selected" : "profile-choice"} onClick={() => onProfileChange("guardian")}>Pessoa de confiança</Button>
     </div>
     <footer><Button disabled={busy} onClick={onContinue}>Continuar como {profileId === "luiza" ? "Luiza" : "pessoa de confiança"}</Button></footer>
   </>;
@@ -47,9 +47,9 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
       </Button>
     </div>
-    <Button variant="profile-switch" disabled={busy} onClick={() => onSwitchProfile(otherProfile)}>Alternar para {otherName}</Button>
-    <section className="balance"><span>Saldo de cotas</span><strong>{sharesLabel(balance)}</strong></section>
-    <section className="daily-limit"><strong>Limite diário de saídas</strong><span>{sharesLabel(dailyLimit?.remaining ?? 5)} restantes de 5</span><small>Transferências e resgates · reinicia à meia-noite de Brasília</small></section>
+    <Button variant="profile-switch" disabled={busy} onClick={() => onSwitchProfile(otherProfile)}>Alternar perfil demonstrativo para {otherName}</Button>
+    <section className="balance"><span>{wallet.chainMode === "sepolia" ? "Cotas registradas na Sepolia" : "Saldo de cotas"}</span><strong>{sharesLabel(balance)}</strong></section>
+    {simulationActionsAvailable && <section className="daily-limit"><strong>Limite diário de saídas</strong><span>{sharesLabel(dailyLimit?.remaining ?? 5)} restantes de 5</span><small>Transferências e resgates · reinicia à meia-noite de Brasília</small></section>}
     {!simulationActionsAvailable && <section className="card notice"><strong>Operações indisponíveis nesta rede</strong><p>Esta demo está conectada à Sepolia para registrar compras de Luiza. Compras da pessoa de confiança, transferências, resgates e recuperação ainda não estão habilitados nesta rede.</p></section>}
     {balance > 0 && <section className="wallet-content">
       <h2>Seus investimentos</h2>
@@ -166,7 +166,7 @@ export function Pix({ order, orderCode, busy, onViewWallet, onPay }) {
     <h1>Pague {purchaseValue(order.quantity)} com Pix</h1><p className="intro">Este pagamento é simulado.</p>
     <Detail label="Pedido">{orderCode}</Detail>
     <Detail label="Situação">Aguardando pagamento</Detail>
-    <section className="card mint notice"><strong>Pix Copia e Cola</strong><p>000201…6304</p></section>
+    <section className="card mint notice"><strong>Pagamento demonstrativo</strong><p>Nenhum Pix real será enviado. Para continuar a simulação, confirme o pagamento abaixo.</p></section>
     <footer>
       <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Ver pedido na carteira</Button>
       <Button disabled={busy} onClick={onPay}>Simular pagamento</Button>
@@ -177,7 +177,7 @@ export function Pix({ order, orderCode, busy, onViewWallet, onPay }) {
 export function Processing({ order, busy, onViewWallet, onCheckRegistration }) {
   return <>
     <h1>Pix recebido</h1><p className="intro">Recebemos {purchaseValue(order.quantity)}. Estamos registrando {sharesLabel(order.quantity)}.</p>
-    <section className="card order-status">
+    <section className="card order-status" role="status" aria-live="polite">
       <div><strong>Pagamento</strong><span>Confirmado</span></div>
       <div><strong>Registro das cotas</strong><span>Em andamento</span></div>
     </section>
@@ -201,7 +201,7 @@ export function Receipt({ order, orderCode, busy, onViewWallet }) {
   </>;
 }
 
-export function Redeem({ balance, quantity, dailyLimit, busy, onQuantityChange, onAuthorize }) {
+export function Redeem({ balance, quantity, dailyLimit, pixDestination, busy, onQuantityChange, onAuthorize }) {
   return <>
     <h1>Revise seu resgate</h1><p className="intro">Escolha a quantidade e confira o valor estimado e a conta que vai receber.</p>
     <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>Você tem {sharesLabel(balance)} para resgatar</p>
@@ -213,7 +213,7 @@ export function Redeem({ balance, quantity, dailyLimit, busy, onQuantityChange, 
     </section>
     <Detail label="Você resgata">{sharesLabel(quantity)}</Detail>
     <Detail label="Valor estimado">{redemptionValue(quantity)}</Detail>
-    <Detail label="Destino do Pix">Luiza Moya ••42</Detail>
+    <Detail label="Destino do Pix">{pixDestination}</Detail>
     <Detail label="Limite restante depois">{sharesLabel(Math.max(0, (dailyLimit?.remaining ?? 5) - quantity))}</Detail>
     {dailyLimit?.remaining === 0 && <p className="limit-exhausted">Você já usou o limite de saídas de hoje.</p>}
     <Detail label="Prazo">Até 1 dia útil</Detail>

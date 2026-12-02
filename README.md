@@ -25,7 +25,7 @@ Abra `android/` no Android Studio, com JDK 21 e Android SDK 37, e execute o mód
 
 O design da jornada (arquivos `.fig` e plugin do Figma) fica em `design/`.
 
-Pix, registro, transferências, resgates e recuperação são demonstrativos. Web e Android usam a mesma API, com estado por sessão no Postgres. A biometria do Android só desbloqueia a sessão local salva no aparelho; ainda não é uma passkey que autoriza uma conta Safe ou transações on-chain. [Fluxo e validação da demo](web/README.md)
+O Pix é simulado. Na demo pública, a compra de cotas da Luiza é emitida como ERC-20 na Sepolia; transferências, resgates e recuperação continuam simulados e ficam desabilitados nesse modo. Web e Android usam a mesma API, com estado por sessão no Postgres. A biometria do Android só desbloqueia a sessão local salva no aparelho; ainda não é uma passkey que autoriza uma conta Safe ou transações on-chain. [Fluxo e validação da demo](web/README.md)
 
 ## Uso de IA
 

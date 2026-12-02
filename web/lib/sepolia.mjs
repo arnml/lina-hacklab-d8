@@ -69,7 +69,9 @@ async function findOrderLog(client, orderKey, recipient, amount) {
   // Restart a complete bounded scan after reaching a safe head, and retain 20 blocks of overlap
   // so an RPC node that indexed the contract state before its logs cannot skip the mint event.
   if (cursor > safeHead) cursor = client.fromBlock;
-  for (let page = 0; page < 2 && cursor <= safeHead; page++) {
+  // Scan enough small pages to reach a freshly mined transaction in one retry.
+  // Free Alchemy RPC plans cap eth_getLogs requests at a 10-block range.
+  for (let page = 0; page < 12 && cursor <= safeHead; page++) {
     const { logs, end } = await getLogPage(client, orderKey, cursor, endOfRange(maxRange, safeHead, cursor));
     const event = logs.find(log => log.args.recipient?.toLowerCase() === recipient.toLowerCase() && log.args.quantity === amount);
     if (event) return { event, nextCursor: cursor };
@@ -110,13 +112,12 @@ export async function issueOrderOnSepolia(orderId, quantity, { existingHash, sub
     try {
       return await receiptForHash(client, existingHash, args);
     } catch (error) {
-      const issued = await client.publicClient.readContract({ address: client.contractAddress, abi, functionName: "issuedOrders", args: [orderKey] }).catch(() => false);
-      if (issued) {
-        return recoverReceipt(client, orderKey, amount, args, onRecoveryCursor);
-      }
       const receipt = await client.publicClient.getTransactionReceipt({ hash: existingHash }).catch(() => null);
+      if (receipt?.status === "success") return eventFromReceipt(receipt, args);
       if (receipt?.status === "reverted") await onBroadcast(null);
-      else if (!receipt && (!submittedAt || Date.now() - new Date(submittedAt).getTime() > 120_000)) {
+      const issued = await client.publicClient.readContract({ address: client.contractAddress, abi, functionName: "issuedOrders", args: [orderKey] }).catch(() => false);
+      if (issued) return recoverReceipt(client, orderKey, amount, args, onRecoveryCursor);
+      if (!receipt && (!submittedAt || Date.now() - new Date(submittedAt).getTime() > 120_000)) {
         const transaction = await client.publicClient.getTransaction({ hash: existingHash }).catch(() => null);
         if (!transaction) {
           await onBroadcast(null);
@@ -153,21 +154,25 @@ export async function issueOrderOnSepolia(orderId, quantity, { existingHash, sub
     throw new Error("O emissor está sem ETH de teste suficiente para pagar esta emissão e manter a reserva.");
   }
 
+  if (recoveryCursor === null || recoveryCursor === undefined) {
+    client.recoveryCursor = await client.publicClient.getBlockNumber();
+    await onRecoveryCursor(client.recoveryCursor);
+  }
+
   let hash;
   try {
     hash = await client.walletClient.writeContract({ address: client.contractAddress, abi, functionName: "mintOrder", args: [orderKey, client.recipient, amount] });
     await onBroadcast(hash);
     return await receiptForHash(client, hash, args);
   } catch (error) {
-    // A prior request may have mined while this request timed out or hit the unique-order guard.
-    const nowIssued = await client.publicClient.readContract({ address: client.contractAddress, abi, functionName: "issuedOrders", args: [orderKey] }).catch(() => false);
-    if (nowIssued) {
-      return recoverReceipt(client, orderKey, amount, args, onRecoveryCursor);
-    }
     if (hash) {
       const receipt = await client.publicClient.getTransactionReceipt({ hash }).catch(() => null);
+      if (receipt?.status === "success") return eventFromReceipt(receipt, args);
       if (receipt?.status === "reverted") await onBroadcast(null);
     }
+    // A prior request may have mined while its response was lost.
+    const nowIssued = await client.publicClient.readContract({ address: client.contractAddress, abi, functionName: "issuedOrders", args: [orderKey] }).catch(() => false);
+    if (nowIssued) return recoverReceipt(client, orderKey, amount, args, onRecoveryCursor);
     throw error;
   }
 }

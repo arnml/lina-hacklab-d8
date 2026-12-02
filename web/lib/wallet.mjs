@@ -68,27 +68,39 @@ export async function getWallet(sessionId) {
   const identityId = await identityForSession(sessionId);
   let chainMode = "simulation";
   try { if (sepoliaEnabled()) chainMode = "sepolia"; } catch { chainMode = "invalid"; }
+  const includeSimulatedActivity = chainMode !== "sepolia";
   const [orders, redemptions, transfers, [spend], [recovery]] = await sql.transaction([
     sql`SELECT id, quantity, state, chain_tx_hash AS "chainTxHash" FROM lina_demo_orders
-      WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state <> 'redeemed' ORDER BY created_at DESC, id`,
+      WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state <> 'redeemed'
+        AND (${includeSimulatedActivity} OR state <> 'registered' OR chain_tx_hash IS NOT NULL)
+      ORDER BY created_at DESC, id`,
     sql`SELECT id, quantity, state, value_brl AS "valueBrl", pix_destination AS "pixDestination", credited_at AS "creditedAt", created_at AS "createdAt"
-      FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} ORDER BY created_at DESC, id`,
+      FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
+        AND ${includeSimulatedActivity} ORDER BY created_at DESC, id`,
     sql`SELECT id, from_identity AS "fromIdentity", to_identity AS "toIdentity", quantity, created_at AS "createdAt"
-      FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND (from_identity = ${identityId} OR to_identity = ${identityId}) AND state = 'completed'
+      FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND (from_identity = ${identityId} OR to_identity = ${identityId})
+        AND state = 'completed' AND ${includeSimulatedActivity}
       ORDER BY created_at DESC, id`,
     sql`SELECT
-      (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'registered')
-      + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND to_identity = ${identityId} AND state = 'completed')
-      - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed')
-      - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')) AS balance,
+      (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
+        AND state = 'registered' AND (${includeSimulatedActivity} OR chain_tx_hash IS NOT NULL))
+      + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND to_identity = ${identityId}
+        AND state = 'completed' AND ${includeSimulatedActivity})
+      - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId}
+        AND state = 'completed' AND ${includeSimulatedActivity})
+      - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
+        AND state NOT IN ('cancelled', 'failed') AND ${includeSimulatedActivity}) AS balance,
       (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed'
+        AND ${includeSimulatedActivity}
         AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'))
       + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')
+        AND ${includeSimulatedActivity}
         AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')) AS daily_spent`,
     sql`SELECT id, owner_identity AS "ownerIdentity", guardian_identity AS "guardianIdentity", device_label AS "deviceLabel",
         CASE WHEN expires_at <= now() AND state IN ('waiting_guardian', 'waiting_delay') THEN 'expired' ELSE state END AS state,
         created_at AS "createdAt", execute_at AS "executeAt", expires_at AS "expiresAt"
       FROM lina_demo_recovery_requests WHERE session_id = ${sessionId}::uuid AND (owner_identity = ${identityId} OR guardian_identity = ${identityId})
+        AND ${includeSimulatedActivity}
       ORDER BY created_at DESC LIMIT 1`,
   ]);
   const profile = PROFILES[identityId];
@@ -205,6 +217,13 @@ export async function registerOrder(sessionId, orderId) {
       });
     } catch (error) {
       if (error?.code === "CHAIN_DEMO_SOLD_OUT") return { ok: false, status: 410, error: "A demonstração chegou ao limite de cotas disponíveis. Não tente pagar este pedido novamente." };
+      const safeCode = Number.isInteger(error?.code)
+        ? error.code
+        : typeof error?.code === "string" && /^[A-Z0-9_-]{1,80}$/.test(error.code) ? error.code : "UNCLASSIFIED";
+      console.error("Lina Sepolia registration failed", { name: error?.name || "Error", code: safeCode });
+      if (error?.code === "CHAIN_RECOVERY_PENDING") {
+        return { ok: false, status: 503, error: "As cotas estão sendo confirmadas na rede. Aguarde alguns segundos e consulte este mesmo pedido novamente; não pague outra vez." };
+      }
       return { ok: false, status: 503, error: "Não foi possível concluir o registro agora. Seu pedido foi mantido; consulte novamente sem pagar outra vez." };
     } finally {
       await releaseIssuerLock(sql, lockToken);

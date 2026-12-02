@@ -2,7 +2,7 @@
 
 Este diretório é a raiz do projeto Next.js na Vercel. Configure **Root Directory** como `web` ao importar o repositório.
 
-Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login e Pix são simulados. Por padrão, a emissão também usa o modo de demonstração atual; com `LINA_CHAIN_MODE=sepolia`, as cotas são emitidas por um contrato ERC-20 na Sepolia e o saldo só é creditado depois de validar o recibo on-chain. O Postgres guarda os pedidos e o hash da emissão.
+Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login e Pix são simulados. A demo pública usa `LINA_CHAIN_MODE=sepolia`: depois da confirmação simulada do Pix, um contrato ERC-20 emite as cotas na Sepolia e a API só credita o saldo após validar o recibo on-chain. Em desenvolvimento, `simulation` continua disponível como fallback. O Postgres guarda os pedidos e o hash da emissão.
 
 ## Rodar
 
@@ -20,7 +20,7 @@ Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login
 
 ## Emissão na Sepolia
 
-O primeiro marco on-chain cobre emissão de compra. O contrato `contracts/LinaShare.sol` cria cotas fictícias ERC-20 e impede emitir duas vezes para o mesmo ID de pedido. O modo simulado segue como padrão para a demo pública; use `LINA_CHAIN_MODE=sepolia` somente após configurar as variáveis abaixo no ambiente de execução.
+O primeiro marco on-chain cobre emissão de compra. O contrato `contracts/LinaShare.sol` cria cotas fictícias ERC-20 e impede emitir duas vezes para o mesmo ID de pedido. A compra pública já foi demonstrada na Sepolia em 2 de dezembro de 2026; use `LINA_CHAIN_MODE=sepolia` após configurar as variáveis abaixo no ambiente de execução.
 
 1. Configure `LINA_SEPOLIA_RPC_URL` e `LINA_ISSUER_PRIVATE_KEY` no `.env.local`. A chave é do emissor operacional do token e deve conter apenas ETH de teste. Nunca use chave de produção ou adicione o arquivo `.env` ao Git.
 2. Rode `npm run chain:deploy`. O comando compila e publica o contrato na Sepolia e imprime o endereço, bloco e hash da transação.
@@ -29,15 +29,16 @@ O primeiro marco on-chain cobre emissão de compra. O contrato `contracts/LinaSh
 
 Cada pedido vira uma chave única on-chain derivada do UUID. A API só marca as cotas como registradas depois de confirmar o recibo, o evento do contrato, a carteira e a quantidade. Se a resposta da API se perder depois da mineração, consultar de novo recupera o evento original e não emite novamente. O recibo inclui o link para o Etherscan Sepolia.
 
-O contrato limita a emissão total a 100 cotas fictícias. Antes de gerar o Pix, a API consulta o saldo de emissão da rede e reserva as cotas de pedidos em andamento; ao atingir o teto, informa que a demonstração esgotou as cotas. Para reabrir a emissão, publique um novo contrato e atualize endereço e bloco de deploy. Cada sessão pode criar até cinco pedidos ativos; um Pix aguardando há mais de uma hora expira e não pode ser confirmado. O backend serializa operações do emissor com uma trava persistente no Postgres. O hash da transação é salvo após o envio e antes de esperar a confirmação. A recuperação do hash usa páginas de logs limitadas; ajuste `LINA_RPC_LOG_BLOCK_RANGE` ao limite do provedor (valor inicial: 100 blocos). Configure `LINA_ISSUER_MIN_BALANCE_WEI` para preservar uma reserva de ETH de teste além do custo estimado da transação.
+O contrato limita a emissão total a 100 cotas fictícias. Antes de gerar o Pix, a API consulta o saldo de emissão da rede e reserva as cotas de pedidos em andamento; ao atingir o teto, informa que a demonstração esgotou as cotas. Para reabrir a emissão, publique um novo contrato e atualize endereço e bloco de deploy. Cada sessão pode criar até cinco pedidos ativos; um Pix aguardando há mais de uma hora expira e não pode ser confirmado. O backend serializa operações do emissor com uma trava persistente no Postgres. O hash da transação é salvo após o envio e antes de esperar a confirmação. A recuperação do hash consulta primeiro o recibo conhecido; se o backend perdeu o hash, retoma a busca por evento em páginas persistidas. O plano gratuito RPC da Alchemy aceita buscas `eth_getLogs` de até 10 blocos; configure `LINA_RPC_LOG_BLOCK_RANGE=10` ou use o limite documentado do seu provedor. Configure `LINA_ISSUER_MIN_BALANCE_WEI` para preservar uma reserva de ETH de teste além do custo estimado da transação.
 
-O modo Sepolia atual cobre apenas emissão de compra para uma carteira demo fixa com chave operacional. Transferências, resgates e recuperação continuam simulados no modo `simulation` e retornam indisponível no modo `sepolia`. O limite diário está aplicado no contrato ERC-20 atualizado, mas ainda não há contas Safe por perfil, passkeys, ERC-4337/paymaster, transferência on-chain, módulo de recuperação ou saga de resgate on-chain. O contrato precisa ser redeployado para incluir a regra de limite.
+O modo Sepolia atual cobre apenas emissão de compra para uma carteira demo fixa com chave operacional. Transferências, resgates e recuperação continuam simulados no modo `simulation` e retornam indisponível no modo `sepolia`. O código-fonte ERC-20 já define um limite diário, mas o contrato Sepolia atualmente configurado não tem essa função: será preciso publicar uma nova versão e atualizar endereço e bloco antes de afirmar que o limite é aplicado on-chain. Ainda não há contas Safe por perfil, passkeys, ERC-4337/paymaster, transferência on-chain, módulo de recuperação ou saga de resgate on-chain.
 
 Os dados de compra, saldo e resgate ficam isolados por sessão do navegador. Alternar entre Luiza e a pessoa de confiança é apenas uma conveniência de demonstração, sem credenciais independentes; não use esses perfis como carteira privada. A ADR 0001 exige Safe e passkeys independentes antes de tratar essas identidades como contas autenticadas.
 
 ## Validação
 
-- Em 2 de dezembro de 2026, o Playwright percorreu a compra sem confirmação de Pix, a confirmação simulada, o estado de registro e o recibo. A cota só entrou no saldo depois do registro. A build de produção passou.
+- Em 2 de dezembro de 2026, o Playwright percorreu uma compra na demo pública em modo Sepolia: Pix simulado, emissão ERC-20, recibo e transação verificável no Etherscan. A transação de prova é `0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365`.
+- A primeira emissão teve confirmação de rede atrasada; a consulta repetida do mesmo pedido recuperou o recibo sem pagar de novo nem emitir outra cota. O plano gratuito do RPC limita a busca de eventos a dez blocos; a recuperação agora lê o recibo por hash e percorre mais páginas por tentativa.
 - A execução local validou também a alternância de perfil e o limite exibido. Ela não valida Safe/passkey, conta independente por visitante, transferência em Sepolia nem saga on-chain.
 - O script HTTP cobre idempotência de emissão e estados anteriores; os testes de falha de RPC, rollback, concorrência on-chain, resgate e recuperação descritos na ADR ainda precisam ser implementados e executados. [Script de validação](scripts/verify.mjs)
 

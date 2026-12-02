@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -546,7 +547,10 @@ class MainActivity : FragmentActivity() {
         Intro("Este pagamento é simulado.")
         Detail("Pedido", order.code)
         Detail("Situação", "Aguardando pagamento")
-        Card(tinted = true) { Subheading("Pix Copia e Cola"); Text("000201…6304") }
+        Card(tinted = true) {
+            Subheading("Pagamento demonstrativo")
+            Text("Nenhum Pix real será enviado. Para continuar a simulação, confirme o pagamento abaixo.", color = Muted)
+        }
         Spacer(Modifier.height(30.dp))
         Action("Ver pedido na carteira", ActionStyle.Outline) { view = Screen.WALLET }
         Action("Simular pagamento") { request("pay", Screen.PROCESSING) }
@@ -564,11 +568,16 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun ReceiptScreen(order: Order) {
+        val uriHandler = LocalUriHandler.current
         Heading("Você recebeu ${shares(order.quantity)}")
         Spacer(Modifier.height(24.dp))
         Detail("Pedido", order.code)
         Detail("Você pagou", purchaseValue(order.quantity))
         Detail("Investimento", "Cotas Tesouro EUA")
+        order.chainTxHash?.let { hash ->
+            Spacer(Modifier.height(12.dp))
+            Action("Conferir transação na Sepolia") { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
+        }
         Spacer(Modifier.height(30.dp))
         Action("Ver minhas cotas") { view = Screen.WALLET }
     }

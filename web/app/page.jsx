@@ -230,7 +230,8 @@ export default function Lina() {
       )}
       {view === VIEW.RECEIPT && order && <Receipt order={order} orderCode={orderCode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
       {view === VIEW.REDEEM && (
-        <Redeem balance={wallet.balance} quantity={redeemQuantity} dailyLimit={wallet.dailyLimit} busy={busy} onQuantityChange={changeRedeemQuantity} onAuthorize={authorizeRedeem} />
+        <Redeem balance={wallet.balance} quantity={redeemQuantity} dailyLimit={wallet.dailyLimit} pixDestination={wallet.profile?.pixDestination ?? "Conta demonstrativa"}
+          busy={busy} onQuantityChange={changeRedeemQuantity} onAuthorize={authorizeRedeem} />
       )}
       {view === VIEW.REDEEMED && redemption && <RedemptionProgress redemption={redemption} busy={busy} onAdvance={advanceRedemption} onCancel={cancelCurrentRedemption} onViewWallet={goTo(VIEW.WALLET)} />}
       {view === VIEW.TRANSFER && <Transfer balance={wallet.balance} quantity={transferQuantity} receiver={transferReceiver} dailyLimit={wallet.dailyLimit} busy={busy}
