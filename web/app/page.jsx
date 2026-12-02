@@ -196,7 +196,7 @@ export default function Lina() {
       onCancel={goTo(VIEW.WELCOME)} onConfirm={() => act("signIn", VIEW.WALLET, { profileId: welcomeProfile })} />
   );
 
-  const guide = view !== VIEW.LOADING && <section className={`guide-card${guideEnabled && !guideDismissed ? " active" : ""}`}>
+  const guide = view !== VIEW.LOADING && !WELCOME_VIEWS.includes(view) && <section className={`guide-card${guideEnabled && !guideDismissed ? " active" : ""}`}>
     {guideEnabled && !guideDismissed
       ? <><p>{GUIDE_TIPS[view] || "Use as duas contas para explorar a demonstração da Lina."}</p><div>
           <button type="button" className="guide-dismiss" onClick={() => setGuideDismissed(true)}>Entendi</button>
@@ -212,7 +212,10 @@ export default function Lina() {
         <span>{screenTitle}</span>
       </header>}
       {view === VIEW.LOADING && <p>Carregando…</p>}
-      {isWelcome && <Welcome busy={busy} profileId={welcomeProfile} onProfileChange={setWelcomeProfile} onContinue={goTo(VIEW.IDENTITY)} />}
+      {isWelcome && <Welcome busy={busy} onContinue={profileId => {
+        setWelcomeProfile(profileId);
+        setView(VIEW.IDENTITY);
+      }} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
           onOpenRedemption={openRedemption} onSwitchProfile={switchProfile} onStartRecovery={startRecovery}

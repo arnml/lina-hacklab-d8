@@ -6,7 +6,7 @@
 [![API E2E](https://img.shields.io/badge/API%20E2E-passou%20%28simulation%29%20%7C%2002--12--2026-168b75)](web/README.md#validacao)
 [![Stack](https://img.shields.io/badge/stack-Next.js%20%7C%20Kotlin%20%7C%20Postgres%20%7C%20Sepolia-174d42)](web/README.md)
 
-A Lina demonstra **do Pix à cota em 60 segundos**: uma compra simples, com emissão de cotas verificável na Ethereum Sepolia.
+A Lina responde ao desafio **“Do Pix à cota em 60 segundos”** com uma compra simples e emissão de cotas verificável na Ethereum Sepolia.
 
 **[Abrir a demo web](https://linahacklabd8.vercel.app/)** · [Baixar o app Android](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk)
 
@@ -46,6 +46,16 @@ O saldo só aumenta depois que a emissão é confirmada. Sem confirmar o Pix, n�
 - **Sepolia:** a compra de Luiza emite cotas ERC-20 de teste. [Conferir transação](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365).
 - **Simulação:** Pix, transferências, resgates e recuperação. Essas ações não movimentam tokens nem dinheiro real.
 - **Android:** a biometria desbloqueia a sessão salva no aparelho; ainda não é uma passkey para autorizar transações.
+
+## Cobertura do D-8 por nível
+
+| Nível | O que a banca consegue ver | Situação |
+|---|---|---|
+| **Fácil** | Demo sem cadastro, compra com Pix simulado, estados do pedido e recibo; revisão do resgate em português. | Fluxo navegável na web e no Android. |
+| **Médio** | Emissão das cotas como ERC-20 na rede de teste, com recibo conferível. | Compra da Luiza demonstrada na Sepolia. |
+| **Difícil** | Transferência, limite diário, recuperação por pessoa de confiança e saga de resgate aparecem como jornadas simuladas. | Safe/passkeys, gás patrocinado, contas independentes e execução/verificação on-chain ainda não estão implementados. |
+
+O nível Difícil é uma direção do roadmap, não uma capacidade que estamos alegando como pronta. Consulte o [catálogo oficial D-8, páginas 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22) e o [ADR da conta inteligente e saga de resgate](web/docs/adr/0001-smart-account-and-redemption-saga.md).
 
 ## Código e documentação
 

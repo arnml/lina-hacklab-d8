@@ -18,16 +18,15 @@ export function Button({ variant = "", children, ...props }) {
   return <button type="button" className={variant} {...props}>{children}</button>;
 }
 
-export function Welcome({ busy, profileId, onProfileChange, onContinue }) {
+export function Welcome({ busy, onContinue }) {
   return <>
     <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
     <div className="welcome-art"><Image className="mascot" src={lina} alt="" priority /></div>
-    <h1>Bem-vinda</h1><p>Escolha um dos dois perfis prontos para conhecer a demonstração.</p>
-    <div className="profile-choice" role="group" aria-label="Escolha uma conta de demonstração">
-      <Button aria-pressed={profileId === "luiza"} variant={profileId === "luiza" ? "profile-choice selected" : "profile-choice"} onClick={() => onProfileChange("luiza")}>Luiza Moya</Button>
-      <Button aria-pressed={profileId === "guardian"} variant={profileId === "guardian" ? "profile-choice selected" : "profile-choice"} onClick={() => onProfileChange("guardian")}>Pessoa de confiança</Button>
+    <h1>Bem-vinda</h1><p>Escolha uma conta demonstrativa. Sem cadastro.</p>
+    <div className="profile-choice" role="group" aria-label="Entrar em uma conta demonstrativa">
+      <Button variant="login-option" disabled={busy} onClick={() => onContinue("luiza")}>Continuar como Luiza Moya</Button>
+      <Button variant="login-option" disabled={busy} onClick={() => onContinue("guardian")}>Continuar como pessoa de confiança</Button>
     </div>
-    <footer><Button disabled={busy} onClick={onContinue}>Continuar como {profileId === "luiza" ? "Luiza" : "pessoa de confiança"}</Button></footer>
   </>;
 }
 
