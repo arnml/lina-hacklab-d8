@@ -15,6 +15,29 @@ body { margin: 0; }
   padding: 20px;
   background: radial-gradient(ellipse at 50% 28%, #f4f6f0 0, #e9efeb 54%, #dce7e0 100%);
 }
+.android-download {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 11px 16px 11px 11px;
+  border: 1px solid #d3e1d9;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 12px 32px #20383024, 0 3px 8px #20383014;
+  color: #174d42;
+  text-decoration: none;
+}
+.android-download:hover { border-color: #698478; background: #f5faf7; }
+.android-download:focus-visible { outline: 3px solid #174d42; outline-offset: 3px; }
+.android-download-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 13px; background: #e0f1e8; font-size: 26px; font-weight: 700; line-height: 1; }
+.android-download-copy { display: grid; gap: 2px; }
+.android-download-copy strong { font-size: 15px; line-height: 19px; }
+.android-download-copy small { font-size: 13px; line-height: 17px; color: #4d5f62; }
 .device {
   --screen: #fafaf7;
   --screen-ink: #172a29;
@@ -194,6 +217,10 @@ button:disabled { cursor: default; opacity: .5; }
   .device { width: 413px; height: 872px; zoom: min(1, calc(max(580px, 100dvh - 40px) / 872px)); }
 }
 @media (max-width: 500px) {
+  .android-download { top: calc(12px + env(safe-area-inset-top)); right: 12px; bottom: auto; min-height: 48px; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 13px; }
+  .android-download-icon { width: 34px; height: 34px; border-radius: 9px; font-size: 20px; }
+  .android-download-copy strong { font-size: 12px; line-height: 15px; }
+  .android-download-copy small { font-size: 10px; line-height: 13px; }
   .preview { display: block; padding: 0; background: #fafaf7; }
   .device { width: 100%; height: auto; zoom: 1; padding: 0; border: 0; border-radius: 0; background: var(--screen); box-shadow: none; }
   .device-screen { height: auto; border-radius: 0; overflow: visible; }
