@@ -127,11 +127,13 @@ export function Processing({ order, busy, onViewWallet, onCheckRegistration }) {
 }
 
 export function Receipt({ order, orderCode, busy, onViewWallet }) {
+  const transactionUrl = order.chainTxHash ? `https://sepolia.etherscan.io/tx/${order.chainTxHash}` : null;
   return <>
     <h1 className="heading-alone">Você recebeu {sharesLabel(order.quantity)}</h1>
     <Detail label="Pedido">{orderCode}</Detail>
     <Detail label="Você pagou">{purchaseValue(order.quantity)}</Detail>
     <Detail label="Investimento">Cotas Tesouro EUA</Detail>
+    {transactionUrl && <p className="chain-receipt">Registro na Sepolia: <a href={transactionUrl} target="_blank" rel="noreferrer">conferir transação</a></p>}
     <footer><Button disabled={busy} onClick={onViewWallet}>Ver minhas cotas</Button></footer>
   </>;
 }

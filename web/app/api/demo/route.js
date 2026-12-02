@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
 import { clearSessionCookie, isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
-import { advanceOrder, createOrder, EMPTY_WALLET, getWallet, redeemShares } from "../../../lib/wallet.mjs";
+import { advanceOrder, createOrder, EMPTY_WALLET, getWallet, redeemShares, registerOrder } from "../../../lib/wallet.mjs";
 
 const fail = (error, status) => NextResponse.json({ error }, { status });
 
@@ -46,7 +46,9 @@ export async function POST(request) {
   }
 
   if (Object.hasOwn(TRANSITIONS, action) && isUuid(orderId)) {
-    const result = await advanceOrder(sessionId, orderId, action);
+    const result = action === "register"
+      ? await registerOrder(sessionId, orderId)
+      : await advanceOrder(sessionId, orderId, action);
     if (!result.ok) return fail(result.error, result.status);
     return NextResponse.json({ ...await getWallet(sessionId), orderId });
   }

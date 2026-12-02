@@ -2,7 +2,7 @@
 
 Este diretório é a raiz do projeto Next.js na Vercel. Configure **Root Directory** como `web` ao importar o repositório.
 
-Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login, Pix, registro de cotas e resgate são simulados. O Postgres guarda compras e resgates por sessão e determina o saldo.
+Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login e Pix são simulados. Por padrão, a emissão também usa o modo de demonstração atual; com `LINA_CHAIN_MODE=sepolia`, as cotas são emitidas por um contrato ERC-20 na Sepolia e o saldo só é creditado depois de validar o recibo on-chain. O Postgres guarda os pedidos e o hash da emissão.
 
 ## Rodar
 
@@ -17,6 +17,19 @@ Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login
 1. Em uma sessão nova, entre como Luiza Moya, escolha duas cotas do Tesouro dos EUA e gere o Pix. Volte à carteira para ver o pedido aguardando confirmação e abra o mesmo pedido para simular o pagamento.
 2. Com o Pix recebido, confira que o saldo ainda é zero. Consulte o registro para receber as cotas e abrir o recibo da compra. Se a rede cair antes da consulta, restabeleça a conexão e retome o mesmo pedido pela carteira.
 3. Selecione **Resgatar cotas**. É possível resgatar de uma cota até o saldo disponível. Revise a quantidade, o valor estimado e o destino do Pix antes de autorizar. Em um resgate parcial, o restante permanece na carteira. O recibo da compra e o comprovante do resgate ficam disponíveis no histórico.
+
+## Emissão na Sepolia
+
+O primeiro marco on-chain cobre emissão de compra. O contrato `contracts/LinaShare.sol` cria cotas fictícias ERC-20 e impede emitir duas vezes para o mesmo ID de pedido. O modo simulado segue como padrão para a demo pública; use `LINA_CHAIN_MODE=sepolia` somente após configurar as variáveis abaixo no ambiente de execução.
+
+1. Configure `LINA_SEPOLIA_RPC_URL` e `LINA_ISSUER_PRIVATE_KEY` no `.env.local`. A chave é do emissor operacional do token e deve conter apenas ETH de teste. Nunca use chave de produção ou adicione o arquivo `.env` ao Git.
+2. Rode `npm run chain:deploy`. O comando compila e publica o contrato na Sepolia e imprime o endereço, bloco e hash da transação.
+3. Configure `LINA_SHARE_CONTRACT_ADDRESS` e `LINA_CONTRACT_DEPLOY_BLOCK` com o endereço e bloco informados pelo deploy, além de `LINA_DEMO_WALLET_ADDRESS` com a carteira demo destinatária.
+4. Rode `npm run db:migrate` para adicionar o hash da transação ao registro de pedidos e defina `LINA_CHAIN_MODE=sepolia`.
+
+Cada pedido vira uma chave única on-chain derivada do UUID. A API só marca as cotas como registradas depois de confirmar o recibo, o evento do contrato, a carteira e a quantidade. Se a resposta da API se perder depois da mineração, consultar de novo recupera o evento original e não emite novamente. O recibo inclui o link para o Etherscan Sepolia.
+
+Esta fatia ainda usa uma carteira demo fixa e uma chave operacional com permissão de emissão. Ela não implementa Safe, passkey, ERC-4337/paymaster, transferência, limite diário, recuperação nem saga de resgate; esses são os marcos seguintes do ADR 0001.
 
 ## Validação
 

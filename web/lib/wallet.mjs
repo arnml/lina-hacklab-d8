@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { database } from "./db.mjs";
 import { ORDER_STATE, TRANSITIONS } from "./orders.mjs";
+import { issueOrderOnSepolia, sepoliaEnabled } from "./sepolia.mjs";
 
 export const EMPTY_WALLET = Object.freeze({ signedIn: false, balance: 0, orders: [], redemptions: [] });
 
@@ -13,7 +14,7 @@ const total = rows => rows.reduce((sum, row) => sum + row.quantity, 0);
 export async function getWallet(sessionId) {
   const sql = database();
   const [orders, redemptions] = await sql.transaction([
-    sql`SELECT id, quantity, state FROM lina_demo_orders
+    sql`SELECT id, quantity, state, chain_tx_hash AS "chainTxHash" FROM lina_demo_orders
       WHERE session_id = ${sessionId}::uuid AND state <> 'redeemed' ORDER BY created_at DESC, id`,
     sql`SELECT id, quantity FROM lina_demo_redemptions
       WHERE session_id = ${sessionId}::uuid ORDER BY created_at DESC, id`,
@@ -52,6 +53,28 @@ export async function advanceOrder(sessionId, orderId, action) {
   const paidEarlier = action === "pay" && order.state === ORDER_STATE.REGISTERED;
   if (alreadyApplied || paidEarlier) return { ok: true };
   return { ok: false, status: 409, error: "Etapa ainda indisponível." };
+}
+
+/** Confirms the Pix order only after its share issuance is complete. */
+export async function registerOrder(sessionId, orderId) {
+  const sql = database();
+  const [order] = await sql`SELECT id, quantity, state, chain_tx_hash AS "chainTxHash"
+    FROM lina_demo_orders WHERE id = ${orderId}::uuid AND session_id = ${sessionId}::uuid`;
+  if (!order) return { ok: false, status: 404, error: "Pedido indisponível." };
+  if (order.state === ORDER_STATE.REGISTERED) return { ok: true, chainTxHash: order.chainTxHash };
+  if (order.state !== ORDER_STATE.PIX_RECEIVED) return { ok: false, status: 409, error: "Etapa ainda indisponível." };
+
+  let chainTxHash = null;
+  if (sepoliaEnabled()) chainTxHash = await issueOrderOnSepolia(orderId, order.quantity);
+  const [updated] = await sql`UPDATE lina_demo_orders SET state = ${ORDER_STATE.REGISTERED}, chain_tx_hash = ${chainTxHash}
+    WHERE id = ${orderId}::uuid AND session_id = ${sessionId}::uuid AND state = ${ORDER_STATE.PIX_RECEIVED}
+    RETURNING chain_tx_hash AS "chainTxHash"`;
+  if (updated) return { ok: true, chainTxHash: updated.chainTxHash };
+
+  const [current] = await sql`SELECT state, chain_tx_hash AS "chainTxHash" FROM lina_demo_orders
+    WHERE id = ${orderId}::uuid AND session_id = ${sessionId}::uuid`;
+  if (current?.state === ORDER_STATE.REGISTERED) return { ok: true, chainTxHash: current.chainTxHash };
+  return { ok: false, status: 409, error: "O pedido mudou enquanto as cotas eram registradas. Tente consultar novamente." };
 }
 
 /**
