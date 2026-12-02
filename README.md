@@ -1,10 +1,16 @@
 # Lina · Hacklab Glina D-8
 
+[![Build web](https://github.com/arnml/lina-hacklab-d8/actions/workflows/web-build.yml/badge.svg?branch=main)](https://github.com/arnml/lina-hacklab-d8/actions/workflows/web-build.yml)
+[![Build Android](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml/badge.svg?branch=main)](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml)
+[![Sepolia](https://img.shields.io/badge/Sepolia-emiss%C3%A3o%20demonstrada-627eea)](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365)
+[![API E2E](https://img.shields.io/badge/API%20E2E-passou%20%28simulation%29%20%7C%2002--12--2026-168b75)](web/README.md#validacao)
+[![Stack](https://img.shields.io/badge/stack-Next.js%20%7C%20Kotlin%20%7C%20Postgres%20%7C%20Sepolia-174d42)](web/README.md)
+
 A Lina é uma carteira fictícia criada para o desafio D-8 do Hacklab Glina 2026, “Do Pix à cota em 60 segundos”.
 
 Abra a demo no navegador e selecione **Continuar como Luiza Moya**. A conta de demonstração está pronta para uso. [Abrir a Lina](https://linahacklabd8.vercel.app/)
 
-- `web/` contém o Next.js responsivo, a API `/api/demo` e a persistência no Postgres.
+- `web/` contém o Next.js responsivo, a API `/api/demo` e a persistência no Postgres (Neon).
 - `android/` contém o aplicativo Android nativo em Kotlin e Jetpack Compose. Ele chama a API pública do projeto web.
 
 ## Publicar a web na Vercel
@@ -25,7 +31,7 @@ Abra `android/` no Android Studio, com JDK 21 e Android SDK 37, e execute o mód
 
 O design da jornada (arquivos `.fig` e plugin do Figma) fica em `design/`.
 
-O Pix é simulado. Na demo pública, a compra de cotas da Luiza é emitida como ERC-20 na Sepolia; transferências, resgates e recuperação continuam simulados e ficam desabilitados nesse modo. Web e Android usam a mesma API, com estado por sessão no Postgres. A biometria do Android só desbloqueia a sessão local salva no aparelho; ainda não é uma passkey que autoriza uma conta Safe ou transações on-chain. [Fluxo e validação da demo](web/README.md)
+O Pix é simulado. Na demo pública, a compra de cotas da Luiza é emitida como ERC-20 na Sepolia; transferências, resgates e recuperação podem ser explorados, mas são simulações e não movimentam tokens na rede. Há dois perfis pré-configurados: Luiza e a pessoa de confiança. A troca entre eles é uma conveniência da demonstração, não são contas autenticadas independentes. Web e Android usam a mesma API, com estado por sessão no Postgres. A biometria do Android só desbloqueia a sessão local salva no aparelho; ainda não é uma passkey que autoriza uma conta Safe ou transações on-chain. [Fluxo e validação da demo](web/README.md)
 
 ## Uso de IA
 

@@ -22,7 +22,7 @@ export function Welcome({ busy, profileId, onProfileChange, onContinue }) {
   return <>
     <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
     <div className="welcome-art"><Image className="mascot" src={lina} alt="" priority /></div>
-    <h1>Bem-vinda</h1><p>Acompanhe suas cotas e resgates nesta conta de demonstração.</p>
+    <h1>Bem-vinda</h1><p>Escolha um dos dois perfis prontos para conhecer a demonstração.</p>
     <div className="profile-choice" role="group" aria-label="Escolha uma conta de demonstração">
       <Button aria-pressed={profileId === "luiza"} variant={profileId === "luiza" ? "profile-choice selected" : "profile-choice"} onClick={() => onProfileChange("luiza")}>Luiza Moya</Button>
       <Button aria-pressed={profileId === "guardian"} variant={profileId === "guardian" ? "profile-choice selected" : "profile-choice"} onClick={() => onProfileChange("guardian")}>Pessoa de confiança</Button>
@@ -33,7 +33,7 @@ export function Welcome({ busy, profileId, onProfileChange, onContinue }) {
 
 export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onReviewTransfer, onOpenRedemption, onSwitchProfile, onStartRecovery, onApproveRecovery, onCancelRecovery, onCompleteRecovery, onSignOut }) {
   const { balance, orders, redemptions, transfers = [], profile, dailyLimit, recovery } = wallet;
-  const simulationActionsAvailable = wallet.chainMode === "simulation";
+  const isSepolia = wallet.chainMode === "sepolia";
   const otherProfile = profile?.id === "luiza" ? "guardian" : "luiza";
   const otherName = otherProfile === "guardian" ? "Pessoa de confiança" : "Luiza Moya";
   const withState = (...states) => orders.filter(order => states.includes(order.state));
@@ -49,16 +49,17 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
     </div>
     <Button variant="profile-switch" disabled={busy} onClick={() => onSwitchProfile(otherProfile)}>Alternar perfil demonstrativo para {otherName}</Button>
     <section className="balance"><span>{wallet.chainMode === "sepolia" ? "Cotas registradas na Sepolia" : "Saldo de cotas"}</span><strong>{sharesLabel(balance)}</strong></section>
-    {simulationActionsAvailable && <section className="daily-limit"><strong>Limite diário de saídas</strong><span>{sharesLabel(dailyLimit?.remaining ?? 5)} restantes de 5</span><small>Transferências e resgates · reinicia à meia-noite de Brasília</small></section>}
-    {!simulationActionsAvailable && <section className="card notice"><strong>Operações indisponíveis nesta rede</strong><p>Esta demo está conectada à Sepolia para registrar compras de Luiza. Compras da pessoa de confiança, transferências, resgates e recuperação ainda não estão habilitados nesta rede.</p></section>}
+    <section className="daily-limit"><strong>Limite diário de saídas</strong><span>{sharesLabel(dailyLimit?.remaining ?? 5)} restantes de 5</span><small>Transferências e resgates simulados · reinicia à meia-noite de Brasília</small></section>
+    {isSepolia && <section className="card notice"><strong>O que acontece na testnet</strong><p>A compra de Luiza registra cotas na Sepolia. Transferências, resgates e recuperação podem ser explorados nesta demonstração, mas são simulados e não movimentam tokens na rede.</p></section>}
+    {wallet.chainMode === "invalid" && <section className="card notice"><strong>Registro de compras indisponível</strong><p>A configuração da rede precisa ser corrigida. Você ainda pode explorar transferências e resgates simulados.</p></section>}
     {balance > 0 && <section className="wallet-content">
       <h2>Seus investimentos</h2>
       <div className="card holding">
         <h3>Cotas Tesouro EUA</h3>
         <Detail label="Valor investido">{purchaseValue(balance)}</Detail>
         <Detail label="Valor atual estimado">{redemptionValue(balance)}</Detail>
-        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining || !simulationActionsAvailable} onClick={onReviewTransfer}>Transferir cotas para {otherName}</Button>
-        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining || !simulationActionsAvailable} onClick={onReviewRedeem}>Resgatar cotas</Button>
+        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining} onClick={onReviewTransfer}>Transferir cotas para {otherName}</Button>
+        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining} onClick={onReviewRedeem}>Resgatar cotas</Button>
       </div>
     </section>}
     {registered.length > 0 && <section className="wallet-content">
@@ -81,7 +82,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
       <h2>Resgates e pagamentos</h2>
       <div className="button-list">
         {redemptions.map(item => (
-          <Button key={item.id} variant="secondary" disabled={busy || !simulationActionsAvailable} onClick={() => onOpenRedemption(item)}>Ver resgate · {sharesLabel(item.quantity)} · {REDEMPTION_STATUS[item.state] || "Conferir etapa"}</Button>
+          <Button key={item.id} variant="secondary" disabled={busy} onClick={() => onOpenRedemption(item)}>Ver resgate · {sharesLabel(item.quantity)} · {REDEMPTION_STATUS[item.state] || "Conferir etapa"}</Button>
         ))}
       </div>
     </section>}
@@ -95,17 +96,17 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
     {profile?.id === "luiza" && <section className="wallet-content recovery-card">
       <h2>Perdeu acesso ao aparelho?</h2>
       {!recovery || ["completed", "cancelled", "expired"].includes(recovery.state)
-        ? <><p>A pessoa de confiança pode aprovar a recuperação da mesma carteira.</p>{simulationActionsAvailable && <Button variant="secondary" disabled={busy} onClick={onStartRecovery}>Iniciar recuperação</Button>}</>
-        : <RecoveryStatus recovery={recovery} busy={busy || !simulationActionsAvailable} onCancel={onCancelRecovery} onComplete={onCompleteRecovery} />}
+        ? <><p>A pessoa de confiança pode aprovar a recuperação simulada desta conta.</p><Button variant="secondary" disabled={busy} onClick={onStartRecovery}>Iniciar recuperação</Button></>
+        : <RecoveryStatus recovery={recovery} busy={busy} onCancel={onCancelRecovery} onComplete={onCompleteRecovery} />}
     </section>}
     {profile?.id === "guardian" && recovery?.state === "waiting_guardian" && <section className="card recovery-card">
       <h2>Pedido de recuperação</h2><p>Luiza solicitou acesso em outro aparelho: {recovery.deviceLabel}.</p>
-      <Button disabled={busy || !simulationActionsAvailable} onClick={onApproveRecovery}>Aprovar na simulação</Button>
+      <Button disabled={busy} onClick={onApproveRecovery}>Aprovar recuperação simulada</Button>
     </section>}
     {profile?.id === "guardian" && recovery?.state === "waiting_delay" && <section className="card recovery-card">
       <h2>Recuperação aprovada</h2><p>A janela de segurança está ativa. Luiza ainda pode cancelar o pedido.</p>
     </section>}
-    <footer><Button disabled={busy || (profile?.id === "guardian" && !simulationActionsAvailable)} onClick={onInvest}>Investir</Button></footer>
+    <footer><Button disabled={busy || (profile?.id === "guardian" && isSepolia)} onClick={onInvest}>{profile?.id === "guardian" && isSepolia ? "Compra disponível no perfil de Luiza" : "Investir"}</Button></footer>
   </>;
 }
 

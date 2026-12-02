@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +71,8 @@ class MainActivity : FragmentActivity() {
     private var transferQuantity by mutableIntStateOf(Pricing.MIN_QUANTITY)
     private var transferId by mutableStateOf<String?>(null)
     private var welcomeProfile by mutableStateOf("luiza")
+    private var guideEnabled by mutableStateOf(true)
+    private var guideDismissed by mutableStateOf(false)
     private var busy by mutableStateOf(false)
     private var error by mutableStateOf("")
     private var token: String? = null
@@ -81,6 +84,7 @@ class MainActivity : FragmentActivity() {
         val statusColor = android.graphics.Color.rgb(16, 61, 53)
         window.statusBarColor = statusColor
         window.navigationBarColor = statusColor
+        guideEnabled = getPreferences(MODE_PRIVATE).getBoolean("guide_enabled", true)
         setContent { MaterialTheme { App() } }
         if (tokenStore.exists()) unlock()
     }
@@ -227,6 +231,7 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun App() {
+        LaunchedEffect(view) { guideDismissed = false }
         val welcome = view in WELCOME_SCREENS
         val order = wallet.orders.find { it.id == orderId }
         val redemption = wallet.redemptions.find { it.id == redemptionId }
@@ -247,7 +252,9 @@ class MainActivity : FragmentActivity() {
                 }
             } else {
                 Text(screenTitle(order), color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(16.dp))
+                GuideTip(view)
+                Spacer(Modifier.height(16.dp))
                 when (view) {
                     Screen.WALLET -> WalletScreen()
                     Screen.OFFER -> OfferScreen()
@@ -266,6 +273,40 @@ class MainActivity : FragmentActivity() {
                 Text(error, color = if (welcome) Mint else ErrorRed)
             }
             if (busy) Text("Aguarde…", color = if (welcome) Mint else Muted)
+        }
+    }
+
+    @Composable
+    private fun GuideTip(screen: Screen) {
+        val tip = when (screen) {
+            Screen.WALLET -> "O saldo só muda depois que a compra é registrada. No modo público, resgates e transferências são simulados."
+            Screen.OFFER -> "Escolha a quantidade. O Pix é fictício e nenhuma cota entra no saldo antes do registro."
+            Screen.PIX -> "Sem confirmar o Pix, o pedido continua aguardando e nenhuma cota é emitida."
+            Screen.PROCESSING -> "Se a rede demorar, consulte este mesmo pedido. Não gere outro Pix."
+            Screen.RECEIPT -> "O recibo mostra o que foi registrado e permite conferir a transação na Sepolia."
+            Screen.TRANSFER -> "Confira a quantidade, a pessoa e o limite. Esta transferência é simulada."
+            Screen.TRANSFERRED -> "A pessoa de confiança recebe as cotas sem precisar aceitar o envio."
+            Screen.REDEEM -> "Confira quantidade, valor estimado, destino Pix e limite antes de confirmar."
+            Screen.REDEEMED -> "Cada etapa atualiza o mesmo pedido de resgate simulado."
+            else -> return
+        }
+        if (guideEnabled && !guideDismissed) {
+            Card(tinted = true) {
+                Text(tip, color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { guideDismissed = true }) { Text("Entendi", color = Green) }
+                    TextButton(onClick = {
+                        guideEnabled = false
+                        getPreferences(MODE_PRIVATE).edit().putBoolean("guide_enabled", false).apply()
+                    }) { Text("Desligar guia", color = Green) }
+                }
+            }
+        } else {
+            TextButton(onClick = {
+                guideEnabled = true
+                guideDismissed = false
+                getPreferences(MODE_PRIVATE).edit().putBoolean("guide_enabled", true).apply()
+            }) { Text(if (guideEnabled) "Mostrar dica desta tela" else "Ativar dicas", color = Green) }
         }
     }
 
@@ -290,7 +331,7 @@ class MainActivity : FragmentActivity() {
         }
         Spacer(Modifier.height(24.dp))
         Heading("Bem-vinda", light = true)
-        Text("Acompanhe suas cotas e resgates nesta conta de demonstração.", color = Mint, fontSize = 19.sp)
+        Text("Escolha um dos dois perfis prontos para conhecer a demonstração.", color = Mint, fontSize = 19.sp)
         Spacer(Modifier.height(32.dp))
         when (screen) {
             Screen.WELCOME -> {
@@ -305,8 +346,8 @@ class MainActivity : FragmentActivity() {
             }
             Screen.IDENTITY -> {
                 Text("Confirme sua identidade", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                val name = if (welcomeProfile == "luiza") "Luiza Moya" else "Pessoa de confiança"
-                Text("Entre no perfil de demonstração de $name. Esta confirmação é simulada; a biometria só desbloqueia a sessão salva neste aparelho.", color = Mint)
+                val name = if (welcomeProfile == "luiza") "Luiza Moya" else "Pessoa de confiança da Luiza"
+                Text("Entre no perfil demonstrativo de $name. A confirmação é simulada. A biometria só desbloqueia a sessão salva neste aparelho.", color = Mint)
                 Spacer(Modifier.height(16.dp))
                 Action("Confirmar", ActionStyle.Light) {
                     request("signIn", Screen.WALLET, JSONObject().put("profileId", welcomeProfile))
@@ -322,7 +363,7 @@ class MainActivity : FragmentActivity() {
         val registered = wallet.registered
         val inProgress = wallet.inProgress
         val guardian = wallet.profile.id == "guardian"
-        val otherName = if (guardian) "Luiza Moya" else "Pessoa de confiança"
+        val otherName = if (guardian) "Luiza Moya" else "Pessoa de confiança da Luiza"
         val simulationAvailable = wallet.chainMode == "simulation"
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, Luiza")
@@ -357,15 +398,15 @@ class MainActivity : FragmentActivity() {
         Card {
             Subheading("Limite diário de saídas")
             Text("${shares(wallet.dailyLimit.remaining)} restantes de ${wallet.dailyLimit.limit}")
-            Text("Transferências e resgates · reinicia à meia-noite de Brasília", color = Muted)
+            Text("Saídas simuladas · reinicia à meia-noite de Brasília", color = Muted)
         }
         if (!simulationAvailable) {
             Spacer(Modifier.height(12.dp))
             Card(tinted = true) {
-                Subheading(if (wallet.chainMode == "sepolia") "Operações indisponíveis na Sepolia" else "Operações temporariamente indisponíveis")
+                Subheading(if (wallet.chainMode == "sepolia") "Compra na testnet; demais ações simuladas" else "Registro de compras indisponível")
                 Text(
-                    if (wallet.chainMode == "sepolia") "A rede de teste só está conectada à emissão de compras de Luiza. Transferências, resgates e recuperação ainda são simulados."
-                    else "A configuração da rede está inválida. Tente novamente mais tarde.",
+                    if (wallet.chainMode == "sepolia") "A compra de Luiza registra cotas na Sepolia. Transferências, resgates e recuperação podem ser explorados aqui, mas não movimentam tokens na rede."
+                    else "A configuração da rede precisa ser corrigida. Transferências e resgates continuam disponíveis como simulação.",
                     color = Muted,
                 )
             }
@@ -384,9 +425,9 @@ class MainActivity : FragmentActivity() {
                 Detail("Valor investido", purchaseValue(wallet.balance))
                 Detail("Valor atual estimado", redemptionValue(wallet.balance))
                 Action("Transferir cotas para $otherName", ActionStyle.Outline,
-                    enabled = simulationAvailable && wallet.dailyLimit.remaining > 0) { reviewTransfer() }
+                    enabled = wallet.dailyLimit.remaining > 0) { reviewTransfer() }
                 Action("Resgatar cotas", ActionStyle.Outline,
-                    enabled = simulationAvailable && wallet.dailyLimit.remaining > 0) { reviewRedeem() }
+                    enabled = wallet.dailyLimit.remaining > 0) { reviewRedeem() }
             }
         }
         if (registered.isNotEmpty()) {
@@ -432,24 +473,17 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-        RecoveryPanel(guardian, wallet.chainMode)
+        RecoveryPanel(guardian)
     }
 
     @Composable
-    private fun RecoveryPanel(guardian: Boolean, chainMode: String) {
+    private fun RecoveryPanel(guardian: Boolean) {
         val recovery = wallet.recovery
         if (guardian && recovery == null) return
         Spacer(Modifier.height(24.dp))
         Subheading(if (guardian) "Pedido de recuperação" else "Perdeu acesso ao aparelho?")
         Spacer(Modifier.height(8.dp))
-        if (chainMode != "simulation") {
-            Text(
-                if (chainMode == "sepolia") "A recuperação ainda não está habilitada na Sepolia."
-                else "A recuperação está indisponível porque a configuração da rede é inválida.",
-                color = Muted,
-            )
-            return
-        }
+        Text("Recuperação demonstrativa. Nenhuma passkey ou carteira on-chain será alterada.", color = Muted)
         when (recovery?.state) {
             null, "completed", "cancelled", "expired" -> {
                 if (guardian) {
@@ -611,7 +645,7 @@ class MainActivity : FragmentActivity() {
             Text("A pessoa recebe as cotas na hora. A operação usa o limite diário de ${wallet.dailyLimit.limit} cotas.", color = Muted)
         }
         Spacer(Modifier.height(24.dp))
-        Action("Confirmar transferência simulada", enabled = wallet.chainMode == "simulation" && transferQuantity <= maxQuantity) {
+        Action("Confirmar transferência simulada", enabled = transferQuantity <= maxQuantity) {
             request(
                 "transfer",
                 Screen.TRANSFERRED,
@@ -656,7 +690,7 @@ class MainActivity : FragmentActivity() {
             Text("A estimativa depende do câmbio e do valor da cota no momento do resgate.", color = Muted)
         }
         Spacer(Modifier.height(30.dp))
-        Action("Autorizar resgate simulado", enabled = wallet.chainMode == "simulation" && redeemQuantity <= wallet.dailyLimit.remaining) {
+        Action("Autorizar resgate simulado", enabled = redeemQuantity <= wallet.dailyLimit.remaining) {
             request("redeem", Screen.REDEEMED, JSONObject().put("redemptionId", redemptionId).put("quantity", redeemQuantity))
         }
     }
