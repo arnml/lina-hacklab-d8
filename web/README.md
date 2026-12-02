@@ -12,6 +12,10 @@ Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login
 4. Rode `npm run build` e `npm start -- --port 3108`.
 5. Em outro terminal, rode `npm run test:e2e`.
 
+## Publicar na Vercel
+
+Importe o repositório e configure `web/` como **Root Directory**. Adicione `DATABASE_URL` com a conexão do Postgres dedicado à demo. O GitHub Actions executa `npm run db:migrate` em cada push para `main`, usando o segredo `LINA_DATABASE_URL_POOLED`; o workflow também pode ser iniciado manualmente.
+
 ## Testar a jornada
 
 1. Em uma sessão nova, entre como Luiza Moya, escolha duas cotas do Tesouro dos EUA e gere o Pix. Volte à carteira para ver o pedido aguardando confirmação e abra o mesmo pedido para simular o pagamento.
@@ -22,34 +26,7 @@ Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login
 
 `LinaShare` não é uma plataforma externa: é o contrato inteligente da Lina, escrito por nós em Solidity, usando a implementação ERC-20 da OpenZeppelin. Ele é implantado na Ethereum Sepolia, uma rede de teste. O contrato cria cotas fictícias e impede emitir duas vezes para o mesmo ID de pedido. A compra pública já foi demonstrada na Sepolia em 2 de dezembro de 2026; use `LINA_CHAIN_MODE=sepolia` após configurar as variáveis abaixo no ambiente de execução.
 
-### Fluxo da compra
-
-```mermaid
-sequenceDiagram
-    actor Luiza
-    participant App as Lina app
-    participant API as Lina backend
-    participant DB as Postgres
-    participant Pix as Pix simulado
-    participant Chain as Ethereum Sepolia
-    participant Token as Contrato LinaShare ERC-20
-
-    Luiza->>App: Escolhe quantas cotas comprar
-    App->>API: Cria pedido
-    API->>DB: Salva pedido como aguardando Pix
-    Luiza->>App: Confirma pagamento simulado
-    App->>API: Confirma Pix simulado (ação pay)
-    API->>DB: Atualiza pedido para Pix recebido
-    Luiza->>App: Continua o mesmo pedido
-    App->>API: Solicita registro das cotas
-    API->>Chain: Envia transação e paga taxa com ETH de teste
-    Chain->>Token: Executa mintOrder(pedido, carteira, quantidade)
-    Token-->>Chain: Emite tokens LINA para a carteira
-    Chain-->>API: Confirma transação e evento de emissão
-    API->>DB: Salva hash e marca cotas registradas
-    API-->>App: Devolve recibo com link da transação
-    App-->>Luiza: Mostra cotas e recibo
-```
+O diagrama da sequência completa está na [página principal do repositório](../README.md#como-a-compra-funciona).
 
 O saldo dos tokens fica registrado no contrato na Sepolia. O Postgres guarda o pedido, seu estado e o hash da transação. O Pix desta demonstração é simulado; nenhum dinheiro real é movimentado.
 
