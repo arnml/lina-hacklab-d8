@@ -1,6 +1,8 @@
 # Lina · Hacklab Glina D-8
 
-O repositório contém dois clientes da mesma demonstração.
+A Lina é uma carteira fictícia criada para o desafio D-8 do Hacklab Glina 2026, “Do Pix à cota em 60 segundos”.
+
+Abra a demo no navegador e selecione **Continuar como Luiza Moya**. A conta de demonstração está pronta para uso. [Abrir a Lina](https://linahacklabd8.vercel.app/)
 
 - `web/` contém o Next.js responsivo, a API `/api/demo` e a persistência no Postgres.
 - `android/` contém o aplicativo Android nativo em Kotlin e Jetpack Compose. Ele chama a API pública do projeto web.
@@ -15,10 +17,17 @@ O GitHub Actions executa `npm run db:migrate` a cada push na `main`, usando o se
 
 Baixe o [APK mais recente da Lina](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk) e abra o arquivo no Android. O workflow `Build Android APK` cria um novo download a cada alteração em `android/` na branch `main` e também pode ser iniciado na aba Actions. O APK usa `https://linahacklabd8.vercel.app` como origem da API.
 
+Se você já instalou uma versão anterior ao resgate parcial, instale o APK mais recente para usar o resgate com a API atual.
+
 ## Desenvolver no Android Studio
 
-Abra `android/` diretamente no Android Studio e execute o módulo `app`. A interface fica em `android/app/src/main/java/com/arnml/lina/MainActivity.kt`. Para gerar o APK localmente, rode `./gradlew :app:assembleRelease` dentro de `android/`. A variável `LINA_API_URL` pode apontar o build para outra origem da API. A sessão de demonstração é criptografada com Android Keystore e sua retomada pede biometria ou desbloqueio do aparelho quando disponível.
+Abra `android/` no Android Studio, com JDK 21 e Android SDK 37, e execute o módulo `app`. O código da interface fica em `android/app/src/main/java/com/arnml/lina/`. Para gerar o APK localmente, rode `./gradlew :app:assembleRelease` dentro de `android/`. No Windows, use `.\gradlew.bat :app:assembleRelease`. A variável `LINA_API_URL` pode apontar o build para outra origem da API. A sessão de demonstração é criptografada com Android Keystore e sua retomada pede biometria ou desbloqueio do aparelho quando disponível.
 
 O design da jornada (arquivos `.fig` e plugin do Figma) fica em `design/`.
 
-O Pix, o registro de cotas e o resgate continuam simulados. As duas interfaces usam os mesmos estados e pedidos do Postgres.
+O Pix, o registro de cotas e o resgate são simulados. Os dois clientes usam a mesma API, com saldo, compras e resgates persistidos por sessão no Postgres. [Fluxo e validação da demo](web/README.md)
+
+## Uso de IA
+
+- Claude Sonnet 5.5 auxiliou na implementação e manutenção do código, conforme os créditos de coautoria no histórico do repositório.
+- OpenAI Codex auxiliou na revisão de código, na execução dos testes da demonstração e na atualização da documentação.
