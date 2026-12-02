@@ -57,14 +57,8 @@ export async function POST(request) {
   }
 
   if (action === "redeem" && isUuid(redemptionId) && isValidRedeemQuantity(quantity)) {
-    let result = await redeemShares(sessionId, redemptionId, quantity);
+    const result = await redeemShares(sessionId, redemptionId, quantity);
     if (!result.ok) return fail(result.error, result.status);
-    if (isNativeClient(request)) {
-      for (let step = 0; step < 3 && result.state !== "finalized"; step++) {
-        result = await advanceRedemption(sessionId, redemptionId);
-        if (!result.ok) return fail(result.error, result.status);
-      }
-    }
     return NextResponse.json({ ...await getWallet(sessionId), redemptionId });
   }
 

@@ -5,7 +5,7 @@ A Lina já demonstra uma compra de cotas ERC-20 na Ethereum Sepolia, com recibo 
 ## O que a demo não executa
 
 - **Dinheiro:** o Pix é simulado e não movimenta recursos reais.
-- **Transferências e resgates:** são jornadas demonstrativas e não movimentam tokens. A emissão após a compra é a operação on-chain funcional.
+- **Transferências e resgates:** podem ser percorridos no modo Sepolia como operações simuladas no Postgres. Atualizam o saldo disponível da demonstração, mas não transferem nem queimam tokens; apenas a emissão após a compra ocorre on-chain. O limite conjunto é cinco cotas enviadas por perfil/dia e vale para essas operações simuladas.
 - **Recuperação:** o perfil da pessoa de confiança faz parte da demonstração; os perfis compartilham a sessão e não são contas autenticadas independentes.
 - **Conta inteligente:** Safe, passkeys para autorizar transações, patrocínio de gás e execução on-chain da saga de resgate ainda não estão implementados. A biometria Android desbloqueia a sessão salva no aparelho.
 

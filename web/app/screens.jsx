@@ -33,6 +33,7 @@ export function Welcome({ busy, onContinue }) {
 export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onReviewTransfer, onOpenRedemption, onSwitchProfile, onStartRecovery, onApproveRecovery, onCancelRecovery, onCompleteRecovery, onSignOut }) {
   const { balance, orders, redemptions, transfers = [], profile, dailyLimit, recovery } = wallet;
   const isSepolia = wallet.chainMode === "sepolia";
+  const canUseDemoActions = wallet.chainMode === "simulation" || isSepolia;
   const otherProfile = profile?.id === "luiza" ? "guardian" : "luiza";
   const otherName = otherProfile === "guardian" ? "Pessoa de confiança" : "Luiza Moya";
   const withState = (...states) => orders.filter(order => states.includes(order.state));
@@ -47,19 +48,18 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
       </Button>
     </div>
     <Button variant="profile-switch" disabled={busy} onClick={() => onSwitchProfile(otherProfile)}>Trocar perfil de demonstração</Button>
-    <section className="balance"><span>{wallet.chainMode === "sepolia" ? "Cotas registradas na Sepolia" : "Saldo de cotas"}</span><strong>{sharesLabel(balance)}</strong></section>
-    {wallet.chainMode === "simulation" && <section className="daily-limit"><span>Hoje: {sharesLabel(dailyLimit?.remaining ?? 5)} disponíveis para resgates e transferências · renova à meia-noite de Brasília</span></section>}
-    {isSepolia && <details className="wallet-info"><summary>Demonstração · entenda o que é real</summary><p>A compra de Luiza registra cotas na Sepolia. Transferências, resgates e recuperação não estão disponíveis neste modo.</p></details>}
+    <section className="balance"><span>{isSepolia ? "Saldo disponível na demonstração" : "Saldo de cotas"}</span><strong>{sharesLabel(balance)}</strong></section>
+    {canUseDemoActions && <section className="daily-limit"><span>Limite desta conta hoje: {sharesLabel(dailyLimit?.remaining ?? 5)} para resgates e transferências · renova à meia-noite de Brasília</span></section>}
+    {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>Compra na Sepolia; saídas simuladas</strong><p>A compra da Luiza tem registro verificável na rede. Resgates e transferências atualizam apenas este saldo da demonstração: os tokens na Sepolia não mudam, e o Pix de resgate não é enviado. A recuperação de conta não está disponível na Sepolia.</p></section>}
     {wallet.chainMode === "invalid" && <section className="card notice"><strong>Ações da carteira indisponíveis</strong><p>A configuração da rede precisa ser corrigida antes de comprar, resgatar, transferir cotas ou recuperar a conta.</p></section>}
     {balance > 0 && <section className="wallet-content">
       <h2>Seus investimentos</h2>
       <div className="card holding">
         <h3>Cotas Tesouro EUA</h3>
-        <Detail label="Valor investido">{purchaseValue(balance)}</Detail>
+        <Detail label="Valor de referência na compra">{purchaseValue(balance)}</Detail>
         <Detail label="Valor atual estimado">{redemptionValue(balance)}</Detail>
-        {wallet.chainMode !== "simulation" && <p className="availability-note">Resgates e transferências estão indisponíveis neste modo.</p>}
-        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining || wallet.chainMode !== "simulation"} onClick={onReviewTransfer}>Transferir cotas para {otherName}</Button>
-        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining || wallet.chainMode !== "simulation"} onClick={onReviewRedeem}>Resgatar cotas</Button>
+        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining || !canUseDemoActions} onClick={onReviewTransfer}>Transferir cotas para {otherName}</Button>
+        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining || !canUseDemoActions} onClick={onReviewRedeem}>Resgatar cotas</Button>
       </div>
     </section>}
     {balance === 0 && registered.length === 0 && inProgress.length === 0 && <section className="wallet-content empty">
@@ -202,9 +202,10 @@ export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMod
     {dailyLimit?.remaining === 0 && <p className="limit-exhausted">Você já usou o limite de saídas de hoje.</p>}
     <Detail label="Prazo">Até 1 dia útil</Detail>
     <section className="card mint notice"><strong>O valor em reais pode mudar</strong><p>A estimativa depende do câmbio e do valor da cota no momento do resgate.</p></section>
-    {chainMode !== "simulation" && <section className="card notice"><strong>Resgate indisponível neste modo</strong><p>{chainMode === "sepolia" ? "Nesta demonstração, o resgate não avança pela rede Sepolia." : "A configuração da rede precisa ser corrigida antes de concluir o resgate."}</p></section>}
-    <p className="simulation-label">Demonstração: o Pix de volta não será enviado de verdade.</p>
-    <footer><Button disabled={busy || chainMode !== "simulation" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Confirmar resgate de {sharesLabel(quantity)}</Button></footer>
+    {chainMode === "sepolia" && <section className="card notice"><strong>Resgate simulado</strong><p>O Pix não será enviado de verdade e os tokens na Sepolia não serão alterados.</p></section>}
+    {chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>A configuração da rede precisa ser corrigida antes de concluir o resgate.</p></section>}
+    {chainMode === "simulation" && <p className="simulation-label">Demonstração: o Pix de volta não será enviado de verdade.</p>}
+    <footer><Button disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Confirmar resgate de {sharesLabel(quantity)}</Button></footer>
   </>;
 }
 
@@ -222,16 +223,17 @@ export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = 
     <Detail label="Valor equivalente (estimado)">{redemptionValue(quantity)}</Detail>
     <Detail label="Carteira de destino">{receiver}</Detail>
     <Detail label="Limite restante depois">{sharesLabel(remaining)}</Detail>
-    <section className="card mint notice"><strong>Transferência de demonstração</strong><p>Nenhum dinheiro sai da sua conta. As cotas chegam à carteira da outra pessoa na hora. Limite diário: {sharesLabel(dailyLimit?.limit ?? 5)}.</p></section>
-    {chainMode !== "simulation" && <section className="card notice"><strong>Transferência indisponível neste modo</strong><p>{chainMode === "sepolia" ? "Nesta demonstração, transferências não avançam pela rede Sepolia." : "A configuração da rede precisa ser corrigida antes de concluir a transferência."}</p></section>}
-    <footer><Button disabled={busy || chainMode !== "simulation" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Transferir {sharesLabel(quantity)}</Button></footer>
+    <section className="card mint notice"><strong>Transferência de demonstração</strong><p>As cotas chegam à carteira da outra pessoa na hora. {chainMode === "sepolia" ? "O saldo na Sepolia não muda." : "Nenhum dinheiro real é movimentado."} Limite diário: {sharesLabel(dailyLimit?.limit ?? 5)}.</p></section>
+    {chainMode === "invalid" && <section className="card notice"><strong>Transferência indisponível</strong><p>A configuração da rede precisa ser corrigida antes de concluir a transferência.</p></section>}
+    <footer><Button disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Transferir {sharesLabel(quantity)}</Button></footer>
   </>;
 }
 
-export function Transferred({ quantity, receiver, busy, onViewWallet }) {
+export function Transferred({ quantity, receiver, chainMode = "simulation", busy, onViewWallet }) {
   const destination = receiver === "Pessoa de confiança" ? "a pessoa de confiança" : receiver;
   return <><h1>Transferência concluída</h1><p className="intro" role="status" aria-live="polite">Enviamos {sharesLabel(quantity)} para a carteira de {destination}. A pessoa não precisa aceitar.</p>
     <Detail label="Situação">Registrada na demonstração</Detail>
+    {chainMode === "sepolia" && <section className="card notice"><strong>Somente na demonstração</strong><p>O saldo da Lina foi atualizado. Os tokens na Sepolia continuam na carteira original.</p></section>}
     <footer><Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button></footer></>;
 }
 
@@ -264,12 +266,14 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
     <Detail label="Quantidade">{sharesLabel(redemption.quantity)}</Detail>
     <Detail label="Valor estimado">{formatBrl((redemption.valueBrl ?? redemption.quantity * SHARE_REDEMPTION_VALUE_BRL * 100) / 100)}</Detail>
     <Detail label="Destino">{redemption.pixDestination || "Luiza Moya ••42"}</Detail>
-    <p className="simulation-label">Estas etapas são uma simulação.</p>
-    {next && chainMode !== "simulation" && <section className="card notice"><strong>Resgate indisponível neste modo</strong><p>{chainMode === "sepolia" ? "Nesta demonstração, o resgate não avança pela rede Sepolia." : "A configuração da rede precisa ser corrigida antes de concluir o resgate."}</p></section>}
+    {chainMode === "sepolia"
+      ? <p className="simulation-label">Resgate simulado. O Pix não é enviado e os tokens na Sepolia não mudam.</p>
+      : <p className="simulation-label">Estas etapas são uma simulação.</p>}
+    {next && chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>A configuração da rede precisa ser corrigida antes de concluir o resgate.</p></section>}
     <footer>
-      {next && <Button disabled={busy || chainMode !== "simulation"} onClick={onAdvance}>{next}</Button>}
+      {next && <Button disabled={busy || chainMode === "invalid"} onClick={onAdvance}>{next}</Button>}
       {next && <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Continuar depois</Button>}
-      {cancellable && chainMode === "simulation" && <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancelar e devolver cotas</Button>}
+      {cancellable && chainMode !== "invalid" && <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancelar e devolver cotas</Button>}
       {!next && <Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button>}
     </footer>
   </>;

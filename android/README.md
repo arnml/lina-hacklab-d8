@@ -6,6 +6,8 @@ Baixe o [APK mais recente](https://github.com/arnml/lina-hacklab-d8/releases/lat
 
 O workflow **Build Android APK** gera um APK a cada alteração em `android/` na branch `main` e publica o arquivo nas [releases do projeto](https://github.com/arnml/lina-hacklab-d8/releases).
 
+Na demo pública, a compra da Luiza é registrada na Sepolia e tem recibo verificável. Resgates e transferências entre perfis são simulados: atualizam o saldo disponível da Lina, sem alterar os tokens na rede ou enviar um Pix real. O resgate mantém as etapas de conferência, liberação simulada do Pix e finalização das cotas.
+
 ## Desenvolver
 
 1. Abra a pasta `android/` no Android Studio.

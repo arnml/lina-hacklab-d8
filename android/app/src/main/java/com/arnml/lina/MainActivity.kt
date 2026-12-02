@@ -286,7 +286,7 @@ class MainActivity : FragmentActivity() {
     private fun GuideTip(screen: Screen) {
         val tip = when (screen) {
             Screen.WALLET -> when (wallet.chainMode) {
-                "sepolia" -> "As compras da Luiza são registradas na Sepolia. Resgates e transferências não estão disponíveis neste modo."
+                "sepolia" -> "A compra da Luiza tem registro verificável na Sepolia. Resgates e transferências são simulados e mudam apenas o saldo disponível da demonstração."
                 "invalid" -> "As ações estão indisponíveis enquanto a configuração da rede é corrigida."
                 else -> "O saldo só muda depois que a compra é registrada. Resgates e transferências usam o limite diário."
             }
@@ -294,10 +294,10 @@ class MainActivity : FragmentActivity() {
             Screen.PIX -> "Sem confirmar o Pix, o pedido continua aguardando e nenhuma cota é emitida."
             Screen.PROCESSING -> "Se a rede demorar, consulte este mesmo pedido. Não gere outro Pix."
             Screen.RECEIPT -> "O recibo mostra o que foi registrado e permite conferir a transação na Sepolia."
-            Screen.TRANSFER -> "Confira a quantidade, a pessoa e o limite. Esta transferência é simulada."
+            Screen.TRANSFER -> if (wallet.chainMode == "sepolia") "Confira a quantidade, a pessoa e o limite. A transferência muda apenas o saldo da demonstração." else "Confira a quantidade, a pessoa e o limite. Esta transferência é simulada."
             Screen.TRANSFERRED -> if (wallet.profile.id == "luiza") "A pessoa de confiança recebe as cotas sem precisar aceitar o envio." else "Luiza Moya recebe as cotas sem precisar aceitar o envio."
-            Screen.REDEEM -> "Confira quantidade, valor estimado, destino Pix e limite antes de confirmar."
-            Screen.REDEEMED -> "Cada etapa atualiza o mesmo pedido de resgate simulado."
+            Screen.REDEEM -> if (wallet.chainMode == "sepolia") "Confira quantidade, valor e destino. O Pix e a baixa das cotas são simulados." else "Confira quantidade, valor estimado, destino Pix e limite antes de confirmar."
+            Screen.REDEEMED -> if (wallet.chainMode == "sepolia") "Cada etapa atualiza o mesmo pedido simulado; os tokens Sepolia continuam iguais." else "Cada etapa atualiza o mesmo pedido de resgate simulado."
             else -> return
         }
         if (guideEnabled && !guideDismissed) {
@@ -392,6 +392,7 @@ class MainActivity : FragmentActivity() {
         val guardian = wallet.profile.id == "guardian"
         val otherName = if (guardian) "Luiza Moya" else "Pessoa de confiança da Luiza"
         val simulationAvailable = wallet.chainMode == "simulation"
+        val demoActionsAvailable = wallet.chainMode == "simulation" || wallet.chainMode == "sepolia"
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, Luiza")
             PressableButton(
@@ -418,18 +419,23 @@ class MainActivity : FragmentActivity() {
         Action("Trocar perfil de demonstração", ActionStyle.Outline) { switchProfile() }
         Spacer(Modifier.height(24.dp))
         Column(Modifier.fillMaxWidth().background(Green, RoundedCornerShape(18.dp)).padding(20.dp)) {
-            Text(if (wallet.chainMode == "sepolia") "Cotas registradas na Sepolia" else "Saldo de cotas", color = Mint)
+            Text(if (wallet.chainMode == "sepolia") "Saldo disponível na demonstração" else "Saldo de cotas", color = Mint)
             Text(shares(wallet.balance), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
-        if (simulationAvailable) Text("Hoje: ${shares(wallet.dailyLimit.remaining)} disponíveis para resgates e transferências · renova à meia-noite de Brasília", color = Muted)
-        if (!simulationAvailable) {
+        if (demoActionsAvailable) Text("Limite desta conta hoje: ${shares(wallet.dailyLimit.remaining)} para resgates e transferências · renova à meia-noite de Brasília", color = Muted)
+        if (wallet.chainMode == "sepolia") {
+            Card(tinted = true) {
+                Subheading("Compra na Sepolia; saídas simuladas")
+                Text("A compra da Luiza tem registro verificável na rede. Resgates e transferências atualizam apenas este saldo da demonstração: os tokens na Sepolia não mudam, e o Pix de resgate não é enviado. A recuperação de conta não está disponível na Sepolia.", color = Muted)
+            }
+        }
+        if (wallet.chainMode == "invalid") {
             TextButton(onClick = { showDemoDetails = !showDemoDetails }) {
-                Text(if (wallet.chainMode == "sepolia") "Demonstração · entenda o que é real" else "Registro de compras indisponível")
+                Text("Registro de compras indisponível")
             }
             if (showDemoDetails) Text(
-                if (wallet.chainMode == "sepolia") "A compra de Luiza registra cotas na Sepolia. Transferências, resgates e recuperação não estão disponíveis neste modo."
-                else "A configuração da rede precisa ser corrigida antes de comprar, resgatar ou transferir cotas.",
+                "A configuração da rede precisa ser corrigida antes de comprar, resgatar ou transferir cotas.",
                 color = Muted,
             )
         }
@@ -449,13 +455,12 @@ class MainActivity : FragmentActivity() {
             Spacer(Modifier.height(12.dp))
             Card {
                 Subheading("Cotas Tesouro EUA")
-                Detail("Valor investido", purchaseValue(wallet.balance))
+                Detail("Valor de referência na compra", purchaseValue(wallet.balance))
                 Detail("Valor atual estimado", redemptionValue(wallet.balance))
-                if (!simulationAvailable) Text("Resgates e transferências estão indisponíveis neste modo.", color = Muted)
                 Action("Transferir cotas para $otherName", ActionStyle.Outline,
-                    enabled = wallet.dailyLimit.remaining > 0 && simulationAvailable) { reviewTransfer() }
+                    enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable) { reviewTransfer() }
                 Action("Resgatar cotas", ActionStyle.Outline,
-                    enabled = wallet.dailyLimit.remaining > 0 && simulationAvailable) { reviewRedeem() }
+                    enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable) { reviewRedeem() }
             }
         }
         if (wallet.balance == 0 && registered.isEmpty() && inProgress.isEmpty()) {
@@ -681,16 +686,20 @@ class MainActivity : FragmentActivity() {
         Detail("Limite restante depois", shares((wallet.dailyLimit.remaining - transferQuantity).coerceAtLeast(0)))
         Card(tinted = true) {
             Subheading("Transferência de demonstração")
-            Text("Nenhum dinheiro sai da sua conta. As cotas chegam à carteira da outra pessoa na hora. Limite diário: ${shares(wallet.dailyLimit.limit)}.", color = Muted)
+            Text(
+                if (wallet.chainMode == "sepolia") "As cotas chegam à carteira da outra pessoa na hora. O saldo da Lina muda, mas os tokens na Sepolia não. Limite diário: ${shares(wallet.dailyLimit.limit)}."
+                else "Nenhum dinheiro sai da sua conta. As cotas chegam à carteira da outra pessoa na hora. Limite diário: ${shares(wallet.dailyLimit.limit)}.",
+                color = Muted,
+            )
         }
-        if (wallet.chainMode != "simulation") {
+        if (wallet.chainMode == "invalid") {
             Card(tinted = true) {
                 Subheading("Transferência indisponível neste modo")
-                Text(if (wallet.chainMode == "sepolia") "Nesta demonstração, transferências não avançam pela rede Sepolia." else "A configuração da rede precisa ser corrigida antes de concluir a transferência.", color = Muted)
+                Text("A configuração da rede precisa ser corrigida antes de concluir a transferência.", color = Muted)
             }
         }
         Spacer(Modifier.height(24.dp))
-        Action("Transferir ${shares(transferQuantity)}", enabled = wallet.chainMode == "simulation" && transferQuantity <= maxQuantity) {
+        Action("Transferir ${shares(transferQuantity)}", enabled = wallet.chainMode != "invalid" && transferQuantity <= maxQuantity) {
             request(
                 "transfer",
                 Screen.TRANSFERRED,
@@ -702,9 +711,10 @@ class MainActivity : FragmentActivity() {
     @Composable
     private fun TransferredScreen() {
         val destination = if (wallet.profile.id == "luiza") "a pessoa de confiança" else "Luiza Moya"
-        Heading("Pronto!")
+        Heading("Transferência concluída")
         Intro("Enviamos ${shares(transferQuantity)} para a carteira de $destination. A pessoa não precisa aceitar.")
         Detail("Situação", "Registrada na demonstração")
+        if (wallet.chainMode == "sepolia") Text("O saldo da Lina foi atualizado. Os tokens na Sepolia continuam na carteira original.", color = Muted)
         Action("Voltar à carteira") { view = Screen.WALLET }
     }
 
@@ -731,15 +741,20 @@ class MainActivity : FragmentActivity() {
             Subheading("O valor em reais pode mudar")
             Text("A estimativa depende do câmbio e do valor da cota no momento do resgate.", color = Muted)
         }
-        if (wallet.chainMode != "simulation") {
+        if (wallet.chainMode == "sepolia") {
+            Card(tinted = true) {
+                Subheading("Resgate simulado")
+                Text("O Pix não será enviado de verdade e os tokens na Sepolia não serão alterados.", color = Muted)
+            }
+        } else if (wallet.chainMode == "invalid") {
             Card(tinted = true) {
                 Subheading("Resgate indisponível neste modo")
-                Text(if (wallet.chainMode == "sepolia") "Nesta demonstração, o resgate não avança pela rede Sepolia." else "A configuração da rede precisa ser corrigida antes de concluir o resgate.", color = Muted)
+                Text("A configuração da rede precisa ser corrigida antes de concluir o resgate.", color = Muted)
             }
         }
         Spacer(Modifier.height(30.dp))
-        Text("Demonstração: o Pix de volta não será enviado de verdade.", color = Muted)
-        Action("Confirmar resgate de ${shares(redeemQuantity)}", enabled = wallet.chainMode == "simulation" && redeemQuantity >= Pricing.MIN_QUANTITY && redeemQuantity <= wallet.dailyLimit.remaining) {
+        if (wallet.chainMode == "simulation") Text("Demonstração: o Pix de volta não será enviado de verdade.", color = Muted)
+        Action("Confirmar resgate de ${shares(redeemQuantity)}", enabled = wallet.chainMode != "invalid" && redeemQuantity >= Pricing.MIN_QUANTITY && redeemQuantity <= wallet.balance && redeemQuantity <= wallet.dailyLimit.remaining) {
             request("redeem", Screen.REDEEMED, JSONObject().put("redemptionId", redemptionId).put("quantity", redeemQuantity))
         }
     }
@@ -800,23 +815,21 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-        if (wallet.chainMode != "simulation" && redemption.state in setOf("locked", "verified", "pix_credited")) {
+        if (wallet.chainMode == "sepolia") {
+            Text("Resgate simulado: o Pix não é enviado e os tokens na Sepolia não mudam.", color = Muted)
+        } else if (wallet.chainMode == "invalid" && redemption.state in setOf("locked", "verified", "pix_credited")) {
             Card(tinted = true) {
-                Subheading(if (wallet.chainMode == "sepolia") "Resgate da simulação" else "Resgate indisponível")
-                Text(
-                    if (wallet.chainMode == "sepolia") "Esta etapa não está habilitada na Sepolia."
-                    else "A configuração da rede está inválida. Tente novamente mais tarde.",
-                    color = Muted,
-                )
+                Subheading("Resgate indisponível")
+                Text("A configuração da rede está inválida. Tente novamente mais tarde.", color = Muted)
             }
         }
-        if (continueLabel != null && wallet.chainMode == "simulation") {
+        if (continueLabel != null && wallet.chainMode != "invalid") {
             Action(continueLabel) {
                 request("continueRedemption", Screen.REDEEMED, JSONObject().put("redemptionId", redemption.id))
             }
         }
         if (continueLabel != null) Action("Continuar depois", ActionStyle.Outline) { view = Screen.WALLET }
-        if (redemption.state in setOf("locked", "verified") && wallet.chainMode == "simulation") {
+        if (redemption.state in setOf("locked", "verified") && wallet.chainMode != "invalid") {
             Action("Cancelar e devolver cotas", ActionStyle.Outline) {
                 request("cancelRedemption", Screen.WALLET, JSONObject().put("redemptionId", redemption.id))
             }

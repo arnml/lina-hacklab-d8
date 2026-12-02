@@ -14,7 +14,7 @@ export const TRANSITIONS = Object.freeze({
   register: [ORDER_STATE.PIX_RECEIVED, ORDER_STATE.REGISTERED],
 });
 
-export const isValidRedeemQuantity = value => Number.isInteger(value) && value >= MIN_QUANTITY;
+export const isValidRedeemQuantity = value => Number.isInteger(value) && value >= MIN_QUANTITY && value <= MAX_QUANTITY;
 
 export const MIN_QUANTITY = 1;
 export const MAX_QUANTITY = 10;

@@ -198,7 +198,7 @@ export default function Lina() {
   const guideText = view === VIEW.TRANSFERRED
     ? `${wallet.profile?.id === "luiza" ? "A pessoa de confiança" : "Luiza Moya"} recebe as cotas sem precisar aceitar o envio.`
     : view === VIEW.WALLET && wallet.chainMode === "sepolia"
-      ? "As compras da Luiza são registradas na Sepolia. Resgates e transferências não estão disponíveis neste modo."
+      ? "A compra da Luiza tem registro verificável na Sepolia. Resgates e transferências são simulados e mudam apenas o saldo disponível da demonstração."
       : view === VIEW.WALLET && wallet.chainMode === "invalid"
         ? "As ações estão indisponíveis enquanto a configuração da rede é corrigida."
         : view === VIEW.WALLET
@@ -248,7 +248,7 @@ export default function Lina() {
       {view === VIEW.REDEEMED && redemption && <RedemptionProgress redemption={redemption} chainMode={wallet.chainMode} busy={busy} onAdvance={advanceRedemption} onCancel={cancelCurrentRedemption} onViewWallet={goTo(VIEW.WALLET)} />}
       {view === VIEW.TRANSFER && <Transfer balance={wallet.balance} quantity={transferQuantity} receiver={transferReceiver} dailyLimit={wallet.dailyLimit} chainMode={wallet.chainMode} busy={busy}
         onQuantityChange={setTransferQuantity} onAuthorize={authorizeTransfer} />}
-      {view === VIEW.TRANSFERRED && <Transferred quantity={transferQuantity} receiver={transferReceiver} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
+      {view === VIEW.TRANSFERRED && <Transferred quantity={transferQuantity} receiver={transferReceiver} chainMode={wallet.chainMode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
     </PhonePreview>
   );
 }

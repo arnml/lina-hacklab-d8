@@ -10,12 +10,19 @@ const PROFILES = Object.freeze({
   luiza: { id: "luiza", displayName: "Luiza Moya", walletLabel: "Carteira da Luiza", pixDestination: "Luiza Moya ••42" },
   guardian: { id: "guardian", displayName: "Pessoa de confiança", walletLabel: "Carteira da pessoa de confiança", pixDestination: "Pessoa de confiança ••18" },
 });
-const sepoliaOperationError = () => {
+const invalidChainConfigurationError = () => {
   try {
-    return sepoliaEnabled() ? { ok: false, status: 503, error: "Esta operação ainda não está habilitada na Sepolia." } : null;
+    sepoliaEnabled();
+    return null;
   } catch {
     return { ok: false, status: 503, error: "A configuração de emissão está inválida." };
   }
+};
+
+const simulationOnlyOperationError = () => {
+  const invalidConfiguration = invalidChainConfigurationError();
+  if (invalidConfiguration) return invalidConfiguration;
+  return sepoliaEnabled() ? { ok: false, status: 503, error: "Esta operação ainda não está habilitada na Sepolia." } : null;
 };
 
 export async function openDemoSession(sessionId, initialIdentity = "luiza") {
@@ -60,7 +67,9 @@ async function releaseIssuerLock(sql, lockToken) {
 }
 
 /**
- * Balance = registered orders minus redemptions. Pix received or waiting never adds to it.
+ * Balance = eligible registered purchases + completed incoming transfers - outgoing transfers
+ * and active redemptions. In Sepolia, a purchase is eligible only with its on-chain transaction.
+ * Pix received or waiting never adds shares to the balance.
  * `orders` lists purchases, newest first; orders from the retired "redeemed" state are left out.
  */
 export async function getWallet(sessionId) {
@@ -68,39 +77,37 @@ export async function getWallet(sessionId) {
   const identityId = await identityForSession(sessionId);
   let chainMode = "simulation";
   try { if (sepoliaEnabled()) chainMode = "sepolia"; } catch { chainMode = "invalid"; }
-  const includeSimulatedActivity = chainMode !== "sepolia";
+  const includeAllPurchases = chainMode !== "sepolia";
   const [orders, redemptions, transfers, [spend], [recovery]] = await sql.transaction([
     sql`SELECT id, quantity, state, chain_tx_hash AS "chainTxHash" FROM lina_demo_orders
       WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state <> 'redeemed'
-        AND (${includeSimulatedActivity} OR state <> 'registered' OR chain_tx_hash IS NOT NULL)
+        AND (${includeAllPurchases} OR state <> 'registered' OR chain_tx_hash IS NOT NULL)
       ORDER BY created_at DESC, id`,
     sql`SELECT id, quantity, state, value_brl AS "valueBrl", pix_destination AS "pixDestination", credited_at AS "creditedAt", created_at AS "createdAt"
       FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
-        AND ${includeSimulatedActivity} ORDER BY created_at DESC, id`,
+      ORDER BY created_at DESC, id`,
     sql`SELECT id, from_identity AS "fromIdentity", to_identity AS "toIdentity", quantity, created_at AS "createdAt"
       FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND (from_identity = ${identityId} OR to_identity = ${identityId})
-        AND state = 'completed' AND ${includeSimulatedActivity}
+        AND state = 'completed'
       ORDER BY created_at DESC, id`,
     sql`SELECT
       (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
-        AND state = 'registered' AND (${includeSimulatedActivity} OR chain_tx_hash IS NOT NULL))
+        AND state = 'registered' AND (${includeAllPurchases} OR chain_tx_hash IS NOT NULL))
       + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND to_identity = ${identityId}
-        AND state = 'completed' AND ${includeSimulatedActivity})
+        AND state = 'completed')
       - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId}
-        AND state = 'completed' AND ${includeSimulatedActivity})
+        AND state = 'completed')
       - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
-        AND state NOT IN ('cancelled', 'failed') AND ${includeSimulatedActivity}) AS balance,
+        AND state NOT IN ('cancelled', 'failed')) AS balance,
       (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed'
-        AND ${includeSimulatedActivity}
         AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'))
       + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')
-        AND ${includeSimulatedActivity}
         AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')) AS daily_spent`,
     sql`SELECT id, owner_identity AS "ownerIdentity", guardian_identity AS "guardianIdentity", device_label AS "deviceLabel",
         CASE WHEN expires_at <= now() AND state IN ('waiting_guardian', 'waiting_delay') THEN 'expired' ELSE state END AS state,
         created_at AS "createdAt", execute_at AS "executeAt", expires_at AS "expiresAt"
       FROM lina_demo_recovery_requests WHERE session_id = ${sessionId}::uuid AND (owner_identity = ${identityId} OR guardian_identity = ${identityId})
-        AND ${includeSimulatedActivity}
+        AND ${chainMode === "simulation"}
       ORDER BY created_at DESC LIMIT 1`,
   ]);
   const profile = PROFILES[identityId];
@@ -248,15 +255,17 @@ export async function registerOrder(sessionId, orderId) {
  */
 export async function redeemShares(sessionId, redemptionId, quantity) {
   const sql = database();
-  const modeError = sepoliaOperationError();
+  const modeError = invalidChainConfigurationError();
   if (modeError) return modeError;
+  const includeAllPurchases = !sepoliaEnabled();
   const { identityId, profile } = await demoIdentity(sessionId);
   const valueBrl = quantity * SHARE_REDEMPTION_VALUE_BRL * 100;
   const [, inserted] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(hashtext(${sessionId}::text || ':' || ${identityId}))`,
     sql`INSERT INTO lina_demo_redemptions (id, session_id, identity_id, quantity, state, value_brl, pix_destination)
       SELECT ${redemptionId}::uuid, ${sessionId}::uuid, ${identityId}, ${quantity}::int, 'locked', ${valueBrl}, ${profile.pixDestination}
-      WHERE (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'registered')
+      WHERE (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
+          AND state = 'registered' AND (${includeAllPurchases} OR chain_tx_hash IS NOT NULL))
           + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND to_identity = ${identityId} AND state = 'completed')
           - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed')
           - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')) >= ${quantity}::int
@@ -282,7 +291,7 @@ export async function redeemShares(sessionId, redemptionId, quantity) {
 
 export async function advanceRedemption(sessionId, redemptionId) {
   const sql = database();
-  const modeError = sepoliaOperationError();
+  const modeError = invalidChainConfigurationError();
   if (modeError) return modeError;
   const { identityId } = await demoIdentity(sessionId);
   const [redemption] = await sql`SELECT id, quantity, state FROM lina_demo_redemptions
@@ -313,7 +322,7 @@ export async function advanceRedemption(sessionId, redemptionId) {
 
 export async function cancelRedemption(sessionId, redemptionId) {
   const sql = database();
-  const modeError = sepoliaOperationError();
+  const modeError = invalidChainConfigurationError();
   if (modeError) return modeError;
   const { identityId } = await demoIdentity(sessionId);
   const [cancelled] = await sql.transaction([
@@ -329,15 +338,17 @@ export async function cancelRedemption(sessionId, redemptionId) {
 
 export async function transferShares(sessionId, transferId, quantity, toIdentity) {
   const sql = database();
-  const modeError = sepoliaOperationError();
+  const modeError = invalidChainConfigurationError();
   if (modeError) return modeError;
+  const includeAllPurchases = !sepoliaEnabled();
   const { identityId } = await demoIdentity(sessionId);
   if (!Object.hasOwn(PROFILES, toIdentity) || toIdentity === identityId) return { ok: false, status: 400, error: "Escolha a outra conta de demonstração." };
   const [, inserted] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(hashtext(${sessionId}::text || ':' || ${identityId}))`,
     sql`INSERT INTO lina_demo_transfers (id, session_id, from_identity, to_identity, quantity)
       SELECT ${transferId}::uuid, ${sessionId}::uuid, ${identityId}, ${toIdentity}, ${quantity}::int
-      WHERE (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'registered')
+      WHERE (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
+          AND state = 'registered' AND (${includeAllPurchases} OR chain_tx_hash IS NOT NULL))
           + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND to_identity = ${identityId} AND state = 'completed')
           - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed')
           - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')) >= ${quantity}::int
@@ -359,7 +370,7 @@ export async function transferShares(sessionId, transferId, quantity, toIdentity
 
 export async function startRecovery(sessionId, deviceLabel) {
   const sql = database();
-  const modeError = sepoliaOperationError();
+  const modeError = simulationOnlyOperationError();
   if (modeError) return modeError;
   const { identityId } = await demoIdentity(sessionId);
   if (identityId !== "luiza") return { ok: false, status: 403, error: "Somente Luiza pode iniciar a recuperação desta carteira." };
@@ -377,7 +388,7 @@ export async function startRecovery(sessionId, deviceLabel) {
 
 export async function approveRecovery(sessionId, recoveryId) {
   const sql = database();
-  const modeError = sepoliaOperationError();
+  const modeError = simulationOnlyOperationError();
   if (modeError) return modeError;
   const { identityId } = await demoIdentity(sessionId);
   if (identityId !== "guardian") return { ok: false, status: 403, error: "A aprovação precisa ser feita pela pessoa de confiança." };
@@ -392,7 +403,7 @@ export async function approveRecovery(sessionId, recoveryId) {
 
 export async function cancelRecovery(sessionId, recoveryId) {
   const sql = database();
-  const modeError = sepoliaOperationError();
+  const modeError = simulationOnlyOperationError();
   if (modeError) return modeError;
   const { identityId } = await demoIdentity(sessionId);
   if (identityId !== "luiza") return { ok: false, status: 403, error: "Somente Luiza pode cancelar esta recuperação." };
@@ -404,7 +415,7 @@ export async function cancelRecovery(sessionId, recoveryId) {
 
 export async function completeRecovery(sessionId, recoveryId) {
   const sql = database();
-  const modeError = sepoliaOperationError();
+  const modeError = simulationOnlyOperationError();
   if (modeError) return modeError;
   const { identityId } = await demoIdentity(sessionId);
   if (identityId !== "luiza") return { ok: false, status: 403, error: "Somente Luiza pode concluir esta recuperação." };
