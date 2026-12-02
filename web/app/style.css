@@ -15,6 +15,17 @@ body { margin: 0; }
   padding: 20px;
   background: radial-gradient(ellipse at 50% 28%, #f4f6f0 0, #e9efeb 54%, #dce7e0 100%);
 }
+.preview-stage { display: flex; align-items: center; justify-content: center; gap: clamp(24px, 4vw, 58px); width: 100%; }
+.guide-panel { position: relative; flex: 0 1 320px; width: 320px; max-width: 320px; }
+.guide-panel:has(.guide-card.active) { padding: 17px 18px; border: 1px solid #d3e1d9; border-radius: 17px; background: #f0f6f2; box-shadow: 0 12px 28px #20383012; }
+.guide-panel:has(.guide-card.active)::after { content: ""; position: absolute; top: 28px; right: -8px; width: 14px; height: 14px; transform: rotate(45deg); border-top: 1px solid #d3e1d9; border-right: 1px solid #d3e1d9; background: #f0f6f2; }
+.guide-card { display: grid; margin: 0; }
+.guide-card.active { gap: 14px; }
+.guide-card p { font-size: 15px; line-height: 21px; }
+.guide-card > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.guide-panel button.guide-dismiss, .guide-panel button.guide-disable, .guide-panel button.guide-enable { min-height: 36px; padding: 5px 8px; border: 0; border-radius: 9px; background: transparent; color: #174d42; font-size: 13px; line-height: 18px; font-weight: 600; }
+.guide-panel button.guide-dismiss { background: #e0f1e8; }
+.guide-panel button.guide-enable { padding: 0; color: #5c6d68; text-align: left; font-weight: 500; }
 .android-download {
   position: fixed;
   right: 24px;
@@ -135,13 +146,6 @@ body { margin: 0; }
 .screen-label { position: relative; height: 62px; padding-top: 7px; color: #174d42; font-size: 15px; font-weight: 700; line-height: 20px; }
 .screen-label.has-back { padding-left: 38px; }
 .phone button.back { position: absolute; left: -12px; top: -6px; width: 48px; height: 48px; min-height: 48px; padding: 0 0 6px; background: transparent; color: #174d42; font-size: 27px; font-weight: 500; }
-.guide-card { display: grid; margin: -8px 0 15px; }
-.guide-card.active { gap: 8px; padding: 11px 13px; border: 1px solid #d3e1d9; border-radius: 13px; background: #f0f6f2; }
-.guide-card p { font-size: 13px; line-height: 17px; }
-.guide-card > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.phone button.guide-dismiss, .phone button.guide-disable, .phone button.guide-enable { min-height: 30px; padding: 3px 6px; border: 0; border-radius: 8px; background: transparent; color: #174d42; font-size: 12px; line-height: 16px; font-weight: 600; }
-.phone button.guide-dismiss { background: #e0f1e8; }
-.phone button.guide-enable { padding: 0; color: #5c6d68; text-align: left; font-weight: 500; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 32px; font-weight: 700; line-height: 42px; }
 h2 { font-size: 19px; font-weight: 700; line-height: 25px; }
@@ -246,12 +250,20 @@ button.profile-switch { width: 100%; min-height: 42px; margin-top: 10px; padding
 @supports (zoom: calc(600px / 872px)) {
   .device { width: 413px; height: 872px; zoom: min(1, calc(max(580px, 100dvh - 40px) / 872px)); }
 }
+@media (max-width: 900px) {
+  .preview-stage { flex-direction: column; gap: 16px; }
+  .guide-panel { flex: none; width: min(413px, 100%); max-width: 413px; }
+  .guide-panel:has(.guide-card.active)::after { display: none; }
+}
 @media (max-width: 500px) {
   .android-download { top: calc(12px + env(safe-area-inset-top)); right: 12px; bottom: auto; min-height: 48px; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 13px; }
   .android-download-icon { width: 34px; height: 34px; border-radius: 9px; font-size: 20px; }
   .android-download-copy strong { font-size: 12px; line-height: 15px; }
   .android-download-copy small { font-size: 10px; line-height: 13px; }
   .preview { display: block; padding: 0; background: #fafaf7; }
+  .preview-stage { gap: 12px; padding-top: 62px; }
+  .guide-panel { width: 100%; max-width: none; padding: 0 16px; }
+  .guide-panel:has(.guide-card.active) { padding: 12px 14px; border-right: 0; border-left: 0; border-radius: 0; box-shadow: none; }
   .device { width: 100%; height: auto; zoom: 1; padding: 0; border: 0; border-radius: 0; background: var(--screen); box-shadow: none; }
   .device-screen { height: auto; border-radius: 0; overflow: visible; }
   .device-controls, .device::after, .device-status, .device-home { display: none; }

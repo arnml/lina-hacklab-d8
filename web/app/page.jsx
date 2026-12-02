@@ -196,20 +196,21 @@ export default function Lina() {
       onCancel={goTo(VIEW.WELCOME)} onConfirm={() => act("signIn", VIEW.WALLET, { profileId: welcomeProfile })} />
   );
 
+  const guide = view !== VIEW.LOADING && <section className={`guide-card${guideEnabled && !guideDismissed ? " active" : ""}`}>
+    {guideEnabled && !guideDismissed
+      ? <><p>{GUIDE_TIPS[view] || "Use as duas contas para explorar a demonstração da Lina."}</p><div>
+          <button type="button" className="guide-dismiss" onClick={() => setGuideDismissed(true)}>Entendi</button>
+          <button type="button" className="guide-disable" onClick={() => toggleGuide(false)}>Desligar guia</button>
+        </div></>
+      : <button type="button" className="guide-enable" onClick={() => toggleGuide(true)}>Dica · guia {guideEnabled ? "oculto nesta tela" : "desligado"} · ativar</button>}
+  </section>;
+
   return (
-    <PhonePreview view={view} isWelcome={isWelcome} dialog={dialog || null}>
+    <PhonePreview view={view} isWelcome={isWelcome} dialog={dialog || null} guide={guide}>
       {screenTitle && <header className={`screen-label${backTarget ? " has-back" : ""}`}>
         {backTarget && <Button variant="back" aria-label="Voltar" onClick={goTo(backTarget)}>‹</Button>}
         <span>{screenTitle}</span>
       </header>}
-      {view !== VIEW.LOADING && <section className={`guide-card${guideEnabled && !guideDismissed ? " active" : ""}`}>
-        {guideEnabled && !guideDismissed
-          ? <><p>{GUIDE_TIPS[view] || "Use as duas contas para explorar a demonstração da Lina."}</p><div>
-              <button type="button" className="guide-dismiss" onClick={() => setGuideDismissed(true)}>Entendi</button>
-              <button type="button" className="guide-disable" onClick={() => toggleGuide(false)}>Desligar guia</button>
-            </div></>
-          : <button type="button" className="guide-enable" onClick={() => toggleGuide(true)}>Dica · guia {guideEnabled ? "oculto nesta tela" : "desligado"} · ativar</button>}
-      </section>}
       {view === VIEW.LOADING && <p>Carregando…</p>}
       {isWelcome && <Welcome busy={busy} profileId={welcomeProfile} onProfileChange={setWelcomeProfile} onContinue={goTo(VIEW.IDENTITY)} />}
       {view === VIEW.WALLET && (
