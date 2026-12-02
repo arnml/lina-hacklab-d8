@@ -21,7 +21,15 @@ object Pricing {
     const val SHARE_REDEMPTION_VALUE_BRL = 48.5
 }
 
-enum class Screen { WELCOME, IDENTITY, UNLOCK, WALLET, OFFER, PIX, PROCESSING, RECEIPT, REDEEM, REDEEMED }
+enum class Screen { WELCOME, IDENTITY, UNLOCK, WALLET, OFFER, PIX, PROCESSING, RECEIPT, TRANSFER, TRANSFERRED, REDEEM, REDEEMED }
+
+data class Profile(
+    val id: String = "luiza",
+    val displayName: String = "Luiza Moya",
+    val pixDestination: String = "Luiza Moya ••42",
+)
+
+data class DailyLimit(val limit: Int = 5, val spent: Int = 0, val remaining: Int = 5)
 
 data class Order(val id: String, val quantity: Int, val state: String) {
     /** Short code shown to the user. */
@@ -37,18 +45,63 @@ data class Order(val id: String, val quantity: Int, val state: String) {
 }
 
 /** A redemption of [quantity] shares. Its [id] is chosen by the app, so a repeated request counts once. */
-data class Redemption(val id: String, val quantity: Int)
+data class Redemption(
+    val id: String,
+    val quantity: Int,
+    val state: String = "finalized",
+    val pixDestination: String = "Luiza Moya ••42",
+)
+
+data class ShareTransfer(
+    val id: String,
+    val fromIdentity: String,
+    val toIdentity: String,
+    val quantity: Int,
+)
+
+data class Recovery(
+    val id: String,
+    val deviceLabel: String,
+    val state: String,
+    val executeAt: String? = null,
+    val expiresAt: String? = null,
+)
 
 data class Wallet(
     val balance: Int = 0,
     val orders: List<Order> = emptyList(),
     val redemptions: List<Redemption> = emptyList(),
+    val transfers: List<ShareTransfer> = emptyList(),
+    val profile: Profile = Profile(),
+    val dailyLimit: DailyLimit = DailyLimit(),
+    val recovery: Recovery? = null,
+    val chainMode: String = "simulation",
+    val serverNowMs: Long = 0L,
+    val receivedElapsedRealtimeMs: Long = 0L,
 ) {
     val registered get() = orders.filter { it.state == OrderState.REGISTERED }
     val inProgress get() = orders.filter { it.state == OrderState.WAITING_PIX || it.state == OrderState.PIX_RECEIVED }
 }
 
 private val brazil: Locale = Locale.forLanguageTag("pt-BR")
+
+fun redemptionStatus(state: String) = when (state) {
+    "locked" -> "Cotas bloqueadas"
+    "verified" -> "Pedido conferido"
+    "pix_credited" -> "Pix liberado"
+    "finalized" -> "Cotas finalizadas"
+    "cancelled" -> "Cancelado"
+    else -> "Em andamento"
+}
+
+fun recoveryStatus(state: String) = when (state) {
+    "completed" -> "concluída"
+    "cancelled" -> "cancelada"
+    "expired" -> "expirada"
+    "waiting_guardian" -> "aguardando aprovação"
+    "waiting_delay" -> "em período de segurança"
+    else -> "em andamento"
+}
 
 fun shares(quantity: Int) = "$quantity ${if (quantity == 1) "cota" else "cotas"}"
 

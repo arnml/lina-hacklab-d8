@@ -92,7 +92,7 @@ export async function getWallet(sessionId) {
       ORDER BY created_at DESC LIMIT 1`,
   ]);
   const profile = PROFILES[identityId];
-  const wallet = { signedIn: true, profile, chainMode, balance: Number(spend.balance), orders, redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
+  const wallet = { signedIn: true, profile, chainMode, serverNow: Date.now(), balance: Number(spend.balance), orders, redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
   return wallet;
 }
 

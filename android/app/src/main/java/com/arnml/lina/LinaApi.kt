@@ -1,5 +1,6 @@
 package com.arnml.lina
 
+import android.os.SystemClock
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -52,10 +53,62 @@ class LinaApi(baseUrl: String) {
         val redeemed = data.optJSONArray("redemptions")
         val redemptions = (0 until (redeemed?.length() ?: 0)).map {
             val item = redeemed!!.getJSONObject(it)
-            Redemption(item.getString("id"), item.getInt("quantity"))
+            Redemption(
+                id = item.getString("id"),
+                quantity = item.getInt("quantity"),
+                state = item.optString("state", "finalized"),
+                pixDestination = item.optString("pixDestination", "Luiza Moya ••42"),
+            )
+        }
+        val transfersJson = data.optJSONArray("transfers")
+        val transfers = (0 until (transfersJson?.length() ?: 0)).map {
+            val item = transfersJson!!.getJSONObject(it)
+            ShareTransfer(
+                id = item.getString("id"),
+                fromIdentity = item.getString("fromIdentity"),
+                toIdentity = item.getString("toIdentity"),
+                quantity = item.getInt("quantity"),
+            )
+        }
+        val profileJson = data.optJSONObject("profile")
+        val profile = profileJson?.let {
+            Profile(
+                id = it.optString("id", "luiza"),
+                displayName = it.optString("displayName", "Luiza Moya"),
+                pixDestination = it.optString("pixDestination", "Luiza Moya ••42"),
+            )
+        } ?: Profile()
+        val limitJson = data.optJSONObject("dailyLimit")
+        val dailyLimit = limitJson?.let {
+            DailyLimit(
+                limit = it.optInt("limit", 5),
+                spent = it.optInt("spent", 0),
+                remaining = it.optInt("remaining", 5),
+            )
+        } ?: DailyLimit()
+        val recoveryJson = data.optJSONObject("recovery")
+        val recovery = recoveryJson?.let {
+            Recovery(
+                id = it.optString("id"),
+                deviceLabel = it.optString("deviceLabel", "Aparelho novo"),
+                state = it.optString("state"),
+                executeAt = it.optString("executeAt").takeIf(String::isNotEmpty),
+                expiresAt = it.optString("expiresAt").takeIf(String::isNotEmpty),
+            )
         }
         return ApiResponse(
-            wallet = Wallet(data.getInt("balance"), orders, redemptions),
+            wallet = Wallet(
+                balance = data.optInt("balance", 0),
+                orders = orders,
+                redemptions = redemptions,
+                transfers = transfers,
+                profile = profile,
+                dailyLimit = dailyLimit,
+                recovery = recovery,
+                chainMode = data.optString("chainMode", "invalid"),
+                serverNowMs = data.optLong("serverNow", 0L),
+                receivedElapsedRealtimeMs = SystemClock.elapsedRealtime(),
+            ),
             signedIn = data.optBoolean("signedIn"),
             orderId = data.optString("orderId").takeIf { it.isNotEmpty() },
             sessionToken = data.optString("sessionToken").takeIf { it.isNotEmpty() },

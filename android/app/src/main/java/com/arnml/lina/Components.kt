@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
@@ -136,19 +137,21 @@ fun PressableButton(
 
 @Composable
 fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionStyle.Primary, onClick: () -> Unit) {
-    val (container, content) = when (style) {
+    val (activeContainer, activeContent) = when (style) {
         ActionStyle.Light -> Mint to Dark
         ActionStyle.Outline -> Paper to Green
         ActionStyle.Primary -> Green to Color.White
     }
+    val container = if (enabled) activeContainer else CardTint
+    val content = if (enabled) activeContent else Muted
     PressableButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).height(54.dp)
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).heightIn(min = 54.dp)
             .background(container, RoundedCornerShape(14.dp)),
         shape = RoundedCornerShape(14.dp),
     ) {
-        Text(label, color = content, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = content, fontSize = 16.sp, lineHeight = 19.sp, maxLines = 3, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
     }
 }
 

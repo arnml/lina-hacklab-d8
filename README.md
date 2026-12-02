@@ -17,7 +17,7 @@ O GitHub Actions executa `npm run db:migrate` a cada push na `main`, usando o se
 
 Baixe o [APK mais recente da Lina](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk) e abra o arquivo no Android. O workflow `Build Android APK` cria um novo download a cada alteração em `android/` na branch `main` e também pode ser iniciado na aba Actions. O APK usa `https://linahacklabd8.vercel.app` como origem da API.
 
-Se você já instalou uma versão anterior ao resgate parcial, instale o APK mais recente para usar o resgate com a API atual.
+Se você já instalou uma versão anterior ao limite e às transferências, instale o APK mais recente para usar as telas atualizadas com a API atual.
 
 ## Desenvolver no Android Studio
 
@@ -25,7 +25,7 @@ Abra `android/` no Android Studio, com JDK 21 e Android SDK 37, e execute o mód
 
 O design da jornada (arquivos `.fig` e plugin do Figma) fica em `design/`.
 
-O Pix, o registro de cotas e o resgate são simulados. Os dois clientes usam a mesma API, com saldo, compras e resgates persistidos por sessão no Postgres. [Fluxo e validação da demo](web/README.md)
+Pix, registro, transferências, resgates e recuperação são demonstrativos. Web e Android usam a mesma API, com estado por sessão no Postgres. A biometria do Android só desbloqueia a sessão local salva no aparelho; ainda não é uma passkey que autoriza uma conta Safe ou transações on-chain. [Fluxo e validação da demo](web/README.md)
 
 ## Uso de IA
 
