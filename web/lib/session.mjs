@@ -23,4 +23,8 @@ export function setSessionCookie(response, request, sessionId) {
   });
 }
 
+export function clearSessionCookie(response) {
+  response.cookies.set(COOKIE_NAME, "", { path: "/", maxAge: 0 });
+}
+
 export const isNativeClient = request => request.headers.get("x-lina-client") === "android";

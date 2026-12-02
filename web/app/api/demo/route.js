@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
-import { isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
+import { clearSessionCookie, isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
 import { advanceOrder, createOrder, EMPTY_WALLET, getWallet, redeemShares } from "../../../lib/wallet.mjs";
 
 const fail = (error, status) => NextResponse.json({ error }, { status });
@@ -27,6 +27,11 @@ export async function POST(request) {
   const { action, orderId, redemptionId, quantity } = body;
 
   if (action === "signIn") return signIn(request, sessionId);
+  if (action === "signOut") {
+    const response = NextResponse.json({ ok: true });
+    clearSessionCookie(response);
+    return response;
+  }
   if (!sessionId) return fail("Entre para continuar.", 401);
 
   if (action === "create" && isValidQuantity(quantity)) {

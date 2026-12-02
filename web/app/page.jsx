@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ORDER_STATE } from "../lib/orders.mjs";
 import { PhonePreview } from "./phone-preview";
 import { fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
-import { IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, Redeemed, Wallet, Welcome } from "./screens";
+import { Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, Redeemed, Wallet, Welcome } from "./screens";
 
 const VIEW = {
   LOADING: "loading",
@@ -85,6 +85,15 @@ export default function Lina() {
     setView(VIEW.REDEEMED);
   }
 
+  async function signOut() {
+    const result = await send({ action: "signOut" });
+    if (!result) return;
+    setWallet(INITIAL_WALLET);
+    setOrderId(null);
+    setRedemptionId(null);
+    setView(VIEW.WELCOME);
+  }
+
   function openRedemption(item) {
     setRedemptionId(item.id);
     setView(VIEW.REDEEMED);
@@ -113,13 +122,13 @@ export default function Lina() {
   return (
     <PhonePreview view={view} isWelcome={isWelcome} dialog={dialog || null}>
       {screenTitle && <header className={`screen-label${backTarget ? " has-back" : ""}`}>
-        {backTarget && <button className="back" aria-label="Voltar" onClick={goTo(backTarget)}>‹</button>}
+        {backTarget && <Button variant="back" aria-label="Voltar" onClick={goTo(backTarget)}>‹</Button>}
         <span>{screenTitle}</span>
       </header>}
       {view === VIEW.LOADING && <p>Carregando…</p>}
       {isWelcome && <Welcome busy={busy} onContinue={goTo(VIEW.IDENTITY)} />}
       {view === VIEW.WALLET && (
-        <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onOpenRedemption={openRedemption} />
+        <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onOpenRedemption={openRedemption} onSignOut={signOut} />
       )}
       {view === VIEW.OFFER && (
         <Offer quantity={quantity} busy={busy} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />

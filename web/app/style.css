@@ -158,11 +158,20 @@ p { font-size: 16px; line-height: 21px; color: #4d5f62; }
 .welcome p { margin-top: 8px; font-size: 19px; line-height: 25px; color: #c6e6d6; }
 .welcome footer { margin-top: 30px; padding-top: 0; }
 .welcome button { min-height: 56px; border-radius: 16px; background: #c6e6d6; color: #103d35; }
+.wallet-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+button.icon-button { display: grid; place-items: center; flex: none; width: 48px; min-height: 48px; padding: 0; border: 1px solid #d3e1d9; border-radius: 14px; background: transparent; color: #174d42; }
+button.icon-button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 footer { display: grid; gap: 12px; margin-top: auto; padding-top: 24px; }
 button { min-height: 52px; padding: 10px 14px; border: 1px solid transparent; border-radius: 14px; background: #174d42; color: white; font-family: inherit; font-size: 16px; line-height: 21px; font-weight: 700; cursor: pointer; }
+button:not(:disabled) { transition: transform 100ms ease-out; }
+button:not(:disabled):active { transform: scale(.98); }
 button.secondary { border-color: #698478; color: #174d42; background: transparent; }
 button.quiet { color: #174d42; background: transparent; }
-button:disabled { cursor: default; opacity: .5; }
+button:disabled { cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled) { transition: none; }
+  button:not(:disabled):active { transform: none; }
+}
 .card { padding: 15px 16px 16px; border: 1px solid #d3e1d9; border-radius: 14px; background: #fff; }
 .card button { width: 100%; }
 .mint { background: #e0f1e8; border-color: transparent; }

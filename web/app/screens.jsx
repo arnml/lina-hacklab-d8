@@ -13,8 +13,8 @@ function Detail({ label, children }) {
   return <div className="row"><span>{label}</span><strong>{children}</strong></div>;
 }
 
-function Button({ variant = "", children, ...props }) {
-  return <button className={variant} {...props}>{children}</button>;
+export function Button({ variant = "", children, ...props }) {
+  return <button type="button" className={variant} {...props}>{children}</button>;
 }
 
 export function Welcome({ busy, onContinue }) {
@@ -26,14 +26,19 @@ export function Welcome({ busy, onContinue }) {
   </>;
 }
 
-export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onOpenRedemption }) {
+export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onOpenRedemption, onSignOut }) {
   const { balance, orders, redemptions } = wallet;
   const withState = (...states) => orders.filter(order => states.includes(order.state));
   const registered = withState(ORDER_STATE.REGISTERED);
   const inProgress = withState(ORDER_STATE.WAITING_PIX, ORDER_STATE.PIX_RECEIVED);
 
   return <>
-    <h1>Olá, Luiza</h1>
+    <div className="wallet-heading">
+      <h1>Olá, Luiza</h1>
+      <Button variant="icon-button sign-out" aria-label="Sair da conta" title="Sair" disabled={busy} onClick={onSignOut}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
+      </Button>
+    </div>
     <section className="balance"><span>Saldo de cotas</span><strong>{sharesLabel(balance)}</strong></section>
     {balance > 0 && <section className="wallet-content">
       <h2>Seus investimentos</h2>
@@ -77,9 +82,9 @@ export function Offer({ quantity, busy, onQuantityChange, onCreateOrder }) {
     <h1>Cotas Tesouro EUA</h1><p className="intro">Cada cota representa uma parte de uma carteira de títulos do Tesouro dos Estados Unidos.</p>
     <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>{purchaseValue(1)} por cota nesta cotação</p>
       <div className="stepper">
-        <button aria-label="Diminuir quantidade" disabled={quantity <= MIN_QUANTITY} onClick={() => onQuantityChange(quantity - 1)}>−</button>
+        <Button aria-label="Diminuir quantidade" disabled={quantity <= MIN_QUANTITY} onClick={() => onQuantityChange(quantity - 1)}>−</Button>
         <strong>{quantity}</strong>
-        <button aria-label="Aumentar quantidade" disabled={quantity >= MAX_QUANTITY} onClick={() => onQuantityChange(quantity + 1)}>+</button>
+        <Button aria-label="Aumentar quantidade" disabled={quantity >= MAX_QUANTITY} onClick={() => onQuantityChange(quantity + 1)}>+</Button>
       </div>
     </section>
     <Detail label="Câmbio da compra">US$ 1 = {formatBrl(USD_BRL_RATE)}</Detail>
@@ -136,9 +141,9 @@ export function Redeem({ balance, quantity, busy, onQuantityChange, onAuthorize 
     <h1>Revise seu resgate</h1><p className="intro">Escolha a quantidade e confira o valor estimado e a conta que vai receber.</p>
     <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>Você tem {sharesLabel(balance)} para resgatar</p>
       <div className="stepper">
-        <button aria-label="Diminuir quantidade" disabled={quantity <= MIN_QUANTITY} onClick={() => onQuantityChange(quantity - 1)}>−</button>
+        <Button aria-label="Diminuir quantidade" disabled={quantity <= MIN_QUANTITY} onClick={() => onQuantityChange(quantity - 1)}>−</Button>
         <strong>{quantity}</strong>
-        <button aria-label="Aumentar quantidade" disabled={quantity >= balance} onClick={() => onQuantityChange(quantity + 1)}>+</button>
+        <Button aria-label="Aumentar quantidade" disabled={quantity >= balance} onClick={() => onQuantityChange(quantity + 1)}>+</Button>
       </div>
     </section>
     <Detail label="Você resgata">{sharesLabel(quantity)}</Detail>
@@ -170,7 +175,7 @@ export function IdentitySheet({ busy, error, onCancel, onConfirm }) {
         <p>Entre com o perfil de demonstração da Luiza Moya.</p>
         {error && <p role="alert">{error}</p>}
         <div className="sheet-actions">
-          <button className="sheet-cancel" autoFocus disabled={busy} onClick={onCancel}>Cancelar</button>
+          <Button variant="sheet-cancel" autoFocus disabled={busy} onClick={onCancel}>Cancelar</Button>
           <Button variant="sheet-confirm" disabled={busy} onClick={onConfirm}>Confirmar</Button>
         </div>
       </section>

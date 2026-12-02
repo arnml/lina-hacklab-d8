@@ -6,7 +6,8 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -171,6 +174,16 @@ class MainActivity : FragmentActivity() {
         view = Screen.OFFER
     }
 
+    private fun signOut() {
+        tokenStore.clear()
+        token = null
+        wallet = Wallet()
+        orderId = null
+        redemptionId = null
+        view = Screen.WELCOME
+        error = ""
+    }
+
     // ---- UI ----------------------------------------------------------------
 
     @Composable
@@ -246,7 +259,29 @@ class MainActivity : FragmentActivity() {
     private fun WalletScreen() {
         val registered = wallet.registered
         val inProgress = wallet.inProgress
-        Heading("Olá, Luiza")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Heading("Olá, Luiza")
+            PressableButton(
+                onClick = { signOut() },
+                enabled = !busy,
+                modifier = Modifier.size(48.dp).border(1.dp, CardBorder, RoundedCornerShape(14.dp)),
+                contentDescription = "Sair da conta",
+            ) {
+                Canvas(Modifier.size(22.dp)) {
+                    val stroke = Stroke(width = 1.8.dp.toPx())
+                    val door = Path().apply {
+                        moveTo(size.width * .58f, size.height * .17f)
+                        lineTo(size.width * .83f, size.height * .17f)
+                        lineTo(size.width * .83f, size.height * .83f)
+                        lineTo(size.width * .58f, size.height * .83f)
+                    }
+                    drawPath(door, Green, style = stroke)
+                    drawLine(Green, androidx.compose.ui.geometry.Offset(size.width * .17f, size.height * .5f), androidx.compose.ui.geometry.Offset(size.width * .68f, size.height * .5f), stroke.width)
+                    drawLine(Green, androidx.compose.ui.geometry.Offset(size.width * .45f, size.height * .28f), androidx.compose.ui.geometry.Offset(size.width * .68f, size.height * .5f), stroke.width)
+                    drawLine(Green, androidx.compose.ui.geometry.Offset(size.width * .45f, size.height * .72f), androidx.compose.ui.geometry.Offset(size.width * .68f, size.height * .5f), stroke.width)
+                }
+            }
+        }
         Spacer(Modifier.height(24.dp))
         Column(Modifier.fillMaxWidth().background(Green, RoundedCornerShape(18.dp)).padding(20.dp)) {
             Text("Saldo de cotas", color = Mint)
@@ -306,9 +341,9 @@ class MainActivity : FragmentActivity() {
             Subheading("Quantidade de cotas")
             Text("${purchaseValue(1)} por cota nesta cotação", color = Muted)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("−", Modifier.clickable { if (quantity > Pricing.MIN_QUANTITY) quantity-- }.padding(16.dp), color = Green, fontSize = 28.sp)
+                QuantityButton("−", "Diminuir quantidade", quantity > Pricing.MIN_QUANTITY) { quantity-- }
                 Text("$quantity", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text("+", Modifier.clickable { if (quantity < Pricing.MAX_QUANTITY) quantity++ }.padding(16.dp), color = Green, fontSize = 28.sp)
+                QuantityButton("+", "Aumentar quantidade", quantity < Pricing.MAX_QUANTITY) { quantity++ }
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -364,9 +399,9 @@ class MainActivity : FragmentActivity() {
             Subheading("Quantidade de cotas")
             Text("Você tem ${shares(wallet.balance)} para resgatar", color = Muted)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("−", Modifier.clickable { if (redeemQuantity > Pricing.MIN_QUANTITY) changeRedeemQuantity(redeemQuantity - 1) }.padding(16.dp), color = Green, fontSize = 28.sp)
+                QuantityButton("−", "Diminuir quantidade", redeemQuantity > Pricing.MIN_QUANTITY) { changeRedeemQuantity(redeemQuantity - 1) }
                 Text("$redeemQuantity", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text("+", Modifier.clickable { if (redeemQuantity < wallet.balance) changeRedeemQuantity(redeemQuantity + 1) }.padding(16.dp), color = Green, fontSize = 28.sp)
+                QuantityButton("+", "Aumentar quantidade", redeemQuantity < wallet.balance) { changeRedeemQuantity(redeemQuantity + 1) }
             }
         }
         Spacer(Modifier.height(20.dp))
