@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'mobile/**'
+      - 'android/**'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -19,14 +19,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+      LINA_API_URL: https://linahacklabd8.vercel.app
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -35,29 +30,25 @@ jobs:
         with:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
-      - name: Check API URL
-        run: test -n "$EXPO_PUBLIC_API_URL"
-      - name: Install JavaScript dependencies
-        run: npm ci --prefix mobile
       - name: Build installable APK
-        working-directory: mobile/android
+        working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleRelease
       - name: Prepare APK
-        run: cp mobile/android/app/build/outputs/apk/release/app-release.apk mobile/Lina.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk android/Lina.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Lina-Android
-          path: mobile/Lina.apk
+          path: android/Lina.apk
       - name: Publish APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="android-${GITHUB_SHA:0:12}"
-          gh release create "$tag" mobile/Lina.apk \
+          gh release create "$tag" android/Lina.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "Lina Android ${GITHUB_SHA:0:7}" \
-            --notes "APK da demonstração Lina conectado a $EXPO_PUBLIC_API_URL." \
+            --notes "APK nativo Kotlin da demonstração Lina conectado a $LINA_API_URL." \
             --latest
