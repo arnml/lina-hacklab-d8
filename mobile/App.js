@@ -8,6 +8,7 @@ import {
   StatusBar,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
@@ -71,6 +72,7 @@ function Brand() {
 }
 
 export default function App() {
+  const { height: windowHeight } = useWindowDimensions();
   const [screen, setScreen] = useState('loading');
   const [wallet, setWallet] = useState({ balance: 0, orders: [] });
   const [token, setToken] = useState(null);
@@ -85,6 +87,8 @@ export default function App() {
   const inProgress = wallet.orders.filter(item => ['waiting_pix', 'pix_received'].includes(item.state));
   const dark = screen === 'welcome' || screen === 'identity';
   const orderCode = order?.id.slice(0, 8).toUpperCase();
+  const artHeight = Math.min(330, Math.max(220, windowHeight * 0.38));
+  const artScale = artHeight / 330;
 
   async function request(action, extra = {}, session = token) {
     if (!api) throw new Error('A URL da Lina ainda não foi configurada.');
@@ -177,10 +181,10 @@ export default function App() {
         {dark && (
           <>
             <Brand />
-            <View style={styles.welcomeArt}>
-              <View style={styles.artCircle} />
-              <View style={styles.artRing} />
-              <Image source={require('./assets/lina-ola.png')} style={styles.mascot} resizeMode="contain" />
+            <View style={[styles.welcomeArt, { height: artHeight, marginBottom: windowHeight < 750 ? 20 : 35 }]}>
+              <View style={[styles.artCircle, { top: 17 * artScale, width: 286 * artScale, height: 286 * artScale, borderRadius: 143 * artScale, marginLeft: 57 * artScale }]} />
+              <View style={[styles.artRing, { top: 34 * artScale, width: 290 * artScale, height: 290 * artScale, borderRadius: 145 * artScale, marginLeft: -23 * artScale }]} />
+              <Image source={require('./assets/lina-ola.png')} style={[styles.mascot, { width: 221 * artScale, height: 322 * artScale, marginLeft: 20 * artScale }]} resizeMode="contain" />
             </View>
             <Text style={styles.welcomeTitle}>Bem-vinda</Text>
             <Text style={styles.welcomeText}>Acompanhe suas cotas e resgates.</Text>
