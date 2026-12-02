@@ -83,25 +83,38 @@ if (process.env.LINA_CHAIN_MODE === "sepolia") {
 }
 const receiptSeconds = ((performance.now() - startedAt) / 1000).toFixed(2);
 
-// Late repeat of "pay" is harmless and sessions are isolated.
+// Late repeat of "pay" is harmless and the preconfigured guardian starts with an independent balance.
 assert.equal((await act("pay", { orderId })).data.balance, 2);
-const other = await request({ body: { action: "signIn" } });
+const other = await request({ body: { action: "signIn", profileId: "guardian" } });
+assert.equal(other.data.profile.id, "guardian");
 assert.equal(other.data.orders.length, 0);
 const redeemFor = (cookie, redemptionId, quantity) =>
   request({ body: { action: "redeem", redemptionId, quantity }, cookie });
 assert.equal((await redeemFor(other.cookie, randomUUID(), 1)).status, 409);
 
+// Transfers settle immediately in simulation and show in both demo wallets.
+const transferId = randomUUID();
+const transferred = await act("transfer", { transferId, quantity: 1, toIdentity: "guardian" });
+assert.equal(transferred.status, 200);
+assert.equal(transferred.data.balance, 1);
+assert.equal(transferred.data.transferId, transferId);
+const guardianAfterTransfer = await request({ cookie: other.cookie });
+assert.equal(guardianAfterTransfer.data.balance, 1);
+assert.equal(guardianAfterTransfer.data.transfers[0].id, transferId);
+
 // Redeem any quantity: a partial redeem leaves the rest of the balance, and the purchase stays listed.
 const firstRedeem = randomUUID();
 const partial = await redeemFor(web.cookie, firstRedeem, 1);
 assert.equal(partial.status, 200);
-assert.equal(partial.data.balance, 1);
+assert.equal(partial.data.balance, 0);
 assert.equal(partial.data.redemptionId, firstRedeem);
-assert.deepEqual(partial.data.redemptions.map(({ id, quantity }) => ({ id, quantity })), [{ id: firstRedeem, quantity: 1 }]);
+assert.deepEqual(partial.data.redemptions.map(({ id, quantity, state }) => ({ id, quantity, state })), [{ id: firstRedeem, quantity: 1, state: "locked" }]);
 assert.equal(stateOf(partial, orderId), "registered");
+for (let i = 0; i < 3; i++) assert.equal((await request({ body: { action: "continueRedemption", redemptionId: firstRedeem }, cookie: web.cookie })).status, 200);
+assert.equal((await request({ cookie: web.cookie })).data.redemptions[0].state, "finalized");
 
 // Repeating the same redemption changes nothing; reusing its id with another quantity is refused.
-assert.equal((await redeemFor(web.cookie, firstRedeem, 1)).data.balance, 1);
+assert.equal((await redeemFor(web.cookie, firstRedeem, 1)).data.balance, 0);
 assert.equal((await redeemFor(web.cookie, firstRedeem, 2)).status, 409);
 
 // More than the balance is refused, and the legacy order-based redeem no longer exists.
@@ -110,12 +123,14 @@ assert.equal((await act("redeem", { orderId })).status, 400);
 assert.equal((await act("redeem", { redemptionId: randomUUID(), quantity: 0 })).status, 400);
 assert.equal((await act("redeem", { redemptionId: randomUUID(), quantity: 1.5 })).status, 400);
 
-// Two concurrent redemptions of the last share: exactly one succeeds.
-const racing = await Promise.all([redeemFor(web.cookie, randomUUID(), 1), redeemFor(web.cookie, randomUUID(), 1)]);
+// Two concurrent redemptions of the guardian's last share: exactly one succeeds.
+const racing = await Promise.all([redeemFor(other.cookie, randomUUID(), 1), redeemFor(other.cookie, randomUUID(), 1)]);
 assert.deepEqual(racing.map(result => result.status).sort(), [200, 409]);
-const final = await request({ cookie: web.cookie });
+const guardianWinner = racing.find(result => result.status === 200).data.redemptionId;
+for (let i = 0; i < 3; i++) assert.equal((await request({ body: { action: "continueRedemption", redemptionId: guardianWinner }, cookie: other.cookie })).status, 200);
+const final = await request({ cookie: other.cookie });
 assert.equal(final.data.balance, 0);
-assert.equal(final.data.redemptions.length, 2);
+assert.equal(final.data.redemptions.length, 1);
 
 console.log(`Neon E2E: login → Pix → retomada → registro/recibo aprovado (${receiptSeconds} s de teste HTTP).`);
 console.log("Saldo 0 antes do registro, saldo 2 depois de requisições duplicadas e sessão isolada aprovados.");

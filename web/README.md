@@ -31,13 +31,14 @@ Cada pedido vira uma chave única on-chain derivada do UUID. A API só marca as 
 
 O contrato limita a emissão total a 100 cotas fictícias. Antes de gerar o Pix, a API consulta o saldo de emissão da rede e reserva as cotas de pedidos em andamento; ao atingir o teto, informa que a demonstração esgotou as cotas. Para reabrir a emissão, publique um novo contrato e atualize endereço e bloco de deploy. Cada sessão pode criar até cinco pedidos ativos; um Pix aguardando há mais de uma hora expira e não pode ser confirmado. O backend serializa operações do emissor com uma trava persistente no Postgres. O hash da transação é salvo após o envio e antes de esperar a confirmação. A recuperação do hash usa páginas de logs limitadas; ajuste `LINA_RPC_LOG_BLOCK_RANGE` ao limite do provedor (valor inicial: 100 blocos). Configure `LINA_ISSUER_MIN_BALANCE_WEI` para preservar uma reserva de ETH de teste além do custo estimado da transação.
 
-Esta fatia ainda usa uma carteira demo fixa e uma chave operacional com permissão de emissão. Ela não implementa Safe, passkey, ERC-4337/paymaster, transferência, limite diário, recuperação nem saga de resgate; esses são os marcos seguintes do ADR 0001.
+O modo Sepolia atual cobre apenas emissão de compra para uma carteira demo fixa com chave operacional. Transferências, resgates e recuperação continuam simulados no modo `simulation` e retornam indisponível no modo `sepolia`. O limite diário está aplicado no contrato ERC-20 atualizado, mas ainda não há contas Safe por perfil, passkeys, ERC-4337/paymaster, transferência on-chain, módulo de recuperação ou saga de resgate on-chain. O contrato precisa ser redeployado para incluir a regra de limite.
+
+Os dados de compra, saldo e resgate ficam isolados por sessão do navegador. Alternar entre Luiza e a pessoa de confiança é apenas uma conveniência de demonstração, sem credenciais independentes; não use esses perfis como carteira privada. A ADR 0001 exige Safe e passkeys independentes antes de tratar essas identidades como contas autenticadas.
 
 ## Validação
 
-- Em 2 de dezembro de 2026, um teste automatizado no navegador levou **4,6 segundos** da confirmação do login à exibição do recibo. A execução começou com o perfil fictício pronto e incluiu voltar à carteira e retomar o pedido após recarregar a página.
-- Em outra execução no navegador, a consulta do registro falhou com a rede desligada. Depois da reconexão, o mesmo pedido foi retomado e o recibo foi exibido.
-- O teste HTTP verifica que o saldo fica zerado antes do registro e que duas confirmações do mesmo pedido geram uma única emissão. Também cobre resgate parcial, repetição com o mesmo ID, saldo insuficiente e resgates simultâneos. [Script de validação](scripts/verify.mjs)
-- Limitação observada no resgate web. Se a quantidade mudar enquanto a autorização está em andamento, o resgate pode ser registrado e a tela de confirmação ficar vazia. Recarregue a carteira para consultar o comprovante no histórico.
+- Em 2 de dezembro de 2026, o Playwright percorreu a compra sem confirmação de Pix, a confirmação simulada, o estado de registro e o recibo. A cota só entrou no saldo depois do registro. A build de produção passou.
+- A execução local validou também a alternância de perfil e o limite exibido. Ela não valida Safe/passkey, conta independente por visitante, transferência em Sepolia nem saga on-chain.
+- O script HTTP cobre idempotência de emissão e estados anteriores; os testes de falha de RPC, rollback, concorrência on-chain, resgate e recuperação descritos na ADR ainda precisam ser implementados e executados. [Script de validação](scripts/verify.mjs)
 
 Escopo e critérios. [Catálogo D-8, pp. 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22)
