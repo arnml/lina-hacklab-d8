@@ -20,7 +20,38 @@ Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login
 
 ## Emissão na Sepolia
 
-O primeiro marco on-chain cobre emissão de compra. O contrato `contracts/LinaShare.sol` cria cotas fictícias ERC-20 e impede emitir duas vezes para o mesmo ID de pedido. A compra pública já foi demonstrada na Sepolia em 2 de dezembro de 2026; use `LINA_CHAIN_MODE=sepolia` após configurar as variáveis abaixo no ambiente de execução.
+`LinaShare` não é uma plataforma externa: é o contrato inteligente da Lina, escrito por nós em Solidity, usando a implementação ERC-20 da OpenZeppelin. Ele é implantado na Ethereum Sepolia, uma rede de teste. O contrato cria cotas fictícias e impede emitir duas vezes para o mesmo ID de pedido. A compra pública já foi demonstrada na Sepolia em 2 de dezembro de 2026; use `LINA_CHAIN_MODE=sepolia` após configurar as variáveis abaixo no ambiente de execução.
+
+### Fluxo da compra
+
+```mermaid
+sequenceDiagram
+    actor Luiza
+    participant App as Lina app
+    participant API as Lina backend
+    participant DB as Postgres
+    participant Pix as Pix simulado
+    participant Chain as Ethereum Sepolia
+    participant Token as Contrato LinaShare ERC-20
+
+    Luiza->>App: Escolhe quantas cotas comprar
+    App->>API: Cria pedido
+    API->>DB: Salva pedido como aguardando Pix
+    Luiza->>App: Confirma pagamento simulado
+    App->>API: Confirma Pix simulado (ação pay)
+    API->>DB: Atualiza pedido para Pix recebido
+    Luiza->>App: Continua o mesmo pedido
+    App->>API: Solicita registro das cotas
+    API->>Chain: Envia transação e paga taxa com ETH de teste
+    Chain->>Token: Executa mintOrder(pedido, carteira, quantidade)
+    Token-->>Chain: Emite tokens LINA para a carteira
+    Chain-->>API: Confirma transação e evento de emissão
+    API->>DB: Salva hash e marca cotas registradas
+    API-->>App: Devolve recibo com link da transação
+    App-->>Luiza: Mostra cotas e recibo
+```
+
+O saldo dos tokens fica registrado no contrato na Sepolia. O Postgres guarda o pedido, seu estado e o hash da transação. O Pix desta demonstração é simulado; nenhum dinheiro real é movimentado.
 
 1. Configure `LINA_SEPOLIA_RPC_URL` e `LINA_ISSUER_PRIVATE_KEY` no `.env.local`. A chave é do emissor operacional do token e deve conter apenas ETH de teste. Nunca use chave de produção ou adicione o arquivo `.env` ao Git.
 2. Rode `npm run chain:deploy`. O comando compila e publica o contrato na Sepolia e imprime o endereço, bloco e hash da transação.
