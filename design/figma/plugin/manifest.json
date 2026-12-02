@@ -1,0 +1,16 @@
+{
+  "name": "Cota • Gerar protótipo Android",
+  "id": "849601361309432738",
+  "api": "1.0.0",
+  "editorType": [
+    "figma"
+  ],
+  "main": "android.js",
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  },
+  "ui": "lina.html"
+}

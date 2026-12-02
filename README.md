@@ -19,4 +19,6 @@ Baixe o [APK mais recente da Lina](https://github.com/arnml/lina-hacklab-d8/rele
 
 Abra `android/` diretamente no Android Studio e execute o módulo `app`. A interface fica em `android/app/src/main/java/com/arnml/lina/MainActivity.kt`. Para gerar o APK localmente, rode `./gradlew :app:assembleRelease` dentro de `android/`. A variável `LINA_API_URL` pode apontar o build para outra origem da API. A sessão de demonstração é criptografada com Android Keystore e sua retomada pede biometria ou desbloqueio do aparelho quando disponível.
 
+O design da jornada (arquivos `.fig` e plugin do Figma) fica em `design/`.
+
 O Pix, o registro de cotas e o resgate continuam simulados. As duas interfaces usam os mesmos estados e pedidos do Postgres.
