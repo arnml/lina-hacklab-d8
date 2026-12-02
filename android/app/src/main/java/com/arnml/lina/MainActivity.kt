@@ -204,10 +204,13 @@ class MainActivity : FragmentActivity() {
             if (welcome) {
                 Crossfade(
                     targetState = view,
+                    modifier = Modifier.fillMaxWidth(),
                     animationSpec = tween(140),
                     label = "welcomeTransition",
                 ) { screen ->
-                    WelcomeScreens(screen)
+                    Column(Modifier.fillMaxWidth()) {
+                        WelcomeScreens(screen)
+                    }
                 }
             } else {
                 Text(screenTitle(order), color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
