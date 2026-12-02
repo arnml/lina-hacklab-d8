@@ -24,7 +24,6 @@ const VIEW_BY_ORDER_STATE = {
   [ORDER_STATE.WAITING_PIX]: VIEW.PIX,
   [ORDER_STATE.PIX_RECEIVED]: VIEW.PROCESSING,
   [ORDER_STATE.REGISTERED]: VIEW.RECEIPT,
-  [ORDER_STATE.REDEEMED]: VIEW.REDEEMED,
 };
 
 const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY];
@@ -35,9 +34,12 @@ export default function Lina() {
   const [wallet, setWallet] = useState(INITIAL_WALLET);
   const [quantity, setQuantity] = useState(1);
   const [orderId, setOrderId] = useState(null);
+  const [redeemQuantity, setRedeemQuantity] = useState(1);
+  const [redemptionId, setRedemptionId] = useState(null);
   const { busy, error, send } = useDemoApi();
 
   const order = wallet.orders.find(item => item.id === orderId);
+  const redemption = wallet.redemptions.find(item => item.id === redemptionId);
   const orderCode = order?.id.slice(0, 8).toUpperCase();
   const isWelcome = WELCOME_VIEWS.includes(view);
   const goTo = target => () => setView(target);
@@ -64,9 +66,28 @@ export default function Lina() {
     setView(VIEW_BY_ORDER_STATE[item.state]);
   }
 
-  function reviewRedeem(item) {
-    setOrderId(item.id);
+  function reviewRedeem() {
+    setRedeemQuantity(wallet.balance);
+    setRedemptionId(crypto.randomUUID());
     setView(VIEW.REDEEM);
+  }
+
+  /** A new quantity is a new authorization, so it gets a new redemption id. */
+  function changeRedeemQuantity(value) {
+    setRedeemQuantity(value);
+    setRedemptionId(crypto.randomUUID());
+  }
+
+  async function authorizeRedeem() {
+    const data = await send({ action: "redeem", redemptionId, quantity: redeemQuantity });
+    if (!data) return;
+    setWallet(data);
+    setView(VIEW.REDEEMED);
+  }
+
+  function openRedemption(item) {
+    setRedemptionId(item.id);
+    setView(VIEW.REDEEMED);
   }
 
   function startPurchase() {
@@ -98,7 +119,7 @@ export default function Lina() {
       {view === VIEW.LOADING && <p>Carregando…</p>}
       {isWelcome && <Welcome busy={busy} onContinue={goTo(VIEW.IDENTITY)} />}
       {view === VIEW.WALLET && (
-        <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} />
+        <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onOpenRedemption={openRedemption} />
       )}
       {view === VIEW.OFFER && (
         <Offer quantity={quantity} busy={busy} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />
@@ -110,8 +131,10 @@ export default function Lina() {
         <Processing order={order} busy={busy} onViewWallet={goTo(VIEW.WALLET)} onCheckRegistration={() => act("register", VIEW.RECEIPT)} />
       )}
       {view === VIEW.RECEIPT && order && <Receipt order={order} orderCode={orderCode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
-      {view === VIEW.REDEEM && order && <Redeem order={order} busy={busy} onAuthorize={() => act("redeem", VIEW.REDEEMED)} />}
-      {view === VIEW.REDEEMED && <Redeemed busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
+      {view === VIEW.REDEEM && (
+        <Redeem balance={wallet.balance} quantity={redeemQuantity} busy={busy} onQuantityChange={changeRedeemQuantity} onAuthorize={authorizeRedeem} />
+      )}
+      {view === VIEW.REDEEMED && redemption && <Redeemed redemption={redemption} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
       {error && !dialog && <p role="alert">{error}</p>}
     </PhonePreview>
   );

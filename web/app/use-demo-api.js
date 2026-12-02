@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 const ENDPOINT = "/api/demo";
 const GENERIC_ERROR = "Tente novamente.";
 
-export const INITIAL_WALLET = { balance: 0, orders: [] };
+export const INITIAL_WALLET = { balance: 0, orders: [], redemptions: [] };
 
 /** Loads the wallet for the current session. Resolves to null when unavailable. */
 export async function fetchWallet() {

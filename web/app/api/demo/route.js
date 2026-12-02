@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { isValidQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
+import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
 import { isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
-import { advanceOrder, createOrder, EMPTY_WALLET, getWallet } from "../../../lib/wallet.mjs";
+import { advanceOrder, createOrder, EMPTY_WALLET, getWallet, redeemShares } from "../../../lib/wallet.mjs";
 
 const fail = (error, status) => NextResponse.json({ error }, { status });
 
@@ -24,7 +24,7 @@ export async function POST(request) {
   if (!body) return fail("Pedido inválido.", 400);
 
   const sessionId = sessionIdFrom(request);
-  const { action, orderId, quantity } = body;
+  const { action, orderId, redemptionId, quantity } = body;
 
   if (action === "signIn") return signIn(request, sessionId);
   if (!sessionId) return fail("Entre para continuar.", 401);
@@ -32,6 +32,12 @@ export async function POST(request) {
   if (action === "create" && isValidQuantity(quantity)) {
     const id = await createOrder(sessionId, quantity);
     return NextResponse.json({ ...await getWallet(sessionId), orderId: id }, { status: 201 });
+  }
+
+  if (action === "redeem" && isUuid(redemptionId) && isValidRedeemQuantity(quantity)) {
+    const result = await redeemShares(sessionId, redemptionId, quantity);
+    if (!result.ok) return fail(result.error, result.status);
+    return NextResponse.json({ ...await getWallet(sessionId), redemptionId });
   }
 
   if (Object.hasOwn(TRANSITIONS, action) && isUuid(orderId)) {

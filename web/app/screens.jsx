@@ -7,7 +7,6 @@ const ORDER_STATUS_LABEL = {
   [ORDER_STATE.WAITING_PIX]: "Aguardando confirmação do Pix",
   [ORDER_STATE.PIX_RECEIVED]: "Pix recebido. Registrando cotas.",
   [ORDER_STATE.REGISTERED]: "Cotas registradas",
-  [ORDER_STATE.REDEEMED]: "Resgate concluído",
 };
 
 function Detail({ label, children }) {
@@ -27,13 +26,11 @@ export function Welcome({ busy, onContinue }) {
   </>;
 }
 
-export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem }) {
-  const { balance, orders } = wallet;
+export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onOpenRedemption }) {
+  const { balance, orders, redemptions } = wallet;
   const withState = (...states) => orders.filter(order => states.includes(order.state));
   const registered = withState(ORDER_STATE.REGISTERED);
   const inProgress = withState(ORDER_STATE.WAITING_PIX, ORDER_STATE.PIX_RECEIVED);
-  const redeemed = withState(ORDER_STATE.REDEEMED);
-  const [onlyRegistered] = registered.length === 1 ? registered : [];
 
   return <>
     <h1>Olá, Luiza</h1>
@@ -44,19 +41,18 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem }) 
         <h3>Cotas Tesouro EUA</h3>
         <Detail label="Valor investido">{purchaseValue(balance)}</Detail>
         <Detail label="Valor atual estimado">{redemptionValue(balance)}</Detail>
-        {onlyRegistered && <Button variant="secondary" disabled={busy} onClick={() => onReviewRedeem(onlyRegistered)}>Resgatar</Button>}
+        <Button variant="secondary" disabled={busy} onClick={onReviewRedeem}>Resgatar cotas</Button>
       </div>
-      {onlyRegistered && <div className="last-order">
-        <span>Última compra concluída</span>
-        <Button variant="secondary" disabled={busy} onClick={() => onOpenOrder(onlyRegistered)}>Ver recibo</Button>
-      </div>}
-      {registered.length > 1 && registered.map(order => <div className="last-order" key={order.id}>
-        <span>{sharesLabel(order.quantity)}</span>
-        <Button variant="secondary" disabled={busy} onClick={() => onOpenOrder(order)}>Ver recibo</Button>
-        <Button variant="quiet" disabled={busy} onClick={() => onReviewRedeem(order)}>Resgatar</Button>
-      </div>)}
     </section>}
-    {balance === 0 && inProgress.length === 0 && <section className="wallet-content empty">
+    {registered.length > 0 && <section className="wallet-content">
+      <h2>Compras concluídas</h2>
+      <div className="button-list">
+        {registered.map(order => (
+          <Button key={order.id} variant="secondary" disabled={busy} onClick={() => onOpenOrder(order)}>Ver recibo · {sharesLabel(order.quantity)}</Button>
+        ))}
+      </div>
+    </section>}
+    {balance === 0 && registered.length === 0 && inProgress.length === 0 && <section className="wallet-content empty">
       <h2>Você ainda não tem cotas</h2><p>Conheça as cotas do Tesouro dos EUA para fazer seu primeiro investimento.</p>
     </section>}
     {inProgress.map(order => <section key={order.id} className={`card pending ${order.state === ORDER_STATE.PIX_RECEIVED ? "mint" : "amber"}`}>
@@ -64,10 +60,14 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem }) 
       <p>{ORDER_STATUS_LABEL[order.state]}</p>
       <Button variant="secondary" disabled={busy} onClick={() => onOpenOrder(order)}>Acompanhar pedido</Button>
     </section>)}
-    {redeemed.map(order => <div className="last-order" key={order.id}>
-      <span>{sharesLabel(order.quantity)} resgatadas</span>
-      <Button variant="secondary" disabled={busy} onClick={() => onOpenOrder(order)}>Ver resgate</Button>
-    </div>)}
+    {redemptions.length > 0 && <section className="wallet-content">
+      <h2>Resgates</h2>
+      <div className="button-list">
+        {redemptions.map(item => (
+          <Button key={item.id} variant="secondary" disabled={busy} onClick={() => onOpenRedemption(item)}>Ver resgate · {sharesLabel(item.quantity)}</Button>
+        ))}
+      </div>
+    </section>}
     <footer><Button disabled={busy} onClick={onInvest}>Investir</Button></footer>
   </>;
 }
@@ -131,11 +131,18 @@ export function Receipt({ order, orderCode, busy, onViewWallet }) {
   </>;
 }
 
-export function Redeem({ order, busy, onAuthorize }) {
+export function Redeem({ balance, quantity, busy, onQuantityChange, onAuthorize }) {
   return <>
-    <h1>Revise seu resgate</h1><p className="intro">Confira a quantidade, o valor estimado e a conta que vai receber.</p>
-    <Detail label="Você resgata">{sharesLabel(order.quantity)}</Detail>
-    <Detail label="Valor estimado">{redemptionValue(order.quantity)}</Detail>
+    <h1>Revise seu resgate</h1><p className="intro">Escolha a quantidade e confira o valor estimado e a conta que vai receber.</p>
+    <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>Você tem {sharesLabel(balance)} para resgatar</p>
+      <div className="stepper">
+        <button aria-label="Diminuir quantidade" disabled={quantity <= MIN_QUANTITY} onClick={() => onQuantityChange(quantity - 1)}>−</button>
+        <strong>{quantity}</strong>
+        <button aria-label="Aumentar quantidade" disabled={quantity >= balance} onClick={() => onQuantityChange(quantity + 1)}>+</button>
+      </div>
+    </section>
+    <Detail label="Você resgata">{sharesLabel(quantity)}</Detail>
+    <Detail label="Valor estimado">{redemptionValue(quantity)}</Detail>
     <Detail label="Destino do Pix">Luiza Moya ••42</Detail>
     <Detail label="Prazo">Até 1 dia útil</Detail>
     <section className="card mint notice"><strong>O valor em reais pode mudar</strong><p>A estimativa depende do câmbio e do valor da cota no momento do resgate.</p></section>
@@ -143,9 +150,10 @@ export function Redeem({ order, busy, onAuthorize }) {
   </>;
 }
 
-export function Redeemed({ busy, onViewWallet }) {
+export function Redeemed({ redemption, busy, onViewWallet }) {
   return <>
-    <h1>Resgate concluído</h1><p>O resgate simulado foi registrado.</p>
+    <h1>Resgate concluído</h1><p>O resgate simulado de {sharesLabel(redemption.quantity)} foi registrado.</p>
+    <Detail label="Valor estimado">{redemptionValue(redemption.quantity)}</Detail>
     <footer><Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button></footer>
   </>;
 }

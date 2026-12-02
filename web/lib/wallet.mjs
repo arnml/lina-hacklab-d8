@@ -2,17 +2,24 @@ import { randomUUID } from "node:crypto";
 import { database } from "./db.mjs";
 import { ORDER_STATE, TRANSITIONS } from "./orders.mjs";
 
-export const EMPTY_WALLET = Object.freeze({ signedIn: false, balance: 0, orders: [] });
+export const EMPTY_WALLET = Object.freeze({ signedIn: false, balance: 0, orders: [], redemptions: [] });
 
-/** Balance counts registered orders only; Pix received or waiting never adds to it. */
+const total = rows => rows.reduce((sum, row) => sum + row.quantity, 0);
+
+/**
+ * Balance = registered orders minus redemptions. Pix received or waiting never adds to it.
+ * `orders` lists purchases, newest first; orders from the retired "redeemed" state are left out.
+ */
 export async function getWallet(sessionId) {
   const sql = database();
-  const orders = await sql`SELECT id, quantity, state FROM lina_demo_orders
-    WHERE session_id = ${sessionId}::uuid ORDER BY created_at DESC, id`;
-  const balance = orders
-    .filter(order => order.state === ORDER_STATE.REGISTERED)
-    .reduce((sum, order) => sum + order.quantity, 0);
-  return { signedIn: true, balance, orders };
+  const [orders, redemptions] = await sql.transaction([
+    sql`SELECT id, quantity, state FROM lina_demo_orders
+      WHERE session_id = ${sessionId}::uuid AND state <> 'redeemed' ORDER BY created_at DESC, id`,
+    sql`SELECT id, quantity FROM lina_demo_redemptions
+      WHERE session_id = ${sessionId}::uuid ORDER BY created_at DESC, id`,
+  ]);
+  const registered = orders.filter(order => order.state === ORDER_STATE.REGISTERED);
+  return { signedIn: true, balance: total(registered) - total(redemptions), orders, redemptions };
 }
 
 export async function createOrder(sessionId, quantity) {
@@ -42,7 +49,34 @@ export async function advanceOrder(sessionId, orderId, action) {
   // A repeated request is idempotent: the order is already where this action leads.
   // Paying an order that has moved further along is also harmless.
   const alreadyApplied = order.state === to;
-  const paidEarlier = action === "pay" && [ORDER_STATE.REGISTERED, ORDER_STATE.REDEEMED].includes(order.state);
+  const paidEarlier = action === "pay" && order.state === ORDER_STATE.REGISTERED;
   if (alreadyApplied || paidEarlier) return { ok: true };
   return { ok: false, status: 409, error: "Etapa ainda indisponível." };
+}
+
+/**
+ * Redeems `quantity` shares from the balance. `redemptionId` comes from the client and makes the
+ * request idempotent: repeating it with the same quantity changes nothing. A per-session advisory
+ * lock keeps two concurrent requests from spending the same shares twice.
+ * Resolves to `{ ok: true }` or `{ ok: false, status, error }`.
+ */
+export async function redeemShares(sessionId, redemptionId, quantity) {
+  const sql = database();
+  const [, inserted] = await sql.transaction([
+    sql`SELECT pg_advisory_xact_lock(hashtext(${sessionId}::text))`,
+    sql`INSERT INTO lina_demo_redemptions (id, session_id, quantity)
+      SELECT ${redemptionId}::uuid, ${sessionId}::uuid, ${quantity}::int
+      WHERE (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders
+               WHERE session_id = ${sessionId}::uuid AND state = 'registered')
+          - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions
+               WHERE session_id = ${sessionId}::uuid) >= ${quantity}::int
+      ON CONFLICT (id) DO NOTHING RETURNING id`,
+  ]);
+  if (inserted.length) return { ok: true };
+
+  const [existing] = await sql`SELECT quantity FROM lina_demo_redemptions
+    WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid`;
+  if (!existing) return { ok: false, status: 409, error: "Você não tem cotas suficientes para esse resgate." };
+  if (existing.quantity === quantity) return { ok: true };
+  return { ok: false, status: 409, error: "Esse resgate já foi feito com outra quantidade." };
 }

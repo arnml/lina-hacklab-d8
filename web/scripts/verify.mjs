@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 
 const BASE_URL = process.env.LINA_TEST_URL ?? "http://localhost:3108";
 const ENDPOINT = `${BASE_URL}/api/demo`;
@@ -63,12 +64,40 @@ for (const result of duplicates) {
 }
 const receiptSeconds = ((performance.now() - startedAt) / 1000).toFixed(2);
 
-// Late repeat of "pay" is harmless; sessions are isolated; redeem clears the balance.
+// Late repeat of "pay" is harmless and sessions are isolated.
 assert.equal((await act("pay", { orderId })).data.balance, 2);
 const other = await request({ body: { action: "signIn" } });
 assert.equal(other.data.orders.length, 0);
-assert.equal((await request({ body: { action: "redeem", orderId }, cookie: other.cookie })).status, 404);
-assert.equal((await act("redeem", { orderId })).data.balance, 0);
+const redeemFor = (cookie, redemptionId, quantity) =>
+  request({ body: { action: "redeem", redemptionId, quantity }, cookie });
+assert.equal((await redeemFor(other.cookie, randomUUID(), 1)).status, 409);
+
+// Redeem any quantity: a partial redeem leaves the rest of the balance, and the purchase stays listed.
+const firstRedeem = randomUUID();
+const partial = await redeemFor(web.cookie, firstRedeem, 1);
+assert.equal(partial.status, 200);
+assert.equal(partial.data.balance, 1);
+assert.equal(partial.data.redemptionId, firstRedeem);
+assert.deepEqual(partial.data.redemptions.map(({ id, quantity }) => ({ id, quantity })), [{ id: firstRedeem, quantity: 1 }]);
+assert.equal(stateOf(partial, orderId), "registered");
+
+// Repeating the same redemption changes nothing; reusing its id with another quantity is refused.
+assert.equal((await redeemFor(web.cookie, firstRedeem, 1)).data.balance, 1);
+assert.equal((await redeemFor(web.cookie, firstRedeem, 2)).status, 409);
+
+// More than the balance is refused, and the legacy order-based redeem no longer exists.
+assert.equal((await redeemFor(web.cookie, randomUUID(), 2)).status, 409);
+assert.equal((await act("redeem", { orderId })).status, 400);
+assert.equal((await act("redeem", { redemptionId: randomUUID(), quantity: 0 })).status, 400);
+assert.equal((await act("redeem", { redemptionId: randomUUID(), quantity: 1.5 })).status, 400);
+
+// Two concurrent redemptions of the last share: exactly one succeeds.
+const racing = await Promise.all([redeemFor(web.cookie, randomUUID(), 1), redeemFor(web.cookie, randomUUID(), 1)]);
+assert.deepEqual(racing.map(result => result.status).sort(), [200, 409]);
+const final = await request({ cookie: web.cookie });
+assert.equal(final.data.balance, 0);
+assert.equal(final.data.redemptions.length, 2);
 
 console.log(`Neon E2E: login → Pix → retomada → registro/recibo aprovado (${receiptSeconds} s de teste HTTP).`);
-console.log("Saldo 0 antes do registro, saldo 2 depois de requisições duplicadas, sessão isolada e resgate simulado aprovados.");
+console.log("Saldo 0 antes do registro, saldo 2 depois de requisições duplicadas e sessão isolada aprovados.");
+console.log("Resgate parcial, repetição com o mesmo id, saldo insuficiente e resgates simultâneos aprovados.");
