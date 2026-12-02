@@ -10,9 +10,13 @@ await sql`CREATE TABLE IF NOT EXISTS lina_demo_orders (
   quantity integer NOT NULL CHECK (quantity > 0),
   state text NOT NULL CHECK (state IN ('waiting_pix', 'pix_received', 'registered', 'redeemed')),
   chain_tx_hash text,
+  chain_tx_submitted_at timestamptz,
+  chain_recovery_cursor bigint,
   created_at timestamptz NOT NULL DEFAULT now()
 )`;
 await sql`ALTER TABLE lina_demo_orders ADD COLUMN IF NOT EXISTS chain_tx_hash text`;
+await sql`ALTER TABLE lina_demo_orders ADD COLUMN IF NOT EXISTS chain_tx_submitted_at timestamptz`;
+await sql`ALTER TABLE lina_demo_orders ADD COLUMN IF NOT EXISTS chain_recovery_cursor bigint`;
 await sql`CREATE INDEX IF NOT EXISTS lina_demo_orders_session_idx ON lina_demo_orders (session_id)`;
 
 // A redemption takes any quantity from the registered balance. Its id comes from the client,
@@ -25,4 +29,11 @@ await sql`CREATE TABLE IF NOT EXISTS lina_demo_redemptions (
   created_at timestamptz NOT NULL DEFAULT now()
 )`;
 await sql`CREATE INDEX IF NOT EXISTS lina_demo_redemptions_session_idx ON lina_demo_redemptions (session_id)`;
-console.log("Neon: tabelas lina_demo_orders e lina_demo_redemptions e índices confirmados.");
+
+await sql`CREATE TABLE IF NOT EXISTS lina_demo_chain_issuer_lock (
+  id integer PRIMARY KEY CHECK (id = 1),
+  lock_token uuid,
+  locked_until timestamptz
+)`;
+await sql`INSERT INTO lina_demo_chain_issuer_lock (id) VALUES (1) ON CONFLICT (id) DO NOTHING`;
+console.log("Neon: tabelas, índices e trava do emissor Lina confirmados.");

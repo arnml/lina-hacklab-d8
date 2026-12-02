@@ -29,6 +29,8 @@ O primeiro marco on-chain cobre emissão de compra. O contrato `contracts/LinaSh
 
 Cada pedido vira uma chave única on-chain derivada do UUID. A API só marca as cotas como registradas depois de confirmar o recibo, o evento do contrato, a carteira e a quantidade. Se a resposta da API se perder depois da mineração, consultar de novo recupera o evento original e não emite novamente. O recibo inclui o link para o Etherscan Sepolia.
 
+O contrato limita a emissão total a 100 cotas fictícias. Antes de gerar o Pix, a API consulta o saldo de emissão da rede e reserva as cotas de pedidos em andamento; ao atingir o teto, informa que a demonstração esgotou as cotas. Para reabrir a emissão, publique um novo contrato e atualize endereço e bloco de deploy. Cada sessão pode criar até cinco pedidos ativos; um Pix aguardando há mais de uma hora expira e não pode ser confirmado. O backend serializa operações do emissor com uma trava persistente no Postgres. O hash da transação é salvo após o envio e antes de esperar a confirmação. A recuperação do hash usa páginas de logs limitadas; ajuste `LINA_RPC_LOG_BLOCK_RANGE` ao limite do provedor (valor inicial: 100 blocos). Configure `LINA_ISSUER_MIN_BALANCE_WEI` para preservar uma reserva de ETH de teste além do custo estimado da transação.
+
 Esta fatia ainda usa uma carteira demo fixa e uma chave operacional com permissão de emissão. Ela não implementa Safe, passkey, ERC-4337/paymaster, transferência, limite diário, recuperação nem saga de resgate; esses são os marcos seguintes do ADR 0001.
 
 ## Validação

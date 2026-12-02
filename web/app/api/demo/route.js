@@ -4,6 +4,8 @@ import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../li
 import { clearSessionCookie, isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
 import { advanceOrder, createOrder, EMPTY_WALLET, getWallet, redeemShares, registerOrder } from "../../../lib/wallet.mjs";
 
+export const maxDuration = 60;
+
 const fail = (error, status) => NextResponse.json({ error }, { status });
 
 async function signIn(request, currentSessionId) {
@@ -35,7 +37,9 @@ export async function POST(request) {
   if (!sessionId) return fail("Entre para continuar.", 401);
 
   if (action === "create" && isValidQuantity(quantity)) {
-    const id = await createOrder(sessionId, quantity);
+    const result = await createOrder(sessionId, quantity);
+    if (result?.ok === false) return fail(result.error, result.status);
+    const id = result;
     return NextResponse.json({ ...await getWallet(sessionId), orderId: id }, { status: 201 });
   }
 
@@ -49,7 +53,11 @@ export async function POST(request) {
     const result = action === "register"
       ? await registerOrder(sessionId, orderId)
       : await advanceOrder(sessionId, orderId, action);
-    if (!result.ok) return fail(result.error, result.status);
+    if (!result.ok) {
+      const response = fail(result.error, result.status);
+      if (action === "register" && result.status === 503) response.headers.set("Retry-After", "5");
+      return response;
+    }
     return NextResponse.json({ ...await getWallet(sessionId), orderId });
   }
 

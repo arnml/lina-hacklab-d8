@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { loadEnvFile } from "node:process";
+
+for (const file of [".env.local", ".env"]) if (existsSync(file)) loadEnvFile(file);
 
 const BASE_URL = process.env.LINA_TEST_URL ?? "http://localhost:3108";
 const ENDPOINT = `${BASE_URL}/api/demo`;
@@ -57,10 +61,25 @@ assert.equal(reopened.data.balance, 0);
 
 // Duplicate confirmation registers the shares once.
 const duplicates = await Promise.all([act("register", { orderId }), act("register", { orderId })]);
-for (const result of duplicates) {
-  assert.equal(result.status, 200);
-  assert.equal(result.data.balance, 2);
-  assert.equal(stateOf(result, orderId), "registered");
+if (process.env.LINA_CHAIN_MODE === "sepolia") {
+  assert.ok(duplicates.every(result => result.status === 200 || result.status === 503));
+  let resumed = duplicates.find(result => result.status === 200);
+  for (let attempt = 0; !resumed && attempt < 6; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 1_000));
+    const retry = await act("register", { orderId });
+    if (retry.status === 200) resumed = retry;
+    else assert.equal(retry.status, 503);
+  }
+  assert.equal(resumed.status, 200);
+  assert.match(resumed.data.orders.find(order => order.id === orderId).chainTxHash, /^0x[0-9a-f]{64}$/i);
+  assert.equal(resumed.data.balance, 2);
+  assert.equal(stateOf(resumed, orderId), "registered");
+} else {
+  for (const result of duplicates) {
+    assert.equal(result.status, 200);
+    assert.equal(result.data.balance, 2);
+    assert.equal(stateOf(result, orderId), "registered");
+  }
 }
 const receiptSeconds = ((performance.now() - startedAt) / 1000).toFixed(2);
 
