@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -199,7 +200,7 @@ class MainActivity : FragmentActivity() {
         val redemption = wallet.redemptions.find { it.id == redemptionId }
         Column(
             modifier = Modifier.fillMaxSize().background(if (welcome) Dark else Paper)
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)
+                .statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)
         ) {
             if (welcome) {
                 Crossfade(
@@ -245,7 +246,7 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun WelcomeScreens(screen: Screen) {
-        Text("▣  Lina", color = Mint, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        LinaBrand()
         Spacer(Modifier.height(24.dp))
         Box(Modifier.fillMaxWidth().height(330.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(284.dp).background(CircleGreen, RoundedCornerShape(150.dp)))

@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -57,6 +59,18 @@ fun Heading(value: String, light: Boolean = false) =
         fontSize = if (light) 44.sp else 32.sp, lineHeight = if (light) 50.sp else 39.sp,
         fontWeight = FontWeight.Bold,
     )
+
+@Composable
+fun LinaBrand() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        Box(Modifier.size(38.dp).background(Mint, RoundedCornerShape(12.dp))) {
+            Box(Modifier.offset(x = 11.dp, y = 8.dp).size(width = 5.dp, height = 21.dp).background(Dark, RoundedCornerShape(3.dp)))
+            Box(Modifier.offset(x = 11.dp, y = 24.dp).size(width = 16.dp, height = 5.dp).background(Dark, RoundedCornerShape(3.dp)))
+            Box(Modifier.offset(x = 23.dp, y = 11.dp).size(6.dp).background(Dark, CircleShape))
+        }
+        Text("Lina", color = Mint, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
+    }
+}
 
 @Composable
 fun Subheading(value: String) = Text(value, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
