@@ -9,7 +9,6 @@ object OrderState {
     const val WAITING_PIX = "waiting_pix"
     const val PIX_RECEIVED = "pix_received"
     const val REGISTERED = "registered"
-    const val REDEEMED = "redeemed"
 }
 
 /** Fictitious pricing, matching web/lib/orders.mjs. */
@@ -33,15 +32,20 @@ data class Order(val id: String, val quantity: Int, val state: String) {
         get() = when (state) {
             OrderState.WAITING_PIX -> Screen.PIX
             OrderState.PIX_RECEIVED -> Screen.PROCESSING
-            OrderState.REGISTERED -> Screen.RECEIPT
-            else -> Screen.REDEEMED
+            else -> Screen.RECEIPT
         }
 }
 
-data class Wallet(val balance: Int = 0, val orders: List<Order> = emptyList()) {
+/** A redemption of [quantity] shares. Its [id] is chosen by the app, so a repeated request counts once. */
+data class Redemption(val id: String, val quantity: Int)
+
+data class Wallet(
+    val balance: Int = 0,
+    val orders: List<Order> = emptyList(),
+    val redemptions: List<Redemption> = emptyList(),
+) {
     val registered get() = orders.filter { it.state == OrderState.REGISTERED }
     val inProgress get() = orders.filter { it.state == OrderState.WAITING_PIX || it.state == OrderState.PIX_RECEIVED }
-    val redeemed get() = orders.filter { it.state == OrderState.REDEEMED }
 }
 
 private val brazil: Locale = Locale.forLanguageTag("pt-BR")

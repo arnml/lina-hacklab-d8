@@ -49,8 +49,13 @@ class LinaApi(baseUrl: String) {
             val item = items.getJSONObject(it)
             Order(item.getString("id"), item.getInt("quantity"), item.getString("state"))
         }
+        val redeemed = data.optJSONArray("redemptions")
+        val redemptions = (0 until (redeemed?.length() ?: 0)).map {
+            val item = redeemed!!.getJSONObject(it)
+            Redemption(item.getString("id"), item.getInt("quantity"))
+        }
         return ApiResponse(
-            wallet = Wallet(data.getInt("balance"), orders),
+            wallet = Wallet(data.getInt("balance"), orders, redemptions),
             signedIn = data.optBoolean("signedIn"),
             orderId = data.optString("orderId").takeIf { it.isNotEmpty() },
             sessionToken = data.optString("sessionToken").takeIf { it.isNotEmpty() },

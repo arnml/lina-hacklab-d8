@@ -37,11 +37,12 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import org.json.JSONObject
+import java.util.UUID
 
 private val WELCOME_SCREENS = setOf(Screen.WELCOME, Screen.IDENTITY, Screen.UNLOCK)
 
 /** Actions that operate on the order currently open. */
-private val ORDER_ACTIONS = setOf("pay", "register", "redeem")
+private val ORDER_ACTIONS = setOf("pay", "register")
 
 private const val OFFLINE_MESSAGE = "Sem conexão. Tente novamente com o mesmo pedido."
 
@@ -50,6 +51,8 @@ class MainActivity : FragmentActivity() {
     private var wallet by mutableStateOf(Wallet())
     private var quantity by mutableIntStateOf(Pricing.MIN_QUANTITY)
     private var orderId by mutableStateOf<String?>(null)
+    private var redeemQuantity by mutableIntStateOf(Pricing.MIN_QUANTITY)
+    private var redemptionId by mutableStateOf<String?>(null)
     private var busy by mutableStateOf(false)
     private var error by mutableStateOf("")
     private var token: String? = null
@@ -146,9 +149,21 @@ class MainActivity : FragmentActivity() {
         view = order.screen
     }
 
-    private fun reviewRedeem(order: Order) {
-        orderId = order.id
+    private fun reviewRedeem() {
+        redeemQuantity = wallet.balance
+        redemptionId = UUID.randomUUID().toString()
         view = Screen.REDEEM
+    }
+
+    /** A new quantity is a new authorization, so it gets a new redemption id. */
+    private fun changeRedeemQuantity(value: Int) {
+        redeemQuantity = value
+        redemptionId = UUID.randomUUID().toString()
+    }
+
+    private fun openRedemption(redemption: Redemption) {
+        redemptionId = redemption.id
+        view = Screen.REDEEMED
     }
 
     private fun startPurchase() {
@@ -166,6 +181,7 @@ class MainActivity : FragmentActivity() {
     private fun App() {
         val welcome = view in WELCOME_SCREENS
         val order = wallet.orders.find { it.id == orderId }
+        val redemption = wallet.redemptions.find { it.id == redemptionId }
         Column(
             modifier = Modifier.fillMaxSize().background(if (welcome) Dark else Paper)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)
@@ -179,8 +195,8 @@ class MainActivity : FragmentActivity() {
                     Screen.PIX -> order?.let { PixScreen(it) }
                     Screen.PROCESSING -> order?.let { ProcessingScreen(it) }
                     Screen.RECEIPT -> order?.let { ReceiptScreen(it) }
-                    Screen.REDEEM -> order?.let { RedeemScreen(it) }
-                    Screen.REDEEMED -> RedeemedScreen()
+                    Screen.REDEEM -> RedeemScreen()
+                    Screen.REDEEMED -> redemption?.let { RedeemedScreen(it) }
                     else -> Unit
                 }
             }
@@ -237,20 +253,24 @@ class MainActivity : FragmentActivity() {
             Text(shares(wallet.balance), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(32.dp))
-        if (registered.isNotEmpty()) {
+        if (wallet.balance > 0) {
             Subheading("Seus investimentos")
             Spacer(Modifier.height(12.dp))
             Card {
                 Subheading("Cotas Tesouro EUA")
                 Detail("Valor investido", purchaseValue(wallet.balance))
                 Detail("Valor atual estimado", redemptionValue(wallet.balance))
-                registered.forEach { item ->
-                    Action("Ver recibo · ${shares(item.quantity)}", ActionStyle.Outline) { openOrder(item) }
-                    Spacer(Modifier.height(8.dp))
-                    Action("Resgatar ${shares(item.quantity)}", ActionStyle.Outline) { reviewRedeem(item) }
-                }
+                Action("Resgatar cotas", ActionStyle.Outline) { reviewRedeem() }
             }
-        } else if (inProgress.isEmpty()) {
+        }
+        if (registered.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Subheading("Compras concluídas")
+            Spacer(Modifier.height(7.dp))
+            registered.forEach { item ->
+                Action("Ver recibo · ${shares(item.quantity)}", ActionStyle.Outline) { openOrder(item) }
+            }
+        } else if (wallet.balance == 0 && inProgress.isEmpty()) {
             Subheading("Você ainda não tem cotas")
             Text("Conheça as cotas do Tesouro dos EUA para fazer seu primeiro investimento.", color = Muted)
         }
@@ -266,9 +286,13 @@ class MainActivity : FragmentActivity() {
                 Action("Acompanhar pedido", ActionStyle.Outline) { openOrder(item) }
             }
         }
-        wallet.redeemed.forEach { item ->
-            Spacer(Modifier.height(16.dp))
-            Action("Ver resgate · ${shares(item.quantity)}", ActionStyle.Outline) { openOrder(item) }
+        if (wallet.redemptions.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            Subheading("Resgates")
+            Spacer(Modifier.height(7.dp))
+            wallet.redemptions.forEach { item ->
+                Action("Ver resgate · ${shares(item.quantity)}", ActionStyle.Outline) { openRedemption(item) }
+            }
         }
         Spacer(Modifier.height(36.dp))
         Action("Investir") { startPurchase() }
@@ -333,11 +357,21 @@ class MainActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun RedeemScreen(order: Order) {
+    private fun RedeemScreen() {
         Heading("Revise seu resgate")
-        Intro("Confira a quantidade, o valor estimado e a conta que vai receber.")
-        Detail("Você resgata", shares(order.quantity))
-        Detail("Valor estimado", redemptionValue(order.quantity))
+        Intro("Escolha a quantidade e confira o valor estimado e a conta que vai receber.")
+        Card(tinted = true) {
+            Subheading("Quantidade de cotas")
+            Text("Você tem ${shares(wallet.balance)} para resgatar", color = Muted)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("−", Modifier.clickable { if (redeemQuantity > Pricing.MIN_QUANTITY) changeRedeemQuantity(redeemQuantity - 1) }.padding(16.dp), color = Green, fontSize = 28.sp)
+                Text("$redeemQuantity", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("+", Modifier.clickable { if (redeemQuantity < wallet.balance) changeRedeemQuantity(redeemQuantity + 1) }.padding(16.dp), color = Green, fontSize = 28.sp)
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Detail("Você resgata", shares(redeemQuantity))
+        Detail("Valor estimado", redemptionValue(redeemQuantity))
         Detail("Destino do Pix", "Luiza Moya ••42")
         Detail("Prazo", "Até 1 dia útil")
         Card(tinted = true) {
@@ -345,13 +379,16 @@ class MainActivity : FragmentActivity() {
             Text("A estimativa depende do câmbio e do valor da cota no momento do resgate.", color = Muted)
         }
         Spacer(Modifier.height(30.dp))
-        Action("Autorizar resgate simulado") { request("redeem", Screen.REDEEMED) }
+        Action("Autorizar resgate simulado") {
+            request("redeem", Screen.REDEEMED, JSONObject().put("redemptionId", redemptionId).put("quantity", redeemQuantity))
+        }
     }
 
     @Composable
-    private fun RedeemedScreen() {
+    private fun RedeemedScreen(redemption: Redemption) {
         Heading("Resgate concluído")
-        Intro("O resgate simulado foi registrado.")
+        Intro("O resgate simulado de ${shares(redemption.quantity)} foi registrado.")
+        Detail("Valor estimado", redemptionValue(redemption.quantity))
         Action("Voltar à carteira") { view = Screen.WALLET }
     }
 }
