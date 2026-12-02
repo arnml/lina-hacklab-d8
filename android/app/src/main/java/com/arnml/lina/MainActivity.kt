@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
@@ -199,7 +201,15 @@ class MainActivity : FragmentActivity() {
             modifier = Modifier.fillMaxSize().background(if (welcome) Dark else Paper)
                 .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)
         ) {
-            if (welcome) WelcomeScreens() else {
+            if (welcome) {
+                Crossfade(
+                    targetState = view,
+                    animationSpec = tween(140),
+                    label = "welcomeTransition",
+                ) { screen ->
+                    WelcomeScreens(screen)
+                }
+            } else {
                 Text(screenTitle(order), color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(28.dp))
                 when (view) {
@@ -231,7 +241,7 @@ class MainActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun WelcomeScreens() {
+    private fun WelcomeScreens(screen: Screen) {
         Text("▣  Lina", color = Mint, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(24.dp))
         Box(Modifier.fillMaxWidth().height(330.dp), contentAlignment = Alignment.Center) {
@@ -242,7 +252,7 @@ class MainActivity : FragmentActivity() {
         Heading("Bem-vinda", light = true)
         Text("Acompanhe suas cotas e resgates.", color = Mint, fontSize = 19.sp)
         Spacer(Modifier.height(32.dp))
-        when (view) {
+        when (screen) {
             Screen.WELCOME -> Action("Continuar como Luiza Moya", ActionStyle.Light) { view = Screen.IDENTITY }
             Screen.IDENTITY -> {
                 Text("Confirme sua identidade", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
