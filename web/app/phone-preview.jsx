@@ -1,9 +1,7 @@
 import { useEffect, useRef } from "react";
 
-const APK_URL = "https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk";
-
-/** Phone frame on desktop; plain full-screen layout on small viewports (see style.css). */
-export function PhonePreview({ view, isWelcome, dialog, guide, children }) {
+/** A single independently stateful demo phone. */
+export function PhonePreview({ profileId, active, view, isWelcome, dialog, guide, children }) {
   const screen = useRef(null);
 
   useEffect(() => {
@@ -11,10 +9,10 @@ export function PhonePreview({ view, isWelcome, dialog, guide, children }) {
   }, [view]);
 
   return (
-    <div className="preview">
-      <div className="preview-stage">
-        {guide && <aside className="guide-panel" aria-label="Dica para esta etapa">{guide}</aside>}
-        <div className={isWelcome ? "device device-welcome" : "device"}>
+    <>
+        <div className="phone-name" aria-hidden="true">{profileId === "luiza" ? "Luiza Moya" : "Pessoa de confiança"}</div>
+        {guide && <aside className="guide-panel" aria-label={`Dica para ${profileId === "luiza" ? "Luiza" : "pessoa de confiança"}`}>{guide}</aside>}
+        <div className={`${isWelcome ? "device device-welcome" : "device"}${active ? " device-active" : ""}`}>
           <span className="device-controls" aria-hidden="true"><i /><i /><i /></span>
           <div className="device-screen">
             <div className="device-status" aria-hidden="true">
@@ -27,11 +25,6 @@ export function PhonePreview({ view, isWelcome, dialog, guide, children }) {
             {dialog}
           </div>
         </div>
-      </div>
-      <a className="android-download" href={APK_URL}>
-        <span className="android-download-icon" aria-hidden="true">↓</span>
-        <span className="android-download-copy"><strong>App para Android</strong><small>Baixar APK mais recente</small></span>
-      </a>
-    </div>
+    </>
   );
 }

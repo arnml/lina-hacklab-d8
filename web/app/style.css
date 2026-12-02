@@ -194,7 +194,6 @@ button:disabled { cursor: default; }
 .wallet-content.empty p { margin-top: 10px; }
 .profile-choice { display: grid; gap: 10px; margin-top: 22px; }
 button.login-option { width: 100%; padding: 12px 16px; border: 1px solid #c6e6d6; text-align: center; }
-button.profile-switch { width: 100%; min-height: 42px; margin-top: 10px; padding: 7px 12px; border-color: #d3e1d9; border-radius: 12px; background: transparent; color: #174d42; font-size: 14px; }
 .daily-limit { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 2px; color: #4d5f62; font-size: 13px; line-height: 18px; }
 .daily-limit strong { color: #174d42; font-size: 14px; white-space: nowrap; }
 .wallet-info { margin-top: 14px; color: #4d5f62; font-size: 14px; line-height: 20px; }
@@ -298,4 +297,48 @@ button.profile-switch { width: 100%; min-height: 42px; margin-top: 10px; padding
   .welcome-art::before { left: calc(50% - 61px); top: 5px; width: 122px; height: 122px; }
   .welcome-art::after { left: calc(50% - 68px); top: 0; width: 136px; height: 132px; }
   .mascot { left: calc(50% - 45px); width: 90px; height: 132px; }
+}
+
+/* Paired demo: two real client states, displayed as two phones on desktop. */
+.preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px 24px 24px;
+}
+.demo-heading { text-align: center; }
+.demo-heading h1 { color: #174d42; font-size: 26px; line-height: 34px; }
+.demo-heading p { margin-top: 3px; font-size: 14px; line-height: 20px; }
+.phone-stage { display: flex; align-items: flex-start; justify-content: center; gap: clamp(24px, 5vw, 72px); width: 100%; }
+.phone-unit { display: flex; flex-direction: column; align-items: center; }
+.phone-name { margin: 0 0 10px; color: #174d42; font-size: 17px; line-height: 22px; font-weight: 700; }
+.phone-unit .guide-panel { display: none; }
+.phone-tabs { display: none; }
+.phone-unit .device { width: 413px; height: 872px; zoom: min(.88, calc(max(500px, 100dvh - 160px) / 872px)); }
+@media (max-width: 900px) {
+  .preview { justify-content: flex-start; }
+  .demo-heading { padding-top: 4px; }
+  .phone-tabs { display: flex; gap: 6px; padding: 4px; border: 1px solid #d3e1d9; border-radius: 13px; background: #f5faf7; }
+  .phone-tabs button { min-height: 40px; padding: 7px 12px; border: 0; border-radius: 9px; background: transparent; color: #174d42; font-size: 14px; }
+  .phone-tabs button[aria-selected="true"] { background: #174d42; color: #fff; }
+  .phone-stage { flex-direction: column; align-items: center; }
+  .phone-unit { width: min(413px, calc(100vw - 32px)); }
+  .phone-unit:not(.phone-active) { display: none; }
+  .phone-unit .guide-panel { display: grid; width: min(413px, calc(100vw - 32px)); max-width: none; margin-bottom: 12px; }
+  .phone-unit .guide-panel:has(.guide-card.active) { padding: 12px 14px; }
+  .phone-unit .guide-panel:has(.guide-card.active)::after { display: none; }
+  .phone-unit .device { zoom: min(1, calc(max(500px, 100dvh - 170px) / 872px)); }
+}
+@media (max-width: 500px) {
+  .preview { display: flex; min-height: 100dvh; padding: 62px 0 0; gap: 8px; background: #fafaf7; }
+  .demo-heading { padding: 0 16px; }
+  .demo-heading h1 { font-size: 22px; line-height: 28px; }
+  .demo-heading p { font-size: 13px; line-height: 18px; }
+  .phone-stage { gap: 0; padding-top: 2px; }
+  .phone-unit { width: 100%; }
+  .phone-name { margin-bottom: 5px; }
+  .phone-unit .device { width: 100%; height: auto; zoom: 1; }
+  .android-download { top: calc(10px + env(safe-area-inset-top)); right: 12px; bottom: auto; }
 }

@@ -5,8 +5,8 @@ import { ORDER_STATE, MAX_QUANTITY, MIN_QUANTITY, SHARE_PRICE_USD, SHARE_REDEMPT
 import { formatBrl, formatUsd, purchaseValue, redemptionValue, sharesLabel } from "./format";
 
 const ORDER_STATUS_LABEL = {
-  [ORDER_STATE.WAITING_PIX]: "Aguardando confirmação do Pix",
-  [ORDER_STATE.PIX_RECEIVED]: "Pix recebido. Falta registrar as cotas.",
+  [ORDER_STATE.WAITING_PIX]: "Aguardando Pix",
+  [ORDER_STATE.PIX_RECEIVED]: "Pix confirmado · registro pendente",
   [ORDER_STATE.REGISTERED]: "Cotas registradas",
 };
 
@@ -18,24 +18,23 @@ export function Button({ variant = "", children, ...props }) {
   return <button type="button" className={variant} {...props}>{children}</button>;
 }
 
-export function Welcome({ busy, onContinue }) {
+export function Welcome({ busy, profileId, onContinue }) {
+  const name = profileId === "guardian" ? "pessoa de confiança" : "Luiza Moya";
   return <>
     <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
     <div className="welcome-art"><Image className="mascot" src={lina} alt="" priority /></div>
-    <h1>Bem-vinda</h1><p>Escolha uma conta para conhecer a Lina. A demonstração não usa dinheiro real.</p>
-    <div className="profile-choice" role="group" aria-label="Entrar em uma conta demonstrativa">
-      <Button variant="login-option" disabled={busy} onClick={() => onContinue("luiza")}>Entrar como Luiza Moya</Button>
-      <Button variant="login-option" disabled={busy} onClick={() => onContinue("guardian")}>Entrar como pessoa de confiança</Button>
+    <h1>Olá</h1><p>Conta pronta para explorar a Lina.</p>
+    <div className="profile-choice" role="group" aria-label="Entrar na conta demonstrativa">
+      <Button variant="login-option" disabled={busy} onClick={() => onContinue(profileId)}>Entrar como {name}</Button>
     </div>
   </>;
 }
 
-export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onReviewTransfer, onOpenRedemption, onSwitchProfile, onStartRecovery, onApproveRecovery, onCancelRecovery, onCompleteRecovery, onSignOut }) {
+export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onReviewTransfer, onOpenRedemption, onStartRecovery, onApproveRecovery, onCancelRecovery, onCompleteRecovery, onSignOut }) {
   const { balance, orders, redemptions, transfers = [], profile, dailyLimit, recovery } = wallet;
   const isSepolia = wallet.chainMode === "sepolia";
   const canUseDemoActions = wallet.chainMode === "simulation" || isSepolia;
-  const otherProfile = profile?.id === "luiza" ? "guardian" : "luiza";
-  const otherName = otherProfile === "guardian" ? "Pessoa de confiança" : "Luiza Moya";
+  const otherName = profile?.id === "guardian" ? "Luiza Moya" : "Pessoa de confiança";
   const withState = (...states) => orders.filter(order => states.includes(order.state));
   const registered = withState(ORDER_STATE.REGISTERED);
   const inProgress = withState(ORDER_STATE.WAITING_PIX, ORDER_STATE.PIX_RECEIVED);
@@ -47,11 +46,10 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
       </Button>
     </div>
-    <Button variant="profile-switch" disabled={busy} onClick={() => onSwitchProfile(otherProfile)}>Trocar perfil de demonstração</Button>
-    <section className="balance"><span>{isSepolia ? "Saldo disponível na demonstração" : "Saldo de cotas"}</span><strong>{sharesLabel(balance)}</strong></section>
-    {canUseDemoActions && <section className="daily-limit"><span>Limite desta conta hoje: {sharesLabel(dailyLimit?.remaining ?? 5)} para resgates e transferências · renova à meia-noite de Brasília</span></section>}
-    {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>Compra na Sepolia; saídas simuladas</strong><p>A compra da Luiza tem registro verificável na rede. Resgates e transferências atualizam apenas este saldo da demonstração: os tokens na Sepolia não mudam, e o Pix de resgate não é enviado. A recuperação de conta não está disponível na Sepolia.</p></section>}
-    {wallet.chainMode === "invalid" && <section className="card notice"><strong>Ações da carteira indisponíveis</strong><p>A configuração da rede precisa ser corrigida antes de comprar, resgatar, transferir cotas ou recuperar a conta.</p></section>}
+    <section className="balance"><span>{isSepolia ? "Saldo de cotas · demonstração" : "Saldo de cotas"}</span><strong>{sharesLabel(balance)}</strong></section>
+    {canUseDemoActions && <section className="daily-limit"><span>Limite diário: {sharesLabel(dailyLimit?.remaining ?? 5)} · renova à meia-noite de Brasília</span></section>}
+    {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>{profile?.id === "luiza" ? "Compra registrada na Sepolia" : "Saídas simuladas"}</strong><p>Resgates e transferências não movem tokens nem enviam Pix.</p></section>}
+    {wallet.chainMode === "invalid" && <section className="card notice"><strong>Rede indisponível</strong><p>Corrija a configuração para comprar, resgatar, transferir ou recuperar a conta.</p></section>}
     {balance > 0 && <section className="wallet-content">
       <h2>Seus investimentos</h2>
       <div className="card holding">
@@ -63,7 +61,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
       </div>
     </section>}
     {balance === 0 && registered.length === 0 && inProgress.length === 0 && <section className="wallet-content empty">
-      <h2>Você ainda não tem cotas</h2><p>Conheça as cotas do Tesouro dos EUA para fazer seu primeiro investimento.</p>
+      <h2>Você ainda não tem cotas</h2><p>Compre cotas do Tesouro dos EUA para começar.</p>
     </section>}
     {inProgress.map(order => <section key={order.id} className={`card pending ${order.state === ORDER_STATE.PIX_RECEIVED ? "mint" : "amber"}`}>
       <h3>Compra em andamento</h3><strong>{sharesLabel(order.quantity)} · {purchaseValue(order.quantity)}</strong>
@@ -101,11 +99,11 @@ const REDEMPTION_STATUS = Object.freeze({
 });
 
 function RecoveryStatus({ recovery, busy, onCancel, onComplete }) {
-  if (recovery.state === "waiting_guardian") return <><p>Aguardando a aprovação simulada da pessoa de confiança para {recovery.deviceLabel}.</p><p>Até lá, esta carteira continua sob controle do aparelho atual.</p></>;
+  if (recovery.state === "waiting_guardian") return <p>Aguardando aprovação de {recovery.deviceLabel}. Este aparelho mantém o acesso.</p>;
   if (recovery.state === "waiting_delay") {
     return <RecoveryDelay recovery={recovery} busy={busy} onCancel={onCancel} onComplete={onComplete} />;
   }
-  return <><p>Recuperação simulada {recovery.state === "completed" ? "concluída" : recovery.state === "cancelled" ? "cancelada" : "expirada"}. Nenhuma passkey real foi trocada.</p></>;
+  return <p>Recuperação {recovery.state === "completed" ? "concluída" : recovery.state === "cancelled" ? "cancelada" : "expirada"}. Nenhuma passkey real foi alterada.</p>;
 }
 
 function RecoveryDelay({ recovery, busy, onCancel, onComplete }) {
@@ -117,7 +115,7 @@ function RecoveryDelay({ recovery, busy, onCancel, onComplete }) {
   const secondsLeft = Math.max(0, Math.ceil((new Date(recovery.executeAt).getTime() - now) / 1000));
   const ready = secondsLeft === 0;
   const timeLeft = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
-  return <><p>A pessoa de confiança aprovou a recuperação simulada para {recovery.deviceLabel}. A carteira e as cotas serão preservadas na demonstração.</p>
+  return <><p>Aprovada para {recovery.deviceLabel}. Carteira e cotas serão preservadas.</p>
       <Detail label="Disponível para concluir">{ready ? "Agora" : `em ${timeLeft}`}</Detail>
       {ready ? <Button disabled={busy} onClick={onComplete}>Concluir recuperação simulada</Button> : <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancelar recuperação</Button>}
     </>;
@@ -125,7 +123,7 @@ function RecoveryDelay({ recovery, busy, onCancel, onComplete }) {
 
 export function Offer({ quantity, chainMode = "simulation", busy, onQuantityChange, onCreateOrder }) {
   return <>
-    <h1>Cotas Tesouro EUA</h1><p className="intro">Cada cota representa uma parte de uma carteira de títulos do Tesouro dos Estados Unidos.</p>
+    <h1>Cotas Tesouro EUA</h1><p className="intro">Cada cota representa uma parte de uma carteira de títulos dos EUA.</p>
     <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>{purchaseValue(1)} por cota nesta cotação</p>
       <div className="stepper">
         <Button aria-label="Diminuir quantidade" disabled={quantity <= MIN_QUANTITY} onClick={() => onQuantityChange(quantity - 1)}>−</Button>
@@ -133,12 +131,12 @@ export function Offer({ quantity, chainMode = "simulation", busy, onQuantityChan
         <Button aria-label="Aumentar quantidade" disabled={quantity >= MAX_QUANTITY} onClick={() => onQuantityChange(quantity + 1)}>+</Button>
       </div>
     </section>
-    <details className="quote-details"><summary>Ver detalhes da cotação</summary>
+    <details className="quote-details"><summary>Detalhes da cotação</summary>
       <Detail label="Câmbio">US$ 1 = {formatBrl(USD_BRL_RATE)}</Detail>
       <Detail label="Preço por cota">{formatUsd(SHARE_PRICE_USD)}</Detail>
       <Detail label="Taxas">{formatBrl(0)}</Detail>
     </details>
-    {chainMode === "invalid" && <section className="card notice"><strong>Compra indisponível</strong><p>A configuração da rede precisa ser corrigida antes de gerar um Pix.</p></section>}
+    {chainMode === "invalid" && <section className="card notice"><strong>Compra indisponível</strong><p>Corrija a configuração da rede para gerar um Pix.</p></section>}
     <footer>
       <div className="purchase-total">Total a pagar<strong>{purchaseValue(quantity)}</strong></div>
       <Button disabled={busy || chainMode === "invalid"} onClick={onCreateOrder}>Gerar Pix de {purchaseValue(quantity)}</Button>
@@ -148,7 +146,7 @@ export function Offer({ quantity, chainMode = "simulation", busy, onQuantityChan
 
 export function Pix({ order, orderCode, busy, onViewWallet, onPay }) {
   return <>
-    <h1>Pague {purchaseValue(order.quantity)} com Pix</h1><p className="intro">Demonstração: nenhum Pix real será enviado.</p>
+    <h1>Pague {purchaseValue(order.quantity)} com Pix</h1><p className="intro">Pix de demonstração · nenhum valor será transferido.</p>
     <Detail label="Pedido">{orderCode}</Detail>
     <Detail label="Situação">Aguardando pagamento</Detail>
     <footer>
@@ -160,15 +158,15 @@ export function Pix({ order, orderCode, busy, onViewWallet, onPay }) {
 
 export function Processing({ order, chainMode = "simulation", busy, onViewWallet, onCheckRegistration }) {
   return <>
-    <h1>Pix recebido</h1><p className="intro">Recebemos {purchaseValue(order.quantity)}. {chainMode === "invalid" ? "Seu pedido está salvo, mas o registro está indisponível enquanto a rede é corrigida." : `Toque em “Consultar registro” para iniciar ou retomar o registro de ${sharesLabel(order.quantity)}.`}</p>
+    <h1>Pix recebido</h1><p className="intro">{chainMode === "invalid" ? "Pedido salvo. O registro volta quando a rede estiver disponível." : "Consulte o registro para continuar este pedido."}</p>
     <section className="card order-status" role="status" aria-live="polite">
       <div><strong>Pagamento</strong><span>Confirmado</span></div>
       <div><strong>Registro das cotas</strong><span>{chainMode === "invalid" ? "Indisponível" : "Aguardando consulta"}</span></div>
     </section>
-    {chainMode !== "invalid" && <p>Se a consulta falhar, tente novamente. O mesmo pedido será retomado; não gere outro Pix.</p>}
+    {chainMode !== "invalid" && <p>Se falhar, tente de novo. O pedido será retomado sem novo Pix.</p>}
     <footer>
       <Button disabled={busy || chainMode === "invalid"} onClick={onCheckRegistration}>Consultar registro</Button>
-      <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Ir para minha carteira</Button>
+      <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Ver carteira</Button>
     </footer>
   </>;
 }
@@ -180,14 +178,14 @@ export function Receipt({ order, orderCode, busy, onViewWallet }) {
     <Detail label="Pedido">{orderCode}</Detail>
     <Detail label="Você pagou">{purchaseValue(order.quantity)}</Detail>
     <Detail label="Investimento">Cotas Tesouro EUA</Detail>
-    {transactionUrl && <p className="chain-receipt">Registro público da compra na rede de teste Sepolia: <a href={transactionUrl} target="_blank" rel="noreferrer">conferir registro (abre em nova aba)</a></p>}
+    {transactionUrl && <p className="chain-receipt">Compra registrada na Sepolia. <a href={transactionUrl} target="_blank" rel="noreferrer">Ver transação</a></p>}
     <footer><Button disabled={busy} onClick={onViewWallet}>Ver minhas cotas</Button></footer>
   </>;
 }
 
 export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMode = "simulation", busy, onQuantityChange, onAuthorize }) {
   return <>
-    <h1>Revise seu resgate</h1><p className="intro">Escolha a quantidade e confira o valor estimado e a conta que vai receber.</p>
+    <h1>Revise seu resgate</h1><p className="intro">Confira cotas, valor estimado e destino Pix.</p>
     <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>Você tem {sharesLabel(balance)} · limite de hoje: {sharesLabel(dailyLimit?.remaining ?? 5)}</p>
       <div className="stepper">
         <Button aria-label="Diminuir quantidade" disabled={quantity <= MIN_QUANTITY} onClick={() => onQuantityChange(quantity - 1)}>−</Button>
@@ -199,12 +197,12 @@ export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMod
     <Detail label="Valor estimado">{redemptionValue(quantity)}</Detail>
     <Detail label="Destino do Pix">{pixDestination}</Detail>
     <Detail label="Limite restante depois">{sharesLabel(Math.max(0, (dailyLimit?.remaining ?? 5) - quantity))}</Detail>
-    {dailyLimit?.remaining === 0 && <p className="limit-exhausted">Você já usou o limite de saídas de hoje.</p>}
+    {dailyLimit?.remaining === 0 && <p className="limit-exhausted">Limite diário atingido; renova à meia-noite.</p>}
     <Detail label="Prazo">Até 1 dia útil</Detail>
-    <section className="card mint notice"><strong>O valor em reais pode mudar</strong><p>A estimativa depende do câmbio e do valor da cota no momento do resgate.</p></section>
-    {chainMode === "sepolia" && <section className="card notice"><strong>Resgate simulado</strong><p>O Pix não será enviado de verdade e os tokens na Sepolia não serão alterados.</p></section>}
-    {chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>A configuração da rede precisa ser corrigida antes de concluir o resgate.</p></section>}
-    {chainMode === "simulation" && <p className="simulation-label">Demonstração: o Pix de volta não será enviado de verdade.</p>}
+    <section className="card mint notice"><strong>Estimativa variável</strong><p>Câmbio e preço da cota podem mudar até o resgate.</p></section>
+    {chainMode === "sepolia" && <section className="card notice"><strong>Resgate simulado</strong><p>O Pix não será enviado; os tokens na Sepolia não mudam.</p></section>}
+    {chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
+    {chainMode === "simulation" && <p className="simulation-label">Demonstração: Pix não enviado.</p>}
     <footer><Button disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Confirmar resgate de {sharesLabel(quantity)}</Button></footer>
   </>;
 }
@@ -212,7 +210,7 @@ export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMod
 export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = "simulation", busy, onQuantityChange, onAuthorize }) {
   const remaining = Math.max(0, (dailyLimit?.remaining ?? 5) - quantity);
   return <>
-    <h1>Revise a transferência</h1><p className="intro">Confira as cotas e a pessoa que vai receber antes de autorizar.</p>
+    <h1>Revise a transferência</h1><p className="intro">Confira a quantidade e o destino antes de autorizar.</p>
     <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>Você tem {sharesLabel(balance)} para transferir</p>
       <div className="stepper">
         <Button aria-label="Diminuir quantidade" disabled={quantity <= MIN_QUANTITY} onClick={() => onQuantityChange(quantity - 1)}>−</Button>
@@ -223,27 +221,27 @@ export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = 
     <Detail label="Valor equivalente (estimado)">{redemptionValue(quantity)}</Detail>
     <Detail label="Carteira de destino">{receiver}</Detail>
     <Detail label="Limite restante depois">{sharesLabel(remaining)}</Detail>
-    <section className="card mint notice"><strong>Transferência de demonstração</strong><p>As cotas chegam à carteira da outra pessoa na hora. {chainMode === "sepolia" ? "O saldo na Sepolia não muda." : "Nenhum dinheiro real é movimentado."} Limite diário: {sharesLabel(dailyLimit?.limit ?? 5)}.</p></section>
-    {chainMode === "invalid" && <section className="card notice"><strong>Transferência indisponível</strong><p>A configuração da rede precisa ser corrigida antes de concluir a transferência.</p></section>}
+    {chainMode !== "invalid" && <section className="card mint notice"><strong>Transferência simulada</strong><p>A carteira de destino atualiza na hora. {chainMode === "sepolia" ? "Os tokens na Sepolia não mudam." : "Nenhum ativo real é movimentado."}</p></section>}
+    {chainMode === "invalid" && <section className="card notice"><strong>Transferência indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     <footer><Button disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Transferir {sharesLabel(quantity)}</Button></footer>
   </>;
 }
 
 export function Transferred({ quantity, receiver, chainMode = "simulation", busy, onViewWallet }) {
   const destination = receiver === "Pessoa de confiança" ? "a pessoa de confiança" : receiver;
-  return <><h1>Transferência concluída</h1><p className="intro" role="status" aria-live="polite">Enviamos {sharesLabel(quantity)} para a carteira de {destination}. A pessoa não precisa aceitar.</p>
+  return <><h1>Transferência concluída</h1><p className="intro" role="status" aria-live="polite">{sharesLabel(quantity)} transferidas para a carteira de {destination}.</p>
     <Detail label="Situação">Registrada na demonstração</Detail>
-    {chainMode === "sepolia" && <section className="card notice"><strong>Somente na demonstração</strong><p>O saldo da Lina foi atualizado. Os tokens na Sepolia continuam na carteira original.</p></section>}
+    {chainMode === "sepolia" && <section className="card notice"><strong>Simulada</strong><p>O saldo da demonstração mudou; os tokens na Sepolia continuam na origem.</p></section>}
     <footer><Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button></footer></>;
 }
 
 const SAGA_COPY = Object.freeze({
-  locked: ["Cotas bloqueadas", "As cotas ficam reservadas enquanto o pedido é conferido."],
-  verified: ["Pedido conferido", "Quantidade, valor e destino foram validados."],
-  pix_credited: ["Pagamento registrado", "O Pix foi registrado uma vez. Falta finalizar as cotas."],
-  finalized: ["Resgate concluído", "As cotas foram finalizadas e o pagamento simulado foi registrado."],
-  cancelled: ["Resgate cancelado", "As cotas foram devolvidas porque o pagamento ainda não havia sido liberado."],
-  failed: ["Resgate não concluído", "A operação falhou e as cotas foram devolvidas à carteira."],
+  locked: ["Cotas reservadas", "Pedido aguardando conferência."],
+  verified: ["Pedido conferido", "Quantidade, valor e destino validados."],
+  pix_credited: ["Pagamento registrado", "Pix registrado; cotas aguardam finalização."],
+  finalized: ["Resgate concluído", "Cotas finalizadas; pagamento simulado registrado."],
+  cancelled: ["Resgate cancelado", "Cotas devolvidas antes da liberação do Pix."],
+  failed: ["Resgate não concluído", "Falha na operação; cotas devolvidas."],
 });
 
 export function RedemptionProgress({ redemption, chainMode = "simulation", busy, onAdvance, onCancel, onViewWallet }) {
@@ -267,13 +265,13 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
     <Detail label="Valor estimado">{formatBrl((redemption.valueBrl ?? redemption.quantity * SHARE_REDEMPTION_VALUE_BRL * 100) / 100)}</Detail>
     <Detail label="Destino">{redemption.pixDestination || "Luiza Moya ••42"}</Detail>
     {chainMode === "sepolia"
-      ? <p className="simulation-label">Resgate simulado. O Pix não é enviado e os tokens na Sepolia não mudam.</p>
-      : <p className="simulation-label">Estas etapas são uma simulação.</p>}
-    {next && chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>A configuração da rede precisa ser corrigida antes de concluir o resgate.</p></section>}
+      ? <p className="simulation-label">Simulado: Pix não enviado; tokens na Sepolia não mudam.</p>
+      : <p className="simulation-label">Etapas simuladas.</p>}
+    {next && chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     <footer>
       {next && <Button disabled={busy || chainMode === "invalid"} onClick={onAdvance}>{next}</Button>}
       {next && <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Continuar depois</Button>}
-      {cancellable && chainMode !== "invalid" && <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancelar e devolver cotas</Button>}
+      {cancellable && chainMode !== "invalid" && <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancelar e devolver</Button>}
       {!next && <Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button>}
     </footer>
   </>;
@@ -288,11 +286,11 @@ export function IdentitySheet({ busy, error, identityName, onCancel, onConfirm }
         <span className="sheet-handle" aria-hidden="true" />
         <span className="sheet-key" aria-hidden="true"><i /></span>
         <h1 id="identity-title">Entrar como {identityName}</h1>
-        <p>Este perfil é demonstrativo. Nenhuma senha ou biometria é verificada.</p>
+        <p>Perfil de teste. Nenhuma senha ou biometria é verificada.</p>
         {error && <p role="alert">{error}</p>}
         <div className="sheet-actions">
           <Button variant="sheet-cancel" autoFocus disabled={busy} onClick={onCancel}>Cancelar</Button>
-          <Button variant="sheet-confirm" disabled={busy} onClick={onConfirm}>Entrar na demonstração</Button>
+          <Button variant="sheet-confirm" disabled={busy} onClick={onConfirm}>Entrar</Button>
         </div>
       </section>
     </div>

@@ -31,18 +31,18 @@ const VIEW_BY_ORDER_STATE = {
 const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY];
 const BACK_TARGETS = { [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
 const GUIDE_TIPS = {
-  [VIEW.IDENTITY]: "Esta conta é de demonstração. A confirmação não cria uma passkey real.",
-  [VIEW.WALLET]: "O saldo só muda depois que a compra é registrada.",
-  [VIEW.OFFER]: "Escolha as cotas e gere um Pix fictício. Nenhuma cota entra no saldo antes do registro.",
-  [VIEW.PIX]: "O pagamento é simulado. Sem confirmar o Pix, o pedido continua aguardando.",
-  [VIEW.PROCESSING]: "Se a rede demorar, consulte o mesmo pedido. Não gere outro Pix.",
-  [VIEW.RECEIPT]: "Este recibo mostra as cotas registradas e, no modo Sepolia, o link da transação.",
-  [VIEW.REDEEM]: "Confira a quantidade, o valor estimado, o destino Pix e o limite restante.",
-  [VIEW.REDEEMED]: "Acompanhe as etapas do mesmo pedido. O pagamento desta demonstração não é real.",
-  [VIEW.TRANSFER]: "A transferência é imediata na simulação e consome o limite diário de saídas.",
+  [VIEW.IDENTITY]: "Perfil de teste. Nenhuma senha ou passkey real.",
+  [VIEW.WALLET]: "A compra entra no saldo após o registro.",
+  [VIEW.OFFER]: "Escolha a quantidade e gere um Pix de teste.",
+  [VIEW.PIX]: "Confirme o Pix de teste para liberar o registro.",
+  [VIEW.PROCESSING]: "Consulte o mesmo pedido para iniciar ou retomar o registro.",
+  [VIEW.RECEIPT]: "Confira o recibo e o registro da compra.",
+  [VIEW.REDEEM]: "Revise quantidade, estimativa e destino antes de confirmar.",
+  [VIEW.REDEEMED]: "Avance as etapas do resgate simulado.",
+  [VIEW.TRANSFER]: "Revise o destino. O limite diário é de cinco cotas.",
 };
 
-export default function Lina() {
+function LinaPhone({ profileId, active }) {
   const [view, setView] = useState(VIEW.LOADING);
   const [wallet, setWallet] = useState(INITIAL_WALLET);
   const [quantity, setQuantity] = useState(1);
@@ -51,10 +51,9 @@ export default function Lina() {
   const [redemptionId, setRedemptionId] = useState(null);
   const [transferId, setTransferId] = useState(null);
   const [transferQuantity, setTransferQuantity] = useState(1);
-  const [welcomeProfile, setWelcomeProfile] = useState("luiza");
   const [guideEnabled, setGuideEnabled] = useState(true);
   const [guideDismissed, setGuideDismissed] = useState(false);
-  const { busy, error, send } = useDemoApi();
+  const { busy, error, send } = useDemoApi(profileId);
 
   const order = wallet.orders.find(item => item.id === orderId);
   const redemption = wallet.redemptions.find(item => item.id === redemptionId);
@@ -64,11 +63,28 @@ export default function Lina() {
   const goTo = target => () => setView(target);
 
   useEffect(() => {
-    fetchWallet().then(data => {
+    fetchWallet(profileId).then(data => {
       if (data) setWallet(data);
       setView(data?.signedIn ? VIEW.WALLET : VIEW.WELCOME);
     });
-  }, []);
+  }, [profileId]);
+
+  useEffect(() => {
+    const refreshOtherWallet = event => {
+      if (event.detail?.profileId === profileId) return;
+      fetchWallet(profileId).then(data => {
+        if (data?.signedIn) setWallet(data);
+        else {
+          setWallet(INITIAL_WALLET);
+          setOrderId(null);
+          setRedemptionId(null);
+          setView(VIEW.WELCOME);
+        }
+      });
+    };
+    window.addEventListener("lina:wallet-updated", refreshOtherWallet);
+    return () => window.removeEventListener("lina:wallet-updated", refreshOtherWallet);
+  }, [profileId]);
 
   useEffect(() => {
     try { setGuideEnabled(localStorage.getItem("lina-guide") !== "off"); } catch { /* storage may be unavailable */ }
@@ -139,15 +155,6 @@ export default function Lina() {
     setView(VIEW.TRANSFERRED);
   }
 
-  async function switchProfile(profileId) {
-    const data = await send({ action: "switchProfile", profileId });
-    if (!data) return;
-    setWallet(data);
-    setOrderId(null);
-    setRedemptionId(null);
-    setView(VIEW.WALLET);
-  }
-
   async function startRecovery() {
     const data = await send({ action: "startRecovery", deviceLabel: "Outro aparelho" });
     if (data) setWallet(data);
@@ -191,43 +198,40 @@ export default function Lina() {
   const backTarget = BACK_TARGETS[view];
 
   const dialog = view === VIEW.IDENTITY && (
-    <IdentitySheet busy={busy} error={error} identityName={welcomeProfile === "luiza" ? "Luiza Moya" : "Pessoa de confiança"}
-      onCancel={goTo(VIEW.WELCOME)} onConfirm={() => act("signIn", VIEW.WALLET, { profileId: welcomeProfile })} />
+    <IdentitySheet busy={busy} error={error} identityName={profileId === "luiza" ? "Luiza Moya" : "Pessoa de confiança"}
+      onCancel={goTo(VIEW.WELCOME)} onConfirm={() => act("signIn", VIEW.WALLET)} />
   );
 
   const guideText = view === VIEW.TRANSFERRED
-    ? `${wallet.profile?.id === "luiza" ? "A pessoa de confiança" : "Luiza Moya"} recebe as cotas sem precisar aceitar o envio.`
-    : view === VIEW.WALLET && wallet.chainMode === "sepolia"
-      ? "A compra da Luiza tem registro verificável na Sepolia. Resgates e transferências são simulados e mudam apenas o saldo disponível da demonstração."
+    ? `A carteira de ${wallet.profile?.id === "luiza" ? "pessoa de confiança" : "Luiza"} foi atualizada.`
+      : view === VIEW.WALLET && wallet.chainMode === "sepolia"
+      ? profileId === "luiza" ? "Compra na Sepolia; resgates e transferências são simulados." : "Resgates e transferências são simulados."
       : view === VIEW.WALLET && wallet.chainMode === "invalid"
-        ? "As ações estão indisponíveis enquanto a configuração da rede é corrigida."
+        ? "Rede indisponível. Ações pausadas."
         : view === VIEW.WALLET
-          ? "O saldo só muda depois que a compra é registrada. Resgates e transferências usam o limite diário."
+          ? "Saldo após o registro. Resgates e transferências têm limite diário."
           : GUIDE_TIPS[view] || "Use as duas contas para explorar a demonstração da Lina.";
   const guide = view !== VIEW.LOADING && !WELCOME_VIEWS.includes(view) && <section className={`guide-card${guideEnabled && !guideDismissed ? " active" : ""}`}>
     {guideEnabled && !guideDismissed
       ? <><p>{guideText}</p><div>
           <button type="button" className="guide-dismiss" onClick={() => setGuideDismissed(true)}>Entendi</button>
-          <button type="button" className="guide-disable" onClick={() => toggleGuide(false)}>Desligar guia</button>
+          <button type="button" className="guide-disable" onClick={() => toggleGuide(false)}>Desligar dicas</button>
         </div></>
-      : <button type="button" className="guide-enable" onClick={() => toggleGuide(true)}>Dica · guia {guideEnabled ? "oculto nesta tela" : "desligado"} · ativar</button>}
+      : <button type="button" className="guide-enable" onClick={() => toggleGuide(true)}>Mostrar dica</button>}
   </section>;
 
   return (
-    <PhonePreview view={view} isWelcome={isWelcome} dialog={dialog || null} guide={guide}>
+    <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} guide={guide}>
       {screenTitle && <header className={`screen-label${backTarget ? " has-back" : ""}`}>
         {backTarget && <Button variant="back" aria-label="Voltar" onClick={goTo(backTarget)}>‹</Button>}
         <span>{screenTitle}</span>
       </header>}
       {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
       {view === VIEW.LOADING && <p>Carregando…</p>}
-      {isWelcome && <Welcome busy={busy} onContinue={profileId => {
-        setWelcomeProfile(profileId);
-        setView(VIEW.IDENTITY);
-      }} />}
+      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
-          onOpenRedemption={openRedemption} onSwitchProfile={switchProfile} onStartRecovery={startRecovery}
+          onOpenRedemption={openRedemption} onStartRecovery={startRecovery}
           onApproveRecovery={() => recoveryAction("approveRecovery")} onCancelRecovery={() => recoveryAction("cancelRecovery")}
           onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={signOut} />
       )}
@@ -251,4 +255,30 @@ export default function Lina() {
       {view === VIEW.TRANSFERRED && <Transferred quantity={transferQuantity} receiver={transferReceiver} chainMode={wallet.chainMode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
     </PhonePreview>
   );
+}
+
+export default function Lina() {
+  const [activeProfile, setActiveProfile] = useState("luiza");
+  return <div className="preview">
+    <header className="demo-heading">
+      <h1>Dois celulares conectados</h1>
+      <p>Luiza e pessoa de confiança. Transferências atualizam as duas carteiras.</p>
+    </header>
+    <div className="phone-tabs" role="tablist" aria-label="Aparelhos da demonstração">
+      <button type="button" role="tab" aria-controls="phone-luiza" aria-selected={activeProfile === "luiza"} onClick={() => setActiveProfile("luiza")}>Luiza</button>
+      <button type="button" role="tab" aria-controls="phone-guardian" aria-selected={activeProfile === "guardian"} onClick={() => setActiveProfile("guardian")}>Pessoa de confiança</button>
+    </div>
+    <div className="phone-stage">
+      <section id="phone-luiza" role="tabpanel" aria-label="Aparelho da Luiza" className={`phone-unit${activeProfile === "luiza" ? " phone-active" : ""}`}>
+        <LinaPhone profileId="luiza" active={activeProfile === "luiza"} />
+      </section>
+      <section id="phone-guardian" role="tabpanel" aria-label="Aparelho da pessoa de confiança" className={`phone-unit${activeProfile === "guardian" ? " phone-active" : ""}`}>
+        <LinaPhone profileId="guardian" active={activeProfile === "guardian"} />
+      </section>
+    </div>
+    <a className="android-download" href="https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk">
+      <span className="android-download-icon" aria-hidden="true">↓</span>
+      <span className="android-download-copy"><strong>App para Android</strong><small>Baixar APK mais recente</small></span>
+    </a>
+  </div>;
 }

@@ -15,14 +15,14 @@ const invalidChainConfigurationError = () => {
     sepoliaEnabled();
     return null;
   } catch {
-    return { ok: false, status: 503, error: "A configuração de emissão está inválida." };
+    return { ok: false, status: 503, error: "Configuração da rede inválida. Consulte o suporte." };
   }
 };
 
 const simulationOnlyOperationError = () => {
   const invalidConfiguration = invalidChainConfigurationError();
   if (invalidConfiguration) return invalidConfiguration;
-  return sepoliaEnabled() ? { ok: false, status: 503, error: "Esta operação ainda não está habilitada na Sepolia." } : null;
+  return sepoliaEnabled() ? { ok: false, status: 503, error: "Esta operação ainda não está disponível na Sepolia." } : null;
 };
 
 export async function openDemoSession(sessionId, initialIdentity = "luiza") {
@@ -32,7 +32,8 @@ export async function openDemoSession(sessionId, initialIdentity = "luiza") {
     ON CONFLICT (session_id) DO NOTHING`;
 }
 
-async function identityForSession(sessionId) {
+async function identityForSession(sessionId, requestedIdentity) {
+  if (typeof requestedIdentity === "string" && Object.hasOwn(PROFILES, requestedIdentity)) return requestedIdentity;
   const sql = database();
   const [existing] = await sql`SELECT identity_id AS "identityId" FROM lina_demo_sessions WHERE session_id = ${sessionId}::uuid`;
   if (existing) return existing.identityId;
@@ -48,8 +49,8 @@ export async function switchDemoProfile(sessionId, identityId) {
   return { ok: true };
 }
 
-async function demoIdentity(sessionId) {
-  const identityId = await identityForSession(sessionId);
+async function demoIdentity(sessionId, requestedIdentity) {
+  const identityId = await identityForSession(sessionId, requestedIdentity);
   return { identityId, profile: PROFILES[identityId] };
 }
 
@@ -72,9 +73,9 @@ async function releaseIssuerLock(sql, lockToken) {
  * Pix received or waiting never adds shares to the balance.
  * `orders` lists purchases, newest first; orders from the retired "redeemed" state are left out.
  */
-export async function getWallet(sessionId) {
+export async function getWallet(sessionId, requestedIdentity) {
   const sql = database();
-  const identityId = await identityForSession(sessionId);
+  const identityId = await identityForSession(sessionId, requestedIdentity);
   let chainMode = "simulation";
   try { if (sepoliaEnabled()) chainMode = "sepolia"; } catch { chainMode = "invalid"; }
   const includeAllPurchases = chainMode !== "sepolia";
@@ -115,28 +116,28 @@ export async function getWallet(sessionId) {
   return wallet;
 }
 
-export async function createOrder(sessionId, quantity) {
+export async function createOrder(sessionId, quantity, requestedIdentity) {
   const sql = database();
-  const identityId = await identityForSession(sessionId);
+  const identityId = await identityForSession(sessionId, requestedIdentity);
   const id = randomUUID();
   let useSepolia;
   try { useSepolia = sepoliaEnabled(); } catch {
-    return { ok: false, status: 503, error: "A configuração de emissão está inválida. Consulte o suporte da demonstração." };
+    return { ok: false, status: 503, error: "Configuração da rede inválida. Consulte o suporte." };
   }
-  if (useSepolia && identityId !== "luiza") return { ok: false, status: 503, error: "Compras da pessoa de confiança ainda não estão habilitadas na Sepolia." };
+  if (useSepolia && identityId !== "luiza") return { ok: false, status: 503, error: "Compras na Sepolia estão disponíveis só para Luiza." };
   const lockToken = useSepolia ? await acquireIssuerLock(sql) : null;
-  if (useSepolia && !lockToken) return { ok: false, status: 503, error: "O registro de outra compra está em andamento. Aguarde e tente novamente." };
+  if (useSepolia && !lockToken) return { ok: false, status: 503, error: "Outra compra está sendo registrada. Tente novamente." };
   try {
     if (useSepolia) {
       let remainingSupply;
       try { remainingSupply = await getSepoliaRemainingSupply(); } catch {
-        return { ok: false, status: 503, error: "Não foi possível consultar a rede. Tente gerar o Pix novamente." };
+        return { ok: false, status: 503, error: "Não foi possível consultar a Sepolia. Tente novamente." };
       }
       const [reserved] = await sql`SELECT coalesce(sum(quantity), 0)::bigint AS quantity FROM lina_demo_orders
         WHERE (state = ${ORDER_STATE.PIX_RECEIVED}
           OR (state = ${ORDER_STATE.WAITING_PIX} AND created_at > now() - interval '1 hour'))`;
       if (remainingSupply < (BigInt(reserved.quantity) + BigInt(quantity)) * 10n ** 18n) {
-        return { ok: false, status: 410, error: "A demonstração chegou ao limite de cotas disponíveis. Não gere um Pix para este investimento." };
+        return { ok: false, status: 410, error: "Limite de cotas da demo atingido. Não gere o Pix." };
       }
     }
     const [, inserted] = await sql.transaction([
@@ -147,7 +148,7 @@ export async function createOrder(sessionId, quantity) {
           AND state IN (${ORDER_STATE.WAITING_PIX}, ${ORDER_STATE.PIX_RECEIVED})) < ${MAX_ORDERS_PER_PROFILE}
         RETURNING id`,
     ]);
-    if (!inserted.length) return { ok: false, status: 429, error: "Esta conta já atingiu o limite de 5 pedidos ativos de demonstração." };
+    if (!inserted.length) return { ok: false, status: 429, error: "Esta conta já tem 5 pedidos ativos. Conclua um ou aguarde a expiração." };
     return id;
   } finally {
     await releaseIssuerLock(sql, lockToken);
@@ -159,9 +160,9 @@ export async function createOrder(sessionId, quantity) {
  * or concurrent requests issue at most one transition.
  * Resolves to `{ ok: true }` or `{ ok: false, status, error }`.
  */
-export async function advanceOrder(sessionId, orderId, action) {
+export async function advanceOrder(sessionId, orderId, action, requestedIdentity) {
   const sql = database();
-  const identityId = await identityForSession(sessionId);
+  const identityId = await identityForSession(sessionId, requestedIdentity);
   const [from, to] = TRANSITIONS[action];
   const [updated] = await sql`UPDATE lina_demo_orders SET state = ${to}
     WHERE id = ${orderId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = ${from}
@@ -172,7 +173,7 @@ export async function advanceOrder(sessionId, orderId, action) {
     WHERE id = ${orderId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
   if (!order) return { ok: false, status: 404, error: "Pedido indisponível." };
   if (action === "pay" && order.state === ORDER_STATE.WAITING_PIX && Date.now() - new Date(order.createdAt).getTime() > 60 * 60 * 1000) {
-    return { ok: false, status: 410, error: "Este pedido Pix expirou. Gere um novo pedido para continuar." };
+    return { ok: false, status: 410, error: "Pedido Pix expirado. Gere outro para continuar." };
   }
 
   // A repeated request is idempotent: the order is already where this action leads.
@@ -184,9 +185,9 @@ export async function advanceOrder(sessionId, orderId, action) {
 }
 
 /** Confirms the Pix order only after its share issuance is complete. */
-export async function registerOrder(sessionId, orderId) {
+export async function registerOrder(sessionId, orderId, requestedIdentity) {
   const sql = database();
-  const identityId = await identityForSession(sessionId);
+  const identityId = await identityForSession(sessionId, requestedIdentity);
   const [order] = await sql`SELECT id, quantity, state, chain_tx_hash AS "chainTxHash"
     FROM lina_demo_orders WHERE id = ${orderId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
   if (!order) return { ok: false, status: 404, error: "Pedido indisponível." };
@@ -196,11 +197,11 @@ export async function registerOrder(sessionId, orderId) {
   let chainTxHash = null;
   let useSepolia;
   try { useSepolia = sepoliaEnabled(); } catch {
-    return { ok: false, status: 503, error: "A configuração de emissão está inválida. Consulte o suporte da demonstração." };
+    return { ok: false, status: 503, error: "Configuração da rede inválida. Consulte o suporte." };
   }
   if (useSepolia) {
     const lockToken = await acquireIssuerLock(sql);
-    if (!lockToken) return { ok: false, status: 503, error: "O registro de outra compra está em andamento. Aguarde e consulte este pedido novamente." };
+    if (!lockToken) return { ok: false, status: 503, error: "Outra compra está sendo registrada. Consulte este pedido novamente." };
     try {
       const [current] = await sql`SELECT quantity, state, chain_tx_hash AS "chainTxHash", chain_tx_submitted_at AS "chainTxSubmittedAt",
           chain_recovery_cursor AS "chainRecoveryCursor"
@@ -223,15 +224,15 @@ export async function registerOrder(sessionId, orderId) {
         },
       });
     } catch (error) {
-      if (error?.code === "CHAIN_DEMO_SOLD_OUT") return { ok: false, status: 410, error: "A demonstração chegou ao limite de cotas disponíveis. Não tente pagar este pedido novamente." };
+      if (error?.code === "CHAIN_DEMO_SOLD_OUT") return { ok: false, status: 410, error: "Limite de cotas da demo atingido. Não pague este pedido." };
       const safeCode = Number.isInteger(error?.code)
         ? error.code
         : typeof error?.code === "string" && /^[A-Z0-9_-]{1,80}$/.test(error.code) ? error.code : "UNCLASSIFIED";
       console.error("Lina Sepolia registration failed", { name: error?.name || "Error", code: safeCode });
       if (error?.code === "CHAIN_RECOVERY_PENDING") {
-        return { ok: false, status: 503, error: "As cotas estão sendo confirmadas na rede. Aguarde alguns segundos e consulte este mesmo pedido novamente; não pague outra vez." };
+        return { ok: false, status: 503, error: "Confirmação em andamento. Aguarde e consulte este pedido; não pague de novo." };
       }
-      return { ok: false, status: 503, error: "Não foi possível concluir o registro agora. Seu pedido foi mantido; consulte novamente sem pagar outra vez." };
+      return { ok: false, status: 503, error: "Registro pendente. Consulte este pedido novamente; não pague de novo." };
     } finally {
       await releaseIssuerLock(sql, lockToken);
     }
@@ -244,7 +245,7 @@ export async function registerOrder(sessionId, orderId) {
   const [current] = await sql`SELECT state, chain_tx_hash AS "chainTxHash" FROM lina_demo_orders
     WHERE id = ${orderId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
   if (current?.state === ORDER_STATE.REGISTERED) return { ok: true, chainTxHash: current.chainTxHash };
-  return { ok: false, status: 409, error: "O pedido mudou enquanto as cotas eram registradas. Tente consultar novamente." };
+  return { ok: false, status: 409, error: "O pedido mudou. Consulte o registro novamente." };
 }
 
 /**
@@ -253,12 +254,12 @@ export async function registerOrder(sessionId, orderId) {
  * lock keeps two concurrent requests from spending the same shares twice.
  * Resolves to `{ ok: true }` or `{ ok: false, status, error }`.
  */
-export async function redeemShares(sessionId, redemptionId, quantity) {
+export async function redeemShares(sessionId, redemptionId, quantity, requestedIdentity) {
   const sql = database();
   const modeError = invalidChainConfigurationError();
   if (modeError) return modeError;
   const includeAllPurchases = !sepoliaEnabled();
-  const { identityId, profile } = await demoIdentity(sessionId);
+  const { identityId, profile } = await demoIdentity(sessionId, requestedIdentity);
   const valueBrl = quantity * SHARE_REDEMPTION_VALUE_BRL * 100;
   const [, inserted] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(hashtext(${sessionId}::text || ':' || ${identityId}))`,
@@ -282,18 +283,18 @@ export async function redeemShares(sessionId, redemptionId, quantity) {
     WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
   if (existing && existing.quantity === quantity) return { ok: true, state: existing.state };
   if (!existing) {
-    const wallet = await getWallet(sessionId);
-    if (wallet.dailyLimit.remaining < quantity) return { ok: false, status: 429, error: "Esse resgate ultrapassa o limite diário. O limite reinicia à meia-noite de Brasília." };
+    const wallet = await getWallet(sessionId, identityId);
+    if (wallet.dailyLimit.remaining < quantity) return { ok: false, status: 429, error: "Limite diário excedido. Renova à meia-noite de Brasília." };
     return { ok: false, status: 409, error: "Você não tem cotas suficientes para esse resgate." };
   }
   return { ok: false, status: 409, error: "Esse resgate já foi feito com outra quantidade." };
 }
 
-export async function advanceRedemption(sessionId, redemptionId) {
+export async function advanceRedemption(sessionId, redemptionId, requestedIdentity) {
   const sql = database();
   const modeError = invalidChainConfigurationError();
   if (modeError) return modeError;
-  const { identityId } = await demoIdentity(sessionId);
+  const { identityId } = await demoIdentity(sessionId, requestedIdentity);
   const [redemption] = await sql`SELECT id, quantity, state FROM lina_demo_redemptions
     WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
   if (!redemption) return { ok: false, status: 404, error: "Resgate indisponível." };
@@ -320,11 +321,11 @@ export async function advanceRedemption(sessionId, redemptionId) {
   return { ok: true, state: current.state };
 }
 
-export async function cancelRedemption(sessionId, redemptionId) {
+export async function cancelRedemption(sessionId, redemptionId, requestedIdentity) {
   const sql = database();
   const modeError = invalidChainConfigurationError();
   if (modeError) return modeError;
-  const { identityId } = await demoIdentity(sessionId);
+  const { identityId } = await demoIdentity(sessionId, requestedIdentity);
   const [cancelled] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(hashtext(${sessionId}::text || ':' || ${identityId}))`,
     sql`UPDATE lina_demo_redemptions SET state = 'cancelled', updated_at = now()
@@ -333,15 +334,15 @@ export async function cancelRedemption(sessionId, redemptionId) {
   if (cancelled.length) return { ok: true };
   const [current] = await sql`SELECT state FROM lina_demo_redemptions WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
   if (!current) return { ok: false, status: 404, error: "Resgate indisponível." };
-  return { ok: false, status: 409, error: "Depois que o Pix simulado é liberado, o resgate precisa ser finalizado." };
+  return { ok: false, status: 409, error: "Pix liberado. Finalize o resgate para continuar." };
 }
 
-export async function transferShares(sessionId, transferId, quantity, toIdentity) {
+export async function transferShares(sessionId, transferId, quantity, toIdentity, requestedIdentity) {
   const sql = database();
   const modeError = invalidChainConfigurationError();
   if (modeError) return modeError;
   const includeAllPurchases = !sepoliaEnabled();
-  const { identityId } = await demoIdentity(sessionId);
+  const { identityId } = await demoIdentity(sessionId, requestedIdentity);
   if (!Object.hasOwn(PROFILES, toIdentity) || toIdentity === identityId) return { ok: false, status: 400, error: "Escolha a outra conta de demonstração." };
   const [, inserted] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(hashtext(${sessionId}::text || ':' || ${identityId}))`,
@@ -363,17 +364,17 @@ export async function transferShares(sessionId, transferId, quantity, toIdentity
   const [existing] = await sql`SELECT quantity, to_identity AS "toIdentity" FROM lina_demo_transfers
     WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId}`;
   if (existing?.quantity === quantity && existing.toIdentity === toIdentity) return { ok: true };
-  const wallet = await getWallet(sessionId);
-  if (wallet.dailyLimit.remaining < quantity) return { ok: false, status: 429, error: "Essa transferência ultrapassa o limite diário de 5 cotas. O limite reinicia à meia-noite de Brasília." };
+  const wallet = await getWallet(sessionId, identityId);
+  if (wallet.dailyLimit.remaining < quantity) return { ok: false, status: 429, error: "Limite diário de 5 cotas excedido. Renova à meia-noite de Brasília." };
   return { ok: false, status: 409, error: "Você não tem cotas suficientes para essa transferência." };
 }
 
-export async function startRecovery(sessionId, deviceLabel) {
+export async function startRecovery(sessionId, deviceLabel, requestedIdentity) {
   const sql = database();
   const modeError = simulationOnlyOperationError();
   if (modeError) return modeError;
-  const { identityId } = await demoIdentity(sessionId);
-  if (identityId !== "luiza") return { ok: false, status: 403, error: "Somente Luiza pode iniciar a recuperação desta carteira." };
+  const { identityId } = await demoIdentity(sessionId, requestedIdentity);
+  if (identityId !== "luiza") return { ok: false, status: 403, error: "Só Luiza pode iniciar esta recuperação." };
   await sql`UPDATE lina_demo_recovery_requests SET state = 'expired'
     WHERE session_id = ${sessionId}::uuid AND owner_identity = 'luiza' AND state IN ('waiting_guardian', 'waiting_delay') AND expires_at <= now()`;
   const id = randomUUID();
@@ -386,12 +387,12 @@ export async function startRecovery(sessionId, deviceLabel) {
   return existing ? { ok: true, recoveryId: existing.id } : { ok: false, status: 503, error: "Não foi possível iniciar a recuperação. Tente novamente." };
 }
 
-export async function approveRecovery(sessionId, recoveryId) {
+export async function approveRecovery(sessionId, recoveryId, requestedIdentity) {
   const sql = database();
   const modeError = simulationOnlyOperationError();
   if (modeError) return modeError;
-  const { identityId } = await demoIdentity(sessionId);
-  if (identityId !== "guardian") return { ok: false, status: 403, error: "A aprovação precisa ser feita pela pessoa de confiança." };
+  const { identityId } = await demoIdentity(sessionId, requestedIdentity);
+  if (identityId !== "guardian") return { ok: false, status: 403, error: "Aprovação disponível para a pessoa de confiança." };
   const requestedDelay = Number(process.env.LINA_RECOVERY_DELAY_SECONDS ?? 180);
   const delaySeconds = Number.isInteger(requestedDelay) && requestedDelay >= 1 && requestedDelay <= 86_400 ? requestedDelay : 180;
   const [approved] = await sql`UPDATE lina_demo_recovery_requests SET state = 'waiting_delay', approved_at = now(),
@@ -401,27 +402,27 @@ export async function approveRecovery(sessionId, recoveryId) {
   return { ok: false, status: 409, error: "Este pedido de recuperação não está mais aguardando aprovação." };
 }
 
-export async function cancelRecovery(sessionId, recoveryId) {
+export async function cancelRecovery(sessionId, recoveryId, requestedIdentity) {
   const sql = database();
   const modeError = simulationOnlyOperationError();
   if (modeError) return modeError;
-  const { identityId } = await demoIdentity(sessionId);
-  if (identityId !== "luiza") return { ok: false, status: 403, error: "Somente Luiza pode cancelar esta recuperação." };
+  const { identityId } = await demoIdentity(sessionId, requestedIdentity);
+  if (identityId !== "luiza") return { ok: false, status: 403, error: "Só Luiza pode cancelar esta recuperação." };
   const [cancelled] = await sql`UPDATE lina_demo_recovery_requests SET state = 'cancelled', cancelled_at = now()
     WHERE id = ${recoveryId}::uuid AND session_id = ${sessionId}::uuid AND owner_identity = 'luiza' AND state = 'waiting_delay' RETURNING id`;
   if (cancelled) return { ok: true };
   return { ok: false, status: 409, error: "Esta recuperação não pode mais ser cancelada." };
 }
 
-export async function completeRecovery(sessionId, recoveryId) {
+export async function completeRecovery(sessionId, recoveryId, requestedIdentity) {
   const sql = database();
   const modeError = simulationOnlyOperationError();
   if (modeError) return modeError;
-  const { identityId } = await demoIdentity(sessionId);
-  if (identityId !== "luiza") return { ok: false, status: 403, error: "Somente Luiza pode concluir esta recuperação." };
+  const { identityId } = await demoIdentity(sessionId, requestedIdentity);
+  if (identityId !== "luiza") return { ok: false, status: 403, error: "Só Luiza pode concluir esta recuperação." };
   const [completed] = await sql`UPDATE lina_demo_recovery_requests SET state = 'completed', completed_at = now()
     WHERE id = ${recoveryId}::uuid AND session_id = ${sessionId}::uuid AND owner_identity = 'luiza' AND state = 'waiting_delay'
       AND execute_at <= now() AND expires_at > now() RETURNING id`;
   if (completed) return { ok: true };
-  return { ok: false, status: 409, error: "O prazo de segurança ainda não terminou ou o pedido mudou." };
+  return { ok: false, status: 409, error: "Aguarde o prazo de segurança ou confira o estado do pedido." };
 }
