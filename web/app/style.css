@@ -153,8 +153,6 @@ body { margin: 0; }
 .phone > * { flex-shrink: 0; }
 .screen-label { position: relative; display: flex; align-items: center; gap: 10px; height: 62px; color: #174d42; font-size: 15px; font-weight: 700; line-height: 20px; }
 .screen-title { flex: 1; min-width: 0; }
-.screen-label.has-back { padding-left: 38px; }
-.phone button.back { position: absolute; left: -12px; top: -6px; width: 48px; height: 48px; min-height: 48px; padding: 0 0 6px; background: transparent; color: #174d42; font-size: 27px; font-weight: 500; }
 h1, h2, h3, p { margin: 0; }
 h1 { font-size: 32px; font-weight: 700; line-height: 42px; }
 h2 { font-size: 19px; font-weight: 700; line-height: 25px; }
@@ -217,6 +215,24 @@ button:not(:disabled):active { transform: scale(.98); }
   box-shadow: 0 0 0 3px rgb(198 230 214 / 0.65);
 }
 @keyframes voice-action-shine { to { background-position: -150% 0; } }
+.phone[data-voice-highlight="holdings"] .balance {
+  position: relative;
+  overflow: hidden;
+  outline: 2px solid #c6e6d6;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgb(198 230 214 / 0.28);
+}
+.phone[data-voice-highlight="holdings"] .balance::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(110deg, transparent 32%, rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.38) 50%, rgb(255 255 255 / 0.02) 58%, transparent 68%);
+  background-size: 240% 100%;
+  background-position: 150% 0;
+  animation: voice-action-shine 1.25s ease-in-out infinite;
+  content: "";
+  pointer-events: none;
+}
 .phone[data-voice-highlight="buy"] button[data-voice-action="buy"]:not(:disabled),
 .phone[data-voice-highlight="pending"] button[data-voice-action="pending"]:not(:disabled),
 .phone[data-voice-highlight="redeem"] button[data-voice-action="redeem"]:not(:disabled),
@@ -238,6 +254,10 @@ button.secondary { border-color: #698478; color: #174d42; background: transparen
 button.quiet { color: #174d42; background: transparent; }
 button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
+  .phone[data-voice-highlight="holdings"] .balance::after {
+    animation: none;
+    background: none;
+  }
   .phone[data-voice-highlight="buy"] button[data-voice-action="buy"]:not(:disabled),
   .phone[data-voice-highlight="pending"] button[data-voice-action="pending"]:not(:disabled),
   .phone[data-voice-highlight="redeem"] button[data-voice-action="redeem"]:not(:disabled),

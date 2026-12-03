@@ -32,6 +32,7 @@ const VIEW_BY_ORDER_STATE = {
 const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY];
 const BACK_TARGETS = { [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
 const VOICE_ACTIONS = {
+  wallet_help: "holdings",
   wallet_buy_help: "buy",
   wallet_pending: "pending",
   wallet_redeem_help: "redeem",
@@ -390,11 +391,13 @@ function LinaPhone({ profileId, active }) {
 
   return (
     <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} voiceHighlightAction={voiceHighlightAction}>
-      {screenTitle && <header className={`screen-label${backTarget ? " has-back" : ""}`}>
-        {backTarget && <Button variant="back" aria-label="Voltar" onClick={goTo(backTarget)}>‹</Button>}
+      {screenTitle && <header className="screen-label">
         <span className="screen-title">{screenTitle}</span>
         {!WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && <div className="heading-actions">
           {voice}
+          {backTarget && <Button variant="icon-button back" aria-label="Voltar" title="Voltar" onClick={goTo(backTarget)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
+          </Button>}
           <Button variant="icon-button sign-out" aria-label="Sair da conta" title="Sair" disabled={busy} onClick={signOut}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
           </Button>

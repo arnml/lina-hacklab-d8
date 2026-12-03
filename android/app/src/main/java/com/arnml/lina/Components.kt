@@ -190,30 +190,35 @@ fun Card(tinted: Boolean = false, title: String? = null, content: @Composable ()
     }
 }
 
-/** Title bar like the web app: optional back arrow plus a short screen name. */
+/** Title bar with the same right aligned controls on every wallet screen. */
 @Composable
-fun TopBar(title: String, onBack: (() -> Unit)?, trailing: (@Composable () -> Unit)? = null) {
+fun TopBar(title: String, trailing: (@Composable () -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack != null) 8.dp else 24.dp, end = 24.dp),
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) {
-            PressableButton(onClick = onBack, modifier = Modifier.size(48.dp), contentDescription = "Voltar") {
-                androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
-                    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-                    val chevron = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(size.width * .62f, size.height * .2f)
-                        lineTo(size.width * .32f, size.height * .5f)
-                        lineTo(size.width * .62f, size.height * .8f)
-                    }
-                    drawPath(chevron, Green, style = stroke)
-                }
-            }
-        }
         Text(title, color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.weight(1f))
         if (trailing != null) {
-            Spacer(Modifier.weight(1f))
             trailing()
+        }
+    }
+}
+
+@Composable
+fun BackButton(onClick: () -> Unit) {
+    PressableButton(onClick = onClick, modifier = Modifier.size(48.dp), contentDescription = "Voltar") {
+        androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+            val arrow = androidx.compose.ui.graphics.Path().apply {
+                moveTo(size.width * .9f, size.height * .5f)
+                lineTo(size.width * .16f, size.height * .5f)
+                moveTo(size.width * .16f, size.height * .5f)
+                lineTo(size.width * .46f, size.height * .2f)
+                moveTo(size.width * .16f, size.height * .5f)
+                lineTo(size.width * .46f, size.height * .8f)
+            }
+            drawPath(arrow, Green, style = stroke)
         }
     }
 }

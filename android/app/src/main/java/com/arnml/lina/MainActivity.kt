@@ -13,6 +13,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
@@ -97,6 +99,7 @@ private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", 
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
 private val VOICE_IDS = setOf("wallet_help", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "action_required", "fallback", "voice_unavailable")
 private val VOICE_ACTIONS = mapOf(
+    "wallet_help" to "holdings",
     "wallet_buy_help" to "buy",
     "wallet_pending" to "pending",
     "wallet_redeem_help" to "redeem",
@@ -618,9 +621,13 @@ class MainActivity : FragmentActivity() {
     private fun Page(content: PageContent, onVoiceClick: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             if (view != Screen.LOADING) {
-                TopBar(titleFor(view), if (view == Screen.WALLET) null else { { view = Screen.WALLET } }) {
+            TopBar(titleFor(view)) {
                     VoiceButton(voiceState, onVoiceClick)
                     Spacer(Modifier.width(8.dp))
+                if (view != Screen.WALLET) {
+                    BackButton { view = Screen.WALLET }
+                    Spacer(Modifier.width(8.dp))
+                }
                     SignOutButton(enabled = !busy) { signOut() }
                 }
             }
@@ -867,7 +874,31 @@ class MainActivity : FragmentActivity() {
             wallet.profile.id, enabled = !busy,
         ) { switchProfile() }
         Spacer(Modifier.height(14.dp))
-        Column(Modifier.fillMaxWidth().background(Green, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) {
+        val balanceShape = RoundedCornerShape(18.dp)
+        val balanceHighlight = if (voiceHighlightAction == "holdings") {
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                val transition = rememberInfiniteTransition(label = "voiceHoldingsShine")
+                val progress by transition.animateFloat(
+                    initialValue = -0.8f,
+                    targetValue = 1.8f,
+                    animationSpec = infiniteRepeatable(tween(1250, easing = LinearEasing)),
+                    label = "voiceHoldingsShineProgress",
+                )
+                Modifier.border(2.dp, Mint, balanceShape).drawWithContent {
+                    drawContent()
+                    val startX = size.width * progress
+                    drawRoundRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.34f), Color.Transparent),
+                            start = Offset(startX, 0f),
+                            end = Offset(startX + size.width * 0.6f, size.height),
+                        ),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()),
+                    )
+                }
+            } else Modifier.border(2.dp, Mint, balanceShape)
+        } else Modifier
+        Column(Modifier.fillMaxWidth().background(Green, balanceShape).then(balanceHighlight).padding(horizontal = 20.dp, vertical = 18.dp)) {
             Text("Saldo de cotas", color = Mint, fontSize = 14.sp)
             Text(shares(wallet.balance), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         }
