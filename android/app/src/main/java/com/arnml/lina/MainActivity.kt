@@ -8,12 +8,10 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -54,6 +52,8 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
@@ -362,36 +362,48 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun WalletLoadingScreen(profileId: String) {
-        val pulse = rememberInfiniteTransition(label = "walletSkeletonPulse")
-        val alpha by pulse.animateFloat(
-            initialValue = .38f,
-            targetValue = .82f,
-            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-            label = "walletSkeletonAlpha",
+        val shimmer = rememberInfiniteTransition(label = "walletSkeletonShimmer")
+        val phase by shimmer.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1450, easing = FastOutSlowInEasing)),
+            label = "walletSkeletonPhase",
         )
-        val placeholder = CardBorder.copy(alpha = alpha)
+        val placeholder = Brush.linearGradient(
+            colors = listOf(CardBorder, Color(0xFFF0F5F2), CardBorder),
+            start = Offset(-420f + phase * 840f, 0f),
+            end = Offset(-220f + phase * 840f, 0f),
+        )
+        val balancePlaceholder = Brush.linearGradient(
+            colors = listOf(Color(0xFF286253), Color(0xFF3E7465), Color(0xFF286253)),
+            start = Offset(-420f + phase * 840f, 0f),
+            end = Offset(-220f + phase * 840f, 0f),
+        )
+        val actionPlaceholder = Brush.linearGradient(
+            colors = listOf(Green, Color(0xFF286253), Green),
+            start = Offset(-420f + phase * 840f, 0f),
+            end = Offset(-220f + phase * 840f, 0f),
+        )
         Column(Modifier.fillMaxWidth().semantics { contentDescription = "Carregando carteira" }) {
-            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green, trackColor = CardBorder)
-            Spacer(Modifier.height(20.dp))
             Heading(if (profileId == "guardian") "Olá, pessoa de confiança" else "Olá, Luiza")
             Spacer(Modifier.height(24.dp))
             Column(Modifier.fillMaxWidth().height(132.dp).background(Green, RoundedCornerShape(18.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Saldo de cotas", color = Mint)
-                Box(Modifier.fillMaxWidth(.43f).height(38.dp).background(Mint.copy(alpha = alpha * .32f), RoundedCornerShape(8.dp)))
+                Box(Modifier.fillMaxWidth(.46f).height(40.dp).background(balancePlaceholder, RoundedCornerShape(8.dp)))
             }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(4.dp))
+            Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Limite diário:", color = Muted)
                 Box(Modifier.fillMaxWidth(.3f).height(14.dp).background(placeholder, RoundedCornerShape(7.dp)))
             }
-            Spacer(Modifier.height(18.dp))
-            Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).border(1.dp, CardBorder, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                Box(Modifier.fillMaxWidth(.7f).height(23.dp).background(placeholder, RoundedCornerShape(8.dp)))
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).border(1.dp, CardBorder, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 17.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Box(Modifier.fillMaxWidth(.72f).height(22.dp).background(placeholder, RoundedCornerShape(8.dp)))
                 Box(Modifier.fillMaxWidth().height(14.dp).background(placeholder, RoundedCornerShape(7.dp)))
                 Box(Modifier.fillMaxWidth(.67f).height(14.dp).background(placeholder, RoundedCornerShape(7.dp)))
             }
-            Spacer(Modifier.height(24.dp))
-            Box(Modifier.fillMaxWidth().height(56.dp).background(placeholder, RoundedCornerShape(14.dp)))
+            Spacer(Modifier.height(28.dp))
+            Box(Modifier.fillMaxWidth().height(52.dp).background(actionPlaceholder, RoundedCornerShape(14.dp)))
         }
     }
 
@@ -424,49 +436,41 @@ class MainActivity : FragmentActivity() {
                 while (true) {
                     floatOffset.animateTo(
                         targetValue = -4f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessLow,
-                        ),
+                        animationSpec = tween(1600, easing = FastOutSlowInEasing),
                     )
                     floatOffset.animateTo(
                         targetValue = 0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessLow,
-                        ),
+                        animationSpec = tween(1600, easing = FastOutSlowInEasing),
                     )
                 }
             }
-            Spacer(Modifier.height(28.dp))
-            Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(216.dp).background(CircleGreen, RoundedCornerShape(120.dp)))
+            Spacer(Modifier.height(22.dp))
+            Box(Modifier.fillMaxWidth().height(270.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(200.dp).background(CircleGreen, RoundedCornerShape(120.dp)))
                 val frame = waveFrames[waveFrame]
-                Crossfade(targetState = frame, animationSpec = tween(260), label = "lina-wave") { drawable ->
-                    Image(painterResource(drawable), null, Modifier.height(248.dp).offset(y = floatOffset.value.dp))
-                }
+                Image(painterResource(frame), null, Modifier.width(180.dp).height(264.dp).offset(y = floatOffset.value.dp))
             }
             Spacer(Modifier.height(30.dp))
         }
         val title = when (screen) {
-            Screen.WELCOME -> "Quem vai usar a Lina?"
-            Screen.IDENTITY -> if (welcomeProfile == "luiza") "Entrar como Luiza" else "Entrar como pessoa de confiança"
+            Screen.WELCOME -> if (welcomeProfile == "guardian") "Olá" else "Bem-vinda, Luiza"
+            Screen.IDENTITY -> if (welcomeProfile == "luiza") "Entrar como Luiza Moya" else "Entrar como pessoa de confiança"
             Screen.UNLOCK -> "Desbloqueie a Lina"
             else -> ""
         }
         Text(
             title,
             color = Color.White,
-            fontSize = 30.sp,
-            lineHeight = 38.sp,
+            fontSize = if (screen == Screen.WELCOME) 34.sp else 30.sp,
+            lineHeight = if (screen == Screen.WELCOME) 42.sp else 38.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(8.dp))
         Text(
             when (screen) {
-                Screen.WELCOME -> "Escolha um perfil para começar."
-                Screen.IDENTITY -> "Confirme o perfil selecionado para continuar."
+                Screen.WELCOME -> "Sua conta está pronta para explorar a Lina."
+                Screen.IDENTITY -> "Perfil de teste. Nenhuma senha ou biometria é verificada."
                 Screen.UNLOCK -> "Use a digital ou a senha do aparelho para abrir a sessão salva."
                 else -> ""
             },
@@ -474,7 +478,7 @@ class MainActivity : FragmentActivity() {
             fontSize = 16.sp,
             lineHeight = 22.sp,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(if (screen == Screen.WELCOME) 34.dp else 24.dp))
         when (screen) {
             Screen.WELCOME -> {
                 Action(
@@ -487,10 +491,10 @@ class MainActivity : FragmentActivity() {
                 ) { welcomeProfile = "guardian"; view = Screen.IDENTITY }
             }
             Screen.IDENTITY -> {
-                Action("Continuar", ActionStyle.Light) {
+                Action("Entrar", ActionStyle.Light) {
                     request("signIn", Screen.WALLET, JSONObject().put("profileId", welcomeProfile))
                 }
-                Action("Voltar e escolher perfil", ActionStyle.Outline) { view = Screen.WELCOME }
+                Action("Cancelar", ActionStyle.Outline) { view = Screen.WELCOME }
             }
             Screen.UNLOCK -> {
                 Action("Desbloquear com digital ou senha", ActionStyle.Light) { unlock() }
@@ -537,7 +541,7 @@ class MainActivity : FragmentActivity() {
         Action("Trocar perfil de demonstração", ActionStyle.Outline) { switchProfile() }
         Spacer(Modifier.height(24.dp))
         Column(Modifier.fillMaxWidth().background(Green, RoundedCornerShape(18.dp)).padding(20.dp)) {
-            Text(if (wallet.chainMode == "sepolia") "Saldo disponível na demonstração" else "Saldo de cotas", color = Mint)
+            Text("Saldo de cotas", color = Mint)
             Text(shares(wallet.balance), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(12.dp))
@@ -728,6 +732,7 @@ class MainActivity : FragmentActivity() {
             }
         }
         Spacer(Modifier.height(20.dp))
+        Subheading("Detalhes da cotação")
         Detail("Câmbio da compra", "US$ 1 = ${money(Pricing.USD_BRL_RATE)}")
         Detail("Valor convertido", dollars(quantity * Pricing.SHARE_PRICE_USD))
         Detail("Taxas", money(0.0))
