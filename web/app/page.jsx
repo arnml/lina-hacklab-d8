@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { MIN_QUANTITY, ORDER_STATE } from "../lib/orders.mjs";
 import { PhonePreview } from "./phone-preview";
 import { fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
-import { Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, Wallet, Welcome } from "./screens";
+import { Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, Wallet, WalletLoading, Welcome } from "./screens";
 
 const VIEW = {
   LOADING: "loading",
@@ -99,8 +99,12 @@ function LinaPhone({ profileId, active }) {
 
   /** Runs an order action on the server and, on success, shows `nextView`. */
   async function act(action, nextView, extra = {}) {
+    if (action === "signIn") setView(VIEW.LOADING);
     const data = await send({ action, orderId, ...extra });
-    if (!data) return;
+    if (!data) {
+      if (action === "signIn") setView(VIEW.IDENTITY);
+      return;
+    }
     setWallet(data);
     if (data.orderId) setOrderId(data.orderId);
     setView(nextView);
@@ -185,6 +189,7 @@ function LinaPhone({ profileId, active }) {
   }
 
   const screenTitle = {
+    [VIEW.LOADING]: "Minha carteira",
     [VIEW.WALLET]: "Minha carteira",
     [VIEW.OFFER]: "Compra",
     [VIEW.PIX]: "Pagamento",
@@ -227,7 +232,7 @@ function LinaPhone({ profileId, active }) {
         <span>{screenTitle}</span>
       </header>}
       {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
-      {view === VIEW.LOADING && <p>Carregando…</p>}
+      {view === VIEW.LOADING && busy && <WalletLoading profileId={profileId} />}
       {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
@@ -260,12 +265,8 @@ function LinaPhone({ profileId, active }) {
 export default function Lina() {
   const [activeProfile, setActiveProfile] = useState("luiza");
   return <div className="preview">
-    <header className="demo-heading">
-      <h1>Dois celulares conectados</h1>
-      <p>Luiza e pessoa de confiança. Transferências atualizam as duas carteiras.</p>
-    </header>
     <div className="phone-tabs" role="tablist" aria-label="Aparelhos da demonstração">
-      <button type="button" role="tab" aria-controls="phone-luiza" aria-selected={activeProfile === "luiza"} onClick={() => setActiveProfile("luiza")}>Luiza</button>
+      <button type="button" role="tab" aria-controls="phone-luiza" aria-selected={activeProfile === "luiza"} onClick={() => setActiveProfile("luiza")}>Luiza Moya</button>
       <button type="button" role="tab" aria-controls="phone-guardian" aria-selected={activeProfile === "guardian"} onClick={() => setActiveProfile("guardian")}>Pessoa de confiança</button>
     </div>
     <div className="phone-stage">

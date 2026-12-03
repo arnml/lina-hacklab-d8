@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
 import { clearSessionCookie, isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
-import { advanceOrder, advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, EMPTY_WALLET, getWallet, openDemoSession, redeemShares, registerOrder, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
+import { advanceOrder, advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, EMPTY_WALLET, getWallet, redeemShares, registerOrder, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
 
 export const maxDuration = 60;
 
@@ -10,8 +10,7 @@ const fail = (error, status) => NextResponse.json({ error }, { status });
 
 async function signIn(request, currentSessionId, requestedIdentity) {
   const sessionId = currentSessionId ?? randomUUID();
-  await openDemoSession(sessionId, currentSessionId ? "luiza" : requestedIdentity);
-  const wallet = await getWallet(sessionId, requestedIdentity);
+  const wallet = await getWallet(sessionId, requestedIdentity, { ensureSession: true });
   const response = NextResponse.json(isNativeClient(request) ? { ...wallet, sessionToken: sessionId } : wallet);
   setSessionCookie(response, request, sessionId);
   return response;

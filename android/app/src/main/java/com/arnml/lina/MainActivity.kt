@@ -7,6 +7,13 @@ import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,17 +27,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,6 +49,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,10 +57,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import org.json.JSONObject
 import java.util.UUID
@@ -82,9 +98,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val statusColor = android.graphics.Color.rgb(16, 61, 53)
-        window.statusBarColor = statusColor
-        window.navigationBarColor = statusColor
+        WindowCompat.enableEdgeToEdge(window)
         guideEnabled = getPreferences(MODE_PRIVATE).getBoolean("guide_enabled", true)
         setContent { MaterialTheme { App() } }
         if (tokenStore.exists()) unlock()
@@ -136,6 +150,7 @@ class MainActivity : FragmentActivity() {
     private fun request(action: String?, next: Screen, extra: JSONObject = JSONObject()) {
         busy = true
         error = ""
+        if (action == "signIn") view = Screen.LOADING
         Thread {
             try {
                 val body = action?.let {
@@ -157,6 +172,7 @@ class MainActivity : FragmentActivity() {
             } catch (failure: Exception) {
                 runOnUiThread {
                     error = if (failure is IOException) OFFLINE_MESSAGE else failure.message ?: OFFLINE_MESSAGE
+                    if (action == "signIn") view = Screen.IDENTITY
                     busy = false
                 }
             }
@@ -241,13 +257,26 @@ class MainActivity : FragmentActivity() {
             }
         }
         val welcome = view in WELCOME_SCREENS
+        val localView = LocalView.current
+        SideEffect {
+            WindowCompat.getInsetsController(window, localView).apply {
+                isAppearanceLightStatusBars = !welcome
+                isAppearanceLightNavigationBars = !welcome
+            }
+        }
         val order = wallet.orders.find { it.id == orderId }
         val redemption = wallet.redemptions.find { it.id == redemptionId }
         Column(
             modifier = Modifier.fillMaxSize().background(if (welcome) Dark else Paper)
-                .statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)
+                .statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)
         ) {
-            if (welcome) {
+            Crossfade(
+                targetState = welcome,
+                modifier = Modifier.fillMaxWidth(),
+                animationSpec = tween(180),
+                label = "welcomeWalletTransition",
+            ) { showingWelcome ->
+              if (showingWelcome) {
                 Crossfade(
                     targetState = view,
                     modifier = Modifier.fillMaxWidth(),
@@ -258,27 +287,38 @@ class MainActivity : FragmentActivity() {
                         WelcomeScreens(screen)
                     }
                 }
-            } else {
-                Text(screenTitle(order), color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(16.dp))
                 if (error.isNotEmpty()) Text(error, color = ErrorRed)
-                if (busy) Text("Aguarde…", color = Muted)
-                when (view) {
-                    Screen.WALLET -> WalletScreen()
-                    Screen.OFFER -> OfferScreen()
-                    Screen.PIX -> order?.let { PixScreen(it) }
-                    Screen.PROCESSING -> order?.let { ProcessingScreen(it) }
-                    Screen.RECEIPT -> order?.let { ReceiptScreen(it) }
-                    Screen.TRANSFER -> TransferScreen()
-                    Screen.TRANSFERRED -> TransferredScreen()
-                    Screen.REDEEM -> RedeemScreen()
-                    Screen.REDEEMED -> redemption?.let { RedeemedScreen(it) }
-                    else -> Unit
+                if (busy) Text("Aguarde…", color = Mint)
+              } else {
+                Crossfade(
+                    targetState = view,
+                    modifier = Modifier.fillMaxWidth(),
+                    animationSpec = tween(180),
+                    label = "screenTransition",
+                ) { screen ->
+                  Column(Modifier.fillMaxWidth()) {
+                    Text(screenTitle(order, screen), color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(16.dp))
+                    if (error.isNotEmpty()) Text(error, color = ErrorRed)
+                    if (busy && screen != Screen.LOADING) Text("Aguarde…", color = Muted)
+                    when (screen) {
+                        Screen.LOADING -> WalletLoadingScreen(welcomeProfile)
+                        Screen.WALLET -> WalletScreen()
+                        Screen.OFFER -> OfferScreen()
+                        Screen.PIX -> order?.let { PixScreen(it) }
+                        Screen.PROCESSING -> order?.let { ProcessingScreen(it) }
+                        Screen.RECEIPT -> order?.let { ReceiptScreen(it) }
+                        Screen.TRANSFER -> TransferScreen()
+                        Screen.TRANSFERRED -> TransferredScreen()
+                        Screen.REDEEM -> RedeemScreen()
+                        Screen.REDEEMED -> redemption?.let { RedeemedScreen(it) }
+                        else -> Unit
+                    }
+                    GuideTip(screen)
+                  }
                 }
-                GuideTip(view)
+              }
             }
-            if (welcome && error.isNotEmpty()) Text(error, color = ErrorRed)
-            if (welcome && busy) Text("Aguarde…", color = Mint)
         }
     }
 
@@ -320,7 +360,43 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun screenTitle(order: Order?) = when (view) {
+    @Composable
+    private fun WalletLoadingScreen(profileId: String) {
+        val pulse = rememberInfiniteTransition(label = "walletSkeletonPulse")
+        val alpha by pulse.animateFloat(
+            initialValue = .38f,
+            targetValue = .82f,
+            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+            label = "walletSkeletonAlpha",
+        )
+        val placeholder = CardBorder.copy(alpha = alpha)
+        Column(Modifier.fillMaxWidth().semantics { contentDescription = "Carregando carteira" }) {
+            LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green, trackColor = CardBorder)
+            Spacer(Modifier.height(20.dp))
+            Heading(if (profileId == "guardian") "Olá, pessoa de confiança" else "Olá, Luiza")
+            Spacer(Modifier.height(24.dp))
+            Column(Modifier.fillMaxWidth().height(132.dp).background(Green, RoundedCornerShape(18.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Saldo de cotas", color = Mint)
+                Box(Modifier.fillMaxWidth(.43f).height(38.dp).background(Mint.copy(alpha = alpha * .32f), RoundedCornerShape(8.dp)))
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Limite diário:", color = Muted)
+                Box(Modifier.fillMaxWidth(.3f).height(14.dp).background(placeholder, RoundedCornerShape(7.dp)))
+            }
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).border(1.dp, CardBorder, RoundedCornerShape(14.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Box(Modifier.fillMaxWidth(.7f).height(23.dp).background(placeholder, RoundedCornerShape(8.dp)))
+                Box(Modifier.fillMaxWidth().height(14.dp).background(placeholder, RoundedCornerShape(7.dp)))
+                Box(Modifier.fillMaxWidth(.67f).height(14.dp).background(placeholder, RoundedCornerShape(7.dp)))
+            }
+            Spacer(Modifier.height(24.dp))
+            Box(Modifier.fillMaxWidth().height(56.dp).background(placeholder, RoundedCornerShape(14.dp)))
+        }
+    }
+
+    private fun screenTitle(order: Order?, screen: Screen = view) = when (screen) {
+        Screen.LOADING -> "Minha carteira"
         Screen.WALLET -> "Minha carteira"
         Screen.OFFER -> "Compra"
         Screen.PIX -> "Pagamento"
@@ -334,26 +410,71 @@ class MainActivity : FragmentActivity() {
     @Composable
     private fun WelcomeScreens(screen: Screen) {
         LinaBrand()
-        if (screen != Screen.UNLOCK) {
-            Spacer(Modifier.height(24.dp))
-            Box(Modifier.fillMaxWidth().height(330.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(284.dp).background(CircleGreen, RoundedCornerShape(150.dp)))
-                Image(painterResource(R.drawable.lina_ola), null, Modifier.height(320.dp))
+        if (screen == Screen.WELCOME) {
+            val waveFrames = listOf(R.drawable.lina_wave_01, R.drawable.lina_wave_02, R.drawable.lina_wave_03, R.drawable.lina_wave_02)
+            var waveFrame by remember { mutableIntStateOf(0) }
+            LaunchedEffect(screen) {
+                while (true) {
+                    delay(420)
+                    waveFrame = (waveFrame + 1) % waveFrames.size
+                }
             }
-            Spacer(Modifier.height(24.dp))
+            val floatOffset = remember { Animatable(0f) }
+            LaunchedEffect(floatOffset) {
+                while (true) {
+                    floatOffset.animateTo(
+                        targetValue = -4f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessLow,
+                        ),
+                    )
+                    floatOffset.animateTo(
+                        targetValue = 0f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessLow,
+                        ),
+                    )
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+            Box(Modifier.fillMaxWidth().height(250.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(216.dp).background(CircleGreen, RoundedCornerShape(120.dp)))
+                val frame = waveFrames[waveFrame]
+                Crossfade(targetState = frame, animationSpec = tween(260), label = "lina-wave") { drawable ->
+                    Image(painterResource(drawable), null, Modifier.height(248.dp).offset(y = floatOffset.value.dp))
+                }
+            }
+            Spacer(Modifier.height(30.dp))
         }
-        Heading(if (screen == Screen.UNLOCK) "Desbloqueie a Lina" else "Bem-vinda", light = true)
+        val title = when (screen) {
+            Screen.WELCOME -> "Quem vai usar a Lina?"
+            Screen.IDENTITY -> if (welcomeProfile == "luiza") "Entrar como Luiza" else "Entrar como pessoa de confiança"
+            Screen.UNLOCK -> "Desbloqueie a Lina"
+            else -> ""
+        }
+        Text(
+            title,
+            color = Color.White,
+            fontSize = 30.sp,
+            lineHeight = 38.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(8.dp))
         Text(
             when (screen) {
-                Screen.WELCOME -> "Escolha um perfil para conhecer a Lina. A demonstração não usa dinheiro real."
-                Screen.IDENTITY -> "Confirme a entrada no perfil de demonstração. Nenhuma senha ou biometria é verificada."
+                Screen.WELCOME -> "Escolha um perfil para começar."
+                Screen.IDENTITY -> "Confirme o perfil selecionado para continuar."
                 Screen.UNLOCK -> "Use a digital ou a senha do aparelho para abrir a sessão salva."
                 else -> ""
             },
             color = Mint,
-            fontSize = 19.sp,
+            fontSize = 16.sp,
+            lineHeight = 22.sp,
         )
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
         when (screen) {
             Screen.WELCOME -> {
                 Action(
@@ -366,13 +487,10 @@ class MainActivity : FragmentActivity() {
                 ) { welcomeProfile = "guardian"; view = Screen.IDENTITY }
             }
             Screen.IDENTITY -> {
-                val name = if (welcomeProfile == "luiza") "Luiza Moya" else "Pessoa de confiança da Luiza"
-                Text("Entrar como $name", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(16.dp))
-                Action("Entrar na demonstração", ActionStyle.Light) {
+                Action("Continuar", ActionStyle.Light) {
                     request("signIn", Screen.WALLET, JSONObject().put("profileId", welcomeProfile))
                 }
-                Action("Voltar e escolher outro perfil", ActionStyle.Outline) { view = Screen.WELCOME }
+                Action("Voltar e escolher perfil", ActionStyle.Outline) { view = Screen.WELCOME }
             }
             Screen.UNLOCK -> {
                 Action("Desbloquear com digital ou senha", ActionStyle.Light) { unlock() }

@@ -73,13 +73,18 @@ async function releaseIssuerLock(sql, lockToken) {
  * Pix received or waiting never adds shares to the balance.
  * `orders` lists purchases, newest first; orders from the retired "redeemed" state are left out.
  */
-export async function getWallet(sessionId, requestedIdentity) {
+export async function getWallet(sessionId, requestedIdentity, { ensureSession = false } = {}) {
   const sql = database();
   const identityId = await identityForSession(sessionId, requestedIdentity);
   let chainMode = "simulation";
   try { if (sepoliaEnabled()) chainMode = "sepolia"; } catch { chainMode = "invalid"; }
   const includeAllPurchases = chainMode !== "sepolia";
-  const [orders, redemptions, transfers, [spend], [recovery]] = await sql.transaction([
+  const queries = [];
+  if (ensureSession) {
+    queries.push(sql`INSERT INTO lina_demo_sessions (session_id, identity_id) VALUES (${sessionId}::uuid, ${identityId})
+      ON CONFLICT (session_id) DO NOTHING`);
+  }
+  queries.push(
     sql`SELECT id, quantity, state, chain_tx_hash AS "chainTxHash" FROM lina_demo_orders
       WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state <> 'redeemed'
         AND (${includeAllPurchases} OR state <> 'registered' OR chain_tx_hash IS NOT NULL)
@@ -110,7 +115,9 @@ export async function getWallet(sessionId, requestedIdentity) {
       FROM lina_demo_recovery_requests WHERE session_id = ${sessionId}::uuid AND (owner_identity = ${identityId} OR guardian_identity = ${identityId})
         AND ${chainMode === "simulation"}
       ORDER BY created_at DESC LIMIT 1`,
-  ]);
+  );
+  const results = await sql.transaction(queries);
+  const [orders, redemptions, transfers, [spend], [recovery]] = results.slice(ensureSession ? 1 : 0);
   const profile = PROFILES[identityId];
   const wallet = { signedIn: true, profile, chainMode, serverNow: Date.now(), balance: Number(spend.balance), orders, redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
   return wallet;

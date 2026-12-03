@@ -160,16 +160,31 @@ p { font-size: 16px; line-height: 21px; color: #4d5f62; }
 .lina-mark::before { left: 11px; top: 8px; width: 5px; height: 21px; border-radius: 3px; }
 .lina-mark::after { left: 11px; top: 24px; width: 16px; height: 5px; border-radius: 3px; }
 .lina-mark i { left: 23px; top: 11px; width: 6px; height: 6px; border-radius: 50%; }
-.welcome-art { position: relative; height: 220px; margin: 12px -24px 16px; overflow: hidden; }
-.welcome-art::before, .welcome-art::after { position: absolute; border-radius: 50%; content: ""; }
-.welcome-art::before { left: calc(50% - 96px); top: 12px; width: 192px; height: 192px; background: #1a5348; }
-.welcome-art::after { left: calc(50% - 109px); top: 21px; width: 218px; height: 198px; border: 1px solid #497e6b; }
-.mascot { position: absolute; z-index: 1; left: calc(50% - 75px); top: 0; width: 150px; height: 219px; object-fit: contain; }
-.welcome h1 { font-size: 44px; line-height: 57px; }
-.welcome p { margin-top: 8px; font-size: 19px; line-height: 25px; color: #c6e6d6; }
-.welcome .profile-choice { margin-top: 18px; }
+.welcome-art { position: relative; height: 270px; margin: 22px 0 30px; overflow: hidden; }
+.welcome-art::before { position: absolute; left: calc(50% - 100px); top: 12px; width: 200px; height: 200px; border-radius: 50%; background: #1a5348; content: ""; }
+.mascot { position: absolute; z-index: 1; left: calc(50% - 90px); top: 0; width: 180px; height: 264px; object-fit: contain; animation: lina-float 3.2s ease-in-out infinite; }
+@keyframes lina-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.welcome h1 { font-size: 34px; line-height: 42px; }
+.welcome p { margin-top: 7px; font-size: 16px; line-height: 22px; color: #c6e6d6; }
+.welcome .profile-choice { margin-top: 34px; }
 .welcome button { min-height: 56px; border-radius: 16px; background: #c6e6d6; color: #103d35; }
 .wallet-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wallet-skeleton { display: grid; gap: 14px; animation: wallet-appear 220ms ease-out both; }
+.wallet-skeleton-heading { display: flex; align-items: center; min-height: 48px; }
+.skeleton { border-radius: 10px; background: linear-gradient(100deg, #e3ece7 25%, #f0f5f2 45%, #e3ece7 65%); background-size: 220% 100%; animation: skeleton-shimmer 1.45s ease-in-out infinite; }
+.wallet-skeleton-balance { display: grid; align-content: start; gap: 12px; height: 132px; margin-top: 10px; padding: 20px; border-radius: 18px; background: #174d42; }
+.wallet-skeleton-balance > span { color: #c6e6d6; font-size: 15px; line-height: 20px; font-weight: 500; }
+.wallet-skeleton-balance .skeleton { background: linear-gradient(100deg, #286253 25%, #3e7465 45%, #286253 65%); background-size: 220% 100%; }
+.skeleton-amount { width: 46%; height: 40px; margin-top: 2px; border-radius: 8px; }
+.wallet-skeleton-limit { display: flex; align-items: center; gap: 7px; min-height: 32px; color: #4d5f62; font-size: 13px; line-height: 18px; }
+.skeleton-limit-value { width: 30%; height: 14px; border-radius: 7px; }
+.wallet-skeleton-empty { display: grid; gap: 13px; margin-top: 10px; padding: 17px 16px; border: 1px solid #d3e1d9; border-radius: 14px; background: #fff; }
+.skeleton-title { width: 72%; height: 22px; }
+.skeleton-copy { width: 100%; height: 14px; border-radius: 7px; }
+.skeleton-copy.short { width: 68%; }
+.wallet-skeleton-action { height: 52px; margin-top: 14px; border-radius: 14px; background: linear-gradient(100deg, #174d42 25%, #286253 45%, #174d42 65%); background-size: 220% 100%; }
+@keyframes skeleton-shimmer { to { background-position-x: -220%; } }
+@keyframes wallet-appear { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 button.icon-button { display: grid; place-items: center; flex: none; width: 48px; min-height: 48px; padding: 0; border: 1px solid #d3e1d9; border-radius: 14px; background: transparent; color: #174d42; }
 button.icon-button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 footer { display: grid; gap: 12px; margin-top: auto; padding-top: 24px; }
@@ -180,6 +195,9 @@ button.secondary { border-color: #698478; color: #174d42; background: transparen
 button.quiet { color: #174d42; background: transparent; }
 button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
+  .mascot { animation: none; }
+  .wallet-skeleton { animation: none; }
+  .skeleton { animation: none; }
   button:not(:disabled) { transition: none; }
   button:not(:disabled):active { transform: none; }
 }
@@ -293,10 +311,10 @@ button.login-option { width: 100%; padding: 12px 16px; border: 1px solid #c6e6d6
 }
 @media (max-width: 500px) and (max-height: 700px) {
   .welcome { padding-top: calc(8px + env(safe-area-inset-top)); }
-  .welcome-art { margin-block: 8px 10px; height: 132px; }
-  .welcome-art::before { left: calc(50% - 61px); top: 5px; width: 122px; height: 122px; }
-  .welcome-art::after { left: calc(50% - 68px); top: 0; width: 136px; height: 132px; }
-  .mascot { left: calc(50% - 45px); width: 90px; height: 132px; }
+  .welcome .profile-choice { margin-top: 28px; }
+  .welcome-art { margin-block: 14px 20px; height: 190px; }
+  .welcome-art::before { left: calc(50% - 85px); top: 8px; width: 170px; height: 170px; }
+  .mascot { left: calc(50% - 69px); width: 138px; height: 204px; }
 }
 
 /* Paired demo: two real client states, displayed as two phones on desktop. */
@@ -311,19 +329,21 @@ button.login-option { width: 100%; padding: 12px 16px; border: 1px solid #c6e6d6
 .demo-heading { text-align: center; }
 .demo-heading h1 { color: #174d42; font-size: 26px; line-height: 34px; }
 .demo-heading p { margin-top: 3px; font-size: 14px; line-height: 20px; }
-.phone-stage { display: flex; align-items: flex-start; justify-content: center; gap: clamp(24px, 5vw, 72px); width: 100%; }
-.phone-unit { display: flex; flex-direction: column; align-items: center; }
+.phone-stage { display: grid; grid-template: "phones" / 1fr; place-items: start center; width: 100%; }
+.phone-unit { display: flex; grid-area: phones; flex-direction: column; align-items: center; }
+.phone-unit:not(.phone-active) { z-index: 0; }
+.phone-unit.phone-active { z-index: 1; }
+.phone-unit:not(.phone-active) .phone-name { visibility: hidden; }
 .phone-name { margin: 0 0 10px; color: #174d42; font-size: 17px; line-height: 22px; font-weight: 700; }
 .phone-unit .guide-panel { display: none; }
-.phone-tabs { display: none; }
+.phone-tabs { display: flex; gap: 6px; width: min(420px, calc(100vw - 32px)); padding: 4px; border: 1px solid #d3e1d9; border-radius: 13px; background: #f5faf7; }
+.phone-tabs button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 7px 12px; border: 0; border-radius: 9px; background: transparent; color: #174d42; font-size: 14px; white-space: nowrap; }
+.phone-tabs button[aria-selected="true"] { background: #174d42; color: #fff; }
 .phone-unit .device { width: 413px; height: 872px; zoom: min(.88, calc(max(500px, 100dvh - 160px) / 872px)); }
 @media (max-width: 900px) {
   .preview { justify-content: flex-start; }
   .demo-heading { padding-top: 4px; }
-  .phone-tabs { display: flex; gap: 6px; padding: 4px; border: 1px solid #d3e1d9; border-radius: 13px; background: #f5faf7; }
-  .phone-tabs button { min-height: 40px; padding: 7px 12px; border: 0; border-radius: 9px; background: transparent; color: #174d42; font-size: 14px; }
-  .phone-tabs button[aria-selected="true"] { background: #174d42; color: #fff; }
-  .phone-stage { flex-direction: column; align-items: center; }
+  .phone-stage { display: flex; flex-direction: column; align-items: center; }
   .phone-unit { width: min(413px, calc(100vw - 32px)); }
   .phone-unit:not(.phone-active) { display: none; }
   .phone-unit .guide-panel { display: grid; width: min(413px, calc(100vw - 32px)); max-width: none; margin-bottom: 12px; }

@@ -66,12 +66,12 @@ fun Heading(value: String, light: Boolean = false) =
 @Composable
 fun LinaBrand() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-        Box(Modifier.size(38.dp).background(Mint, RoundedCornerShape(12.dp))) {
-            Box(Modifier.offset(x = 11.dp, y = 8.dp).size(width = 5.dp, height = 21.dp).background(Dark, RoundedCornerShape(3.dp)))
-            Box(Modifier.offset(x = 11.dp, y = 24.dp).size(width = 16.dp, height = 5.dp).background(Dark, RoundedCornerShape(3.dp)))
-            Box(Modifier.offset(x = 23.dp, y = 11.dp).size(6.dp).background(Dark, CircleShape))
+        Box(Modifier.size(34.dp).background(Mint, RoundedCornerShape(11.dp))) {
+            Box(Modifier.offset(x = 10.dp, y = 7.dp).size(width = 5.dp, height = 19.dp).background(Dark, RoundedCornerShape(3.dp)))
+            Box(Modifier.offset(x = 10.dp, y = 22.dp).size(width = 14.dp, height = 5.dp).background(Dark, RoundedCornerShape(3.dp)))
+            Box(Modifier.offset(x = 21.dp, y = 10.dp).size(6.dp).background(Dark, CircleShape))
         }
-        Text("Lina", color = Mint, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
+        Text("Lina", color = Mint, fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
     }
 }
 

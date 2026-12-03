@@ -1,8 +1,13 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import lina from "../public/lina-ola.png";
+import waveOne from "../public/lina-wave/lina-wave-01.png";
+import waveTwo from "../public/lina-wave/lina-wave-02.png";
+import waveThree from "../public/lina-wave/lina-wave-03.png";
 import { ORDER_STATE, MAX_QUANTITY, MIN_QUANTITY, SHARE_PRICE_USD, SHARE_REDEMPTION_VALUE_BRL, USD_BRL_RATE } from "../lib/orders.mjs";
 import { formatBrl, formatUsd, purchaseValue, redemptionValue, sharesLabel } from "./format";
+
+const WAVE_FRAMES = [waveOne, waveTwo, waveThree];
+const WAVE_SEQUENCE = [0, 1, 2, 1];
 
 const ORDER_STATUS_LABEL = {
   [ORDER_STATE.WAITING_PIX]: "Aguardando Pix",
@@ -19,15 +24,50 @@ export function Button({ variant = "", children, ...props }) {
 }
 
 export function Welcome({ busy, profileId, onContinue }) {
+  const [waveFrame, setWaveFrame] = useState(0);
+  const [framesReady, setFramesReady] = useState(false);
   const name = profileId === "guardian" ? "pessoa de confiança" : "Luiza Moya";
+  useEffect(() => {
+    let active = true;
+    Promise.all(WAVE_FRAMES.map(frame => {
+      const image = new window.Image();
+      image.src = frame.src;
+      return image.decode().catch(() => {});
+    })).then(() => { if (active) setFramesReady(true); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if (!framesReady || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setWaveFrame(frame => (frame + 1) % WAVE_SEQUENCE.length), 420);
+    return () => window.clearInterval(timer);
+  }, [framesReady]);
+
   return <>
     <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
-    <div className="welcome-art"><Image className="mascot" src={lina} alt="" priority /></div>
-    <h1>Olá</h1><p>Conta pronta para explorar a Lina.</p>
+    <div className="welcome-art"><Image className="mascot" src={WAVE_FRAMES[WAVE_SEQUENCE[waveFrame]]} alt="" priority /></div>
+    <h1>{profileId === "guardian" ? "Olá" : "Bem-vinda, Luiza"}</h1>
+    <p>Sua conta está pronta para explorar a Lina.</p>
     <div className="profile-choice" role="group" aria-label="Entrar na conta demonstrativa">
       <Button variant="login-option" disabled={busy} onClick={() => onContinue(profileId)}>Entrar como {name}</Button>
     </div>
   </>;
+}
+
+export function WalletLoading({ profileId }) {
+  return <div className="wallet-skeleton" role="status" aria-label="Carregando carteira" aria-busy="true">
+    <div className="wallet-skeleton-heading"><h1>Olá, {profileId === "guardian" ? "pessoa de confiança" : "Luiza"}</h1></div>
+    <section className="wallet-skeleton-balance">
+      <span>Saldo de cotas</span>
+      <div className="skeleton skeleton-amount" />
+    </section>
+    <div className="wallet-skeleton-limit"><span>Limite diário:</span><span className="skeleton skeleton-limit-value" /></div>
+    <section className="wallet-skeleton-empty">
+      <div className="skeleton skeleton-title" />
+      <div className="skeleton skeleton-copy" />
+      <div className="skeleton skeleton-copy short" />
+    </section>
+    <div className="skeleton wallet-skeleton-action" />
+  </div>;
 }
 
 export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onReviewTransfer, onOpenRedemption, onStartRecovery, onApproveRecovery, onCancelRecovery, onCompleteRecovery, onSignOut }) {
