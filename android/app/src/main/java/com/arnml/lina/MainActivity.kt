@@ -79,7 +79,15 @@ private val ORDER_ACTIONS = setOf("pay", "register")
 
 private const val OFFLINE_MESSAGE = "Sem conexão. Tente novamente com o mesmo pedido."
 private const val SLOW_MESSAGE = "A resposta está demorando. Toque de novo para continuar o mesmo pedido."
+private const val DEFAULT_TIMEOUT_MS = 12000
 private const val REGISTER_TIMEOUT_MS = 60000
+private const val MAX_ATTEMPTS = 4
+private const val RETRY_BACKOFF_MS = 1000L
+private const val MAX_RETRY_AFTER_S = 8
+
+/** Safe to repeat: the server keys each of these by an order, redemption or transfer id. */
+private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", "continueRedemption", "cancelRedemption")
+private val TRANSIENT_STATUS = setOf(502, 503, 504)
 
 class MainActivity : FragmentActivity() {
     private var view by mutableStateOf(Screen.WELCOME)
@@ -94,6 +102,7 @@ class MainActivity : FragmentActivity() {
     private var guideEnabled by mutableStateOf(true)
     private var guideDismissed by mutableStateOf(false)
     private var busy by mutableStateOf(false)
+    private var retrying by mutableStateOf(false)
     private var error by mutableStateOf("")
     private var token: String? = null
     private val tokenStore by lazy { TokenStore(this) }
@@ -149,9 +158,40 @@ class MainActivity : FragmentActivity() {
 
     // ---- Server calls ------------------------------------------------------
 
+    /**
+     * Calls the API, retrying transient failures (dropped connection, timeout, 502/503/504).
+     * Only wallet reads and actions the server treats as idempotent are repeated: a repeated
+     * "create" could open a second order, so it fails fast and the person decides.
+     */
+    private fun callWithRetry(body: JSONObject?, action: String?): ApiResponse {
+        val repeatable = action == null || action in IDEMPOTENT_ACTIONS
+        // Registering on Sepolia waits for chain confirmation, which can outlast the default timeout.
+        val readTimeout = if (action == "register") REGISTER_TIMEOUT_MS else DEFAULT_TIMEOUT_MS
+        var attempt = 0
+        var timeouts = 0
+        while (true) {
+            try {
+                return api.call(token, body, readTimeout)
+            } catch (failure: Exception) {
+                attempt++
+                val timedOut = failure is java.net.SocketTimeoutException
+                if (timedOut) timeouts++
+                val transient = timedOut || failure is IOException ||
+                    (failure is ApiException && failure.status in TRANSIENT_STATUS)
+                // A second timeout means the server is genuinely slow; stop instead of waiting minutes.
+                if (!repeatable || !transient || attempt >= MAX_ATTEMPTS || timeouts > 1) throw failure
+                runOnUiThread { retrying = true }
+                val hinted = (failure as? ApiException)?.retryAfterSeconds?.coerceIn(1, MAX_RETRY_AFTER_S)?.times(1000L)
+                // 1s, 2s, 4s: long enough to ride out a typical mobile reconnect.
+                Thread.sleep(hinted ?: (RETRY_BACKOFF_MS shl (attempt - 1)))
+            }
+        }
+    }
+
     /** Runs [action] (or a plain wallet read when null) and shows [next] on success. */
     private fun request(action: String?, next: Screen, extra: JSONObject = JSONObject()) {
         busy = true
+        retrying = false
         error = ""
         if (action == "signIn") view = Screen.LOADING
         Thread {
@@ -161,8 +201,7 @@ class MainActivity : FragmentActivity() {
                     if (it in ORDER_ACTIONS) extra.put("orderId", orderId)
                     extra
                 }
-                // Registering on Sepolia waits for chain confirmation, which can outlast the default timeout.
-                val response = api.call(token, body, if (action == "register") REGISTER_TIMEOUT_MS else 12000)
+                val response = callWithRetry(body, action)
                 response.sessionToken?.let {
                     token = it
                     tokenStore.save(it)
@@ -172,6 +211,7 @@ class MainActivity : FragmentActivity() {
                     response.orderId?.let { orderId = it }
                     view = if (response.signedIn) next else Screen.WELCOME
                     busy = false
+                    retrying = false
                 }
             } catch (failure: Exception) {
                 runOnUiThread {
@@ -182,6 +222,7 @@ class MainActivity : FragmentActivity() {
                     }
                     if (action == "signIn") view = Screen.IDENTITY
                     busy = false
+                    retrying = false
                 }
             }
         }.start()
@@ -304,7 +345,7 @@ class MainActivity : FragmentActivity() {
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 if (error.isNotEmpty()) Banner(error)
-                if (busy && view != Screen.LOADING) Note("Aguarde…")
+                if (busy && view != Screen.LOADING) Note(if (retrying) "Conexão instável. Tentando de novo…" else "Aguarde…")
                 content.body()
             }
             content.footer?.let { footer -> PinnedBar { footer() } }

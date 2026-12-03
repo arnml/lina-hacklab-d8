@@ -13,6 +13,9 @@ data class ApiResponse(
     val sessionToken: String?,
 )
 
+/** A non-2xx answer. [retryAfterSeconds] is the server's `Retry-After` hint, when it sent one. */
+class ApiException(val status: Int, message: String, val retryAfterSeconds: Int?) : IllegalStateException(message)
+
 /** Minimal blocking client for the demo API. Call it off the main thread. */
 class LinaApi(baseUrl: String) {
     private val endpoint = baseUrl.trimEnd('/') + "/api/demo"
@@ -35,13 +38,17 @@ class LinaApi(baseUrl: String) {
             connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
         }
         val status = connection.responseCode
+        val retryAfter = connection.getHeaderField("Retry-After")?.trim()?.toIntOrNull()
         val text = (if (status in 200..299) connection.inputStream else connection.errorStream)
-            .bufferedReader().use { it.readText() }
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
         connection.disconnect()
 
-        val data = JSONObject(text)
-        if (status !in 200..299) throw IllegalStateException(data.optString("error", DEFAULT_ERROR))
-        return parse(data)
+        if (status !in 200..299) {
+            // Gateways answer 502/504 with HTML, so a body that is not JSON still has to surface as an HTTP failure.
+            val message = runCatching { JSONObject(text).optString("error", DEFAULT_ERROR) }.getOrDefault(DEFAULT_ERROR)
+            throw ApiException(status, message, retryAfter)
+        }
+        return parse(JSONObject(text))
     }
 
     private fun parse(data: JSONObject): ApiResponse {
