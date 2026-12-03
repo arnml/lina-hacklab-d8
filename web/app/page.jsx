@@ -5,10 +5,11 @@ import { MIN_QUANTITY, ORDER_STATE } from "../lib/orders.mjs";
 import voiceCatalog from "../lib/voice-catalog.json" with { type: "json" };
 import { PhonePreview } from "./phone-preview";
 import { fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
-import { Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome } from "./screens";
+import { ActionLoading, Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome } from "./screens";
 
 const VIEW = {
   LOADING: "loading",
+  ACTION_LOADING: "action-loading",
   WELCOME: "welcome",
   IDENTITY: "identity",
   WALLET: "wallet",
@@ -72,6 +73,7 @@ function voiceContextFor(view, wallet, redemption) {
 
 function LinaPhone({ profileId, active }) {
   const [view, setView] = useState(VIEW.LOADING);
+  const [loadingOperation, setLoadingOperation] = useState(null);
   const [wallet, setWallet] = useState(INITIAL_WALLET);
   const [quantity, setQuantity] = useState(1);
   const [orderId, setOrderId] = useState(null);
@@ -150,11 +152,23 @@ function LinaPhone({ profileId, active }) {
   /** Runs an order action on the server and, on success, shows `nextView`. */
   async function act(action, nextView, extra = {}) {
     if (action === "signIn") setView(VIEW.LOADING);
+    const operation = {
+      create: ["Gerando seu Pix", "Estamos preparando o código Pix do seu pedido."],
+      pay: ["Confirmando seu Pix", "Estamos atualizando o pagamento do pedido."],
+      register: ["Consultando o registro", "A rede está confirmando suas cotas. Isso pode levar até 1 minuto; você não precisa pagar de novo."],
+    }[action];
+    if (operation) {
+      setLoadingOperation(operation);
+      setView(VIEW.ACTION_LOADING);
+    }
     const data = await send({ action, orderId, ...extra });
     if (!data) {
+      if (operation) setView(action === "create" ? VIEW.OFFER : action === "pay" ? VIEW.PIX : VIEW.PROCESSING);
+      setLoadingOperation(null);
       if (action === "signIn") setView(VIEW.IDENTITY);
       return;
     }
+    setLoadingOperation(null);
     setWallet(data);
     if (data.orderId) setOrderId(data.orderId);
     setView(nextView);
@@ -380,6 +394,7 @@ function LinaPhone({ profileId, active }) {
     [VIEW.REDEEMED]: "Resgate",
     [VIEW.TRANSFER]: "Transferência",
     [VIEW.TRANSFERRED]: "Transferência",
+    [VIEW.ACTION_LOADING]: loadingOperation?.[0] || "Aguarde",
   }[view];
   const backTarget = BACK_TARGETS[view];
   const voice = !WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && <VoiceButton state={voiceState} onClick={startVoiceQuestion} />;
@@ -393,7 +408,7 @@ function LinaPhone({ profileId, active }) {
     <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} voiceHighlightAction={voiceHighlightAction}>
       {screenTitle && <header className="screen-label">
         <span className="screen-title">{screenTitle}</span>
-        {!WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && <div className="heading-actions">
+        {!WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && view !== VIEW.ACTION_LOADING && <div className="heading-actions">
           {voice}
           {backTarget && <Button variant="icon-button back" aria-label="Voltar" title="Voltar" onClick={goTo(backTarget)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
@@ -406,6 +421,7 @@ function LinaPhone({ profileId, active }) {
       {voiceNotice && !dialog && <div className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</div>}
       {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
       {view === VIEW.LOADING && busy && <WalletLoading profileId={profileId} />}
+      {view === VIEW.ACTION_LOADING && loadingOperation && <ActionLoading title={loadingOperation[0]} detail={loadingOperation[1]} />}
       {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}

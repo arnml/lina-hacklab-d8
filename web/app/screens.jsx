@@ -86,6 +86,14 @@ export function WalletLoading({ profileId }) {
   </div>;
 }
 
+export function ActionLoading({ title, detail }) {
+  return <section className="action-loading" role="status" aria-live="polite" aria-busy="true">
+    <span className="action-loading-spinner" aria-hidden="true" />
+    <h1>{title}</h1>
+    <p>{detail}</p>
+  </section>;
+}
+
 export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onReviewTransfer, onOpenRedemption, onStartRecovery, onApproveRecovery, onCancelRecovery, onCompleteRecovery, onSignOut, voice }) {
   const { balance, orders, redemptions, transfers = [], profile, dailyLimit, recovery } = wallet;
   const isSepolia = wallet.chainMode === "sepolia";

@@ -124,6 +124,8 @@ class MainActivity : FragmentActivity() {
     private var transferId by mutableStateOf<String?>(null)
     private var welcomeProfile by mutableStateOf("luiza")
     private var busy by mutableStateOf(false)
+    private var loadingTitle by mutableStateOf("")
+    private var loadingDetail by mutableStateOf("")
     private var retrying by mutableStateOf(false)
     private var error by mutableStateOf("")
     private var token: String? = null
@@ -264,6 +266,18 @@ class MainActivity : FragmentActivity() {
 
     /** Runs [action] (or a plain wallet read when null) and shows [next] on success. */
     private fun request(action: String?, next: Screen, extra: JSONObject = JSONObject()) {
+        val previousView = view
+        val loadingCopy = when (action) {
+            "create" -> "Gerando seu Pix" to "Estamos preparando o código Pix do seu pedido."
+            "pay" -> "Confirmando seu Pix" to "Estamos atualizando o pagamento do pedido."
+            "register" -> "Consultando o registro" to "A rede está confirmando suas cotas. Isso pode levar até 1 minuto; você não precisa pagar de novo."
+            else -> null
+        }
+        if (loadingCopy != null) {
+            loadingTitle = loadingCopy.first
+            loadingDetail = loadingCopy.second
+            view = Screen.ACTION_LOADING
+        }
         busy = true
         retrying = false
         error = ""
@@ -284,6 +298,8 @@ class MainActivity : FragmentActivity() {
                     wallet = response.wallet
                     response.orderId?.let { orderId = it }
                     view = if (response.signedIn) next else Screen.WELCOME
+                    loadingTitle = ""
+                    loadingDetail = ""
                     busy = false
                     retrying = false
                 }
@@ -295,6 +311,9 @@ class MainActivity : FragmentActivity() {
                         else -> failure.message ?: OFFLINE_MESSAGE
                     }
                     if (action == "signIn") view = Screen.IDENTITY
+                    else if (loadingCopy != null) view = previousView
+                    loadingTitle = ""
+                    loadingDetail = ""
                     busy = false
                     retrying = false
                 }
@@ -579,7 +598,7 @@ class MainActivity : FragmentActivity() {
                 playVoiceResponse(greetingId)
             }
         }
-        BackHandler(enabled = view == Screen.UNLOCK || view !in setOf(Screen.WELCOME, Screen.WALLET)) {
+        BackHandler(enabled = (view == Screen.UNLOCK || view !in setOf(Screen.WELCOME, Screen.WALLET)) && view != Screen.ACTION_LOADING) {
             when (view) {
                 Screen.IDENTITY -> view = Screen.WELCOME
                 Screen.UNLOCK -> Unit
@@ -620,7 +639,7 @@ class MainActivity : FragmentActivity() {
     @Composable
     private fun Page(content: PageContent, onVoiceClick: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
-            if (view != Screen.LOADING) {
+            if (view != Screen.LOADING && view != Screen.ACTION_LOADING) {
             TopBar(titleFor(view)) {
                     VoiceButton(voiceState, onVoiceClick)
                     Spacer(Modifier.width(8.dp))
@@ -640,7 +659,7 @@ class MainActivity : FragmentActivity() {
                     Spacer(Modifier.height(8.dp))
                 }
                 if (error.isNotEmpty()) Banner(error)
-                if (busy && view != Screen.LOADING && view != Screen.PROCESSING) Note(if (retrying) "Conexão instável. Tentando de novo…" else "Aguarde…")
+                if (busy && view != Screen.LOADING && view != Screen.PROCESSING && view != Screen.ACTION_LOADING) Note(if (retrying) "Conexão instável. Tentando de novo…" else "Aguarde…")
                 content.body()
             }
             content.footer?.let { footer -> PinnedBar { footer() } }
@@ -652,6 +671,7 @@ class MainActivity : FragmentActivity() {
         Screen.OFFER -> "Compra"
         Screen.PIX -> "Pagamento"
         Screen.PROCESSING -> "Registro"
+        Screen.ACTION_LOADING -> loadingTitle
         Screen.RECEIPT -> "Recibo"
         Screen.TRANSFER, Screen.TRANSFERRED -> "Transferência"
         Screen.REDEEM, Screen.REDEEMED -> "Resgate"
@@ -660,6 +680,7 @@ class MainActivity : FragmentActivity() {
 
     private fun pageFor(screen: Screen, order: Order?, redemption: Redemption?, onVoiceClick: () -> Unit): PageContent = when (screen) {
         Screen.LOADING -> PageContent({ WalletLoadingScreen(welcomeProfile) })
+        Screen.ACTION_LOADING -> PageContent({ LoadingPanel(loadingTitle, loadingDetail) })
         Screen.WALLET -> walletPage(onVoiceClick)
         Screen.OFFER -> offerPage()
         Screen.PIX -> order?.let { pixPage(it) } ?: PageContent({})

@@ -26,6 +26,12 @@ body { margin: 0; }
 .voice-ai-badge { position: absolute; top: -4px; right: -4px; min-width: 14px; padding: 1px 2px; border: 1px solid #fff; border-radius: 5px; background: #174d42; color: #fff; font-size: 7px; font-weight: 700; line-height: 9px; text-align: center; }
 .voice-notice { margin: -7px 0 9px; border-radius: 10px; padding: 7px 9px; background: #eef5f0; color: #174d42; font-size: 12px; line-height: 16px; }
 .voice-notice:empty { display: none; }
+.action-loading { display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 240px; padding: 24px; text-align: center; }
+.action-loading h1 { margin: 0; font-size: 20px; }
+.action-loading p { max-width: 260px; margin: 0; color: #526563; font-size: 14px; line-height: 1.5; }
+.action-loading-spinner { width: 38px; height: 38px; border: 4px solid #d7e9df; border-top-color: #174d42; border-radius: 50%; animation: action-loading-spin .8s linear infinite; }
+@keyframes action-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .action-loading-spinner { animation: none; } }
 @keyframes voice-pulse { 50% { box-shadow: 0 0 0 4px #d6786533; } }
 @media (prefers-reduced-motion: reduce) { .phone button.voice-button.is-listening { animation: none; } }
 .screen-label .voice-button { position: static; margin-left: 0; }
