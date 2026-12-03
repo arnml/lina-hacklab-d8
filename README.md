@@ -6,7 +6,7 @@
 [![API E2E](https://img.shields.io/badge/API%20E2E-passou%20%28simulation%29%20%7C%2002--12--2026-168b75)](web/README.md#validacao)
 [![Stack](https://img.shields.io/badge/stack-Next.js%20%7C%20Kotlin%20%7C%20Postgres%20%7C%20Sepolia-174d42)](web/README.md)
 
-A Lina responde ao desafio **“Do Pix à cota em 60 segundos”** com uma compra simples e emissão de cotas verificável na Ethereum Sepolia.
+A Lina responde ao desafio **“Do Pix à cota em 60 segundos”** com uma compra simples, emissão de cotas verificável na Ethereum Sepolia e um **resgate que queima as cotas de verdade** na rede de teste.
 
 **[Abrir a demo web](https://linahacklabd8.vercel.app/)** · [Baixar o app Android](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk)
 
@@ -44,10 +44,43 @@ sequenceDiagram
     API-->>App: Devolve recibo com link de conferência
 ```
 
+## Como o resgate funciona
+
+- **Escolha:** Luiza escolhe de uma cota até o saldo disponível e vê quantidade, valor estimado e destino do Pix antes de autorizar.
+- **Reserva e conferência:** ao confirmar, as cotas ficam reservadas; ela ainda pode cancelar e recebê-las de volta.
+- **Queima on-chain:** ao liberar o Pix, a API chama `redeemOrder` no contrato. As cotas são **queimadas** na Sepolia e o supply cai. Cada resgate tem um ID único: repetir a confirmação não queima duas vezes, e se a rede cair o mesmo pedido é retomado.
+- **Pix e comprovante:** só depois da queima o Pix simulado é creditado. O comprovante mostra o link da transação de queima. Se a carteira da demonstração não tiver cotas, o resgate falha e as cotas voltam ao saldo.
+
+```mermaid
+sequenceDiagram
+    actor Luiza
+    participant App as Lina
+    participant API as API da Lina
+    participant DB as Postgres
+    participant Chain as Ethereum Sepolia
+    participant Token as Contrato ERC-20 LinaShare
+    participant Pix as Pix simulado
+
+    Luiza->>App: Escolhe quantas cotas resgatar
+    App->>API: Cria resgate com ID único
+    API->>DB: Reserva as cotas (locked)
+    Luiza->>App: Confere e libera o Pix
+    App->>API: Continua o mesmo resgate
+    API->>DB: Marca queima em andamento (burning)
+    API->>Chain: Envia redeemOrder com ETH de teste
+    Chain->>Token: Queima as cotas da carteira demo
+    Chain-->>API: Confirma recibo e evento
+    API->>DB: Salva hash da queima
+    API->>Pix: Credita o Pix simulado
+    API-->>App: Comprovante com link da queima
+```
+
 ## O que é real e o que é simulado
 
 - **Sepolia:** a compra de Luiza emite cotas ERC-20 de teste. [Conferir transação](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365).
-- **Simulação:** Pix, transferências e resgates. No modo Sepolia, saídas atualizam o saldo disponível da demonstração, mas não movimentam tokens nem dinheiro real. A recuperação só está disponível no modo de simulação.
+- **Sepolia (resgate):** a queima das cotas resgatadas é on-chain, com `redeemOrder`, idempotente por resgate e com link de conferência no comprovante.
+- **Simulação:** Pix de entrada e de saída, transferências entre perfis e recuperação (só no modo de simulação). Nenhum dinheiro real é movimentado. A carteira on-chain é única e compartilhada; os saldos por perfil ficam no Postgres.
+- **Variáveis:** o significado de cada variável de ambiente está no [glossário](GLOSSARIO.md).
 - **Android:** PIN do aparelho ou biometria desbloqueia a sessão salva, que volta a ficar bloqueada ao sair do app; ainda não é uma passkey para autorizar transações. O primeiro acesso com perfil demo continua sem autenticação.
 
 ## Cobertura do D-8 por nível
@@ -55,8 +88,8 @@ sequenceDiagram
 | Nível | O que a banca consegue ver | Situação |
 |---|---|---|
 | **Fácil** | Demo sem cadastro, compra com Pix simulado, estados do pedido e recibo; revisão do resgate em português. | Fluxo navegável na web e no Android. |
-| **Médio** | Emissão das cotas como ERC-20 na rede de teste, com recibo conferível. | Compra da Luiza demonstrada na Sepolia. |
-| **Difícil** | Transferência, limite diário, recuperação por pessoa de confiança e saga de resgate aparecem como jornadas simuladas. | Safe/passkeys, gás patrocinado, contas independentes e execução/verificação on-chain ainda não estão implementados. |
+| **Médio** | Emissão das cotas como ERC-20 na rede de teste, com recibo conferível. | Compra da Luiza demonstrada na Sepolia; resgate com queima on-chain e comprovante conferível. |
+| **Difícil** | Transferência, limite diário e recuperação por pessoa de confiança aparecem como jornadas simuladas; a saga de resgate já queima as cotas on-chain. | Safe/passkeys, gás patrocinado, contas independentes e transferência on-chain ainda não estão implementados. |
 
 Além da compra com emissão verificável, a Lina apresenta jornadas de transferência, limite diário, recuperação por pessoa de confiança e resgate. Veja o que já funciona e os limites da demonstração em [Limitações](LIMITATIONS.md), com contexto no [catálogo oficial D-8, páginas 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22) e no [ADR da conta inteligente e saga de resgate](web/docs/adr/0001-smart-account-and-redemption-saga.md).
 

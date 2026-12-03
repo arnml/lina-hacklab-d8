@@ -293,7 +293,7 @@ export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMod
     {dailyLimit?.remaining === 0 && <p className="limit-exhausted">Limite diário atingido; renova à meia-noite.</p>}
     <Detail label="Prazo">Até 1 dia útil</Detail>
     <section className="card mint notice"><strong>Estimativa variável</strong><p>Câmbio e preço da cota podem mudar até o resgate.</p></section>
-    {chainMode === "sepolia" && <section className="card notice"><strong>Resgate simulado</strong><p>O Pix não será enviado; os tokens na Sepolia não mudam.</p></section>}
+    {chainMode === "sepolia" && <section className="card notice"><strong>Pix simulado, cotas queimadas de verdade</strong><p>O Pix não será enviado. As cotas resgatadas são queimadas na Sepolia e o comprovante traz a transação.</p></section>}
     {chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     {chainMode === "simulation" && <p className="simulation-label">Demonstração: Pix não enviado.</p>}
     <footer><Button voiceAction="authorize-redemption" disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Confirmar resgate de {sharesLabel(quantity)}</Button></footer>
@@ -331,6 +331,7 @@ export function Transferred({ quantity, receiver, chainMode = "simulation", busy
 const SAGA_COPY = Object.freeze({
   locked: ["Cotas reservadas", "Pedido aguardando conferência."],
   verified: ["Pedido conferido", "Quantidade, valor e destino validados."],
+  burning: ["Queimando cotas", "Registrando a queima na Sepolia. Consulte novamente para continuar o mesmo pedido."],
   pix_credited: ["Pagamento registrado", "Pix registrado; cotas aguardam finalização."],
   finalized: ["Resgate concluído", "Cotas finalizadas; pagamento simulado registrado."],
   cancelled: ["Resgate cancelado", "Cotas devolvidas antes da liberação do Pix."],
@@ -342,10 +343,12 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
   const stages = [
     { label: ["cancelled", "failed"].includes(redemption.state) ? "Cotas devolvidas" : "Cotas reservadas", done: true, current: false },
     { label: "Pedido conferido", done: ["verified", "pix_credited", "finalized"].includes(redemption.state), current: redemption.state === "locked" },
-    { label: "Pagamento Pix", done: ["pix_credited", "finalized"].includes(redemption.state), current: redemption.state === "verified" },
+    { label: "Pagamento Pix", done: ["pix_credited", "finalized"].includes(redemption.state), current: ["verified", "burning"].includes(redemption.state) },
     { label: "Cotas finalizadas", done: redemption.state === "finalized", current: redemption.state === "pix_credited" },
   ];
-  const next = { locked: "Conferir pedido", verified: "Liberar Pix simulado", pix_credited: "Finalizar cotas" }[redemption.state];
+  const burnsOnChain = chainMode === "sepolia";
+  const next = { locked: "Conferir pedido", verified: burnsOnChain ? "Queimar cotas e liberar Pix simulado" : "Liberar Pix simulado", burning: "Continuar queima das cotas", pix_credited: "Finalizar cotas" }[redemption.state];
+  const burnUrl = redemption.burnTxHash ? `https://sepolia.etherscan.io/tx/${redemption.burnTxHash}` : null;
   const cancellable = ["locked", "verified"].includes(redemption.state);
   return <>
     <h1>{title}</h1><p className="intro">{description}</p>
@@ -358,7 +361,7 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
     <Detail label="Valor estimado">{formatBrl((redemption.valueBrl ?? redemption.quantity * SHARE_REDEMPTION_VALUE_BRL * 100) / 100)}</Detail>
     <Detail label="Destino">{redemption.pixDestination || "Luiza Moya ••42"}</Detail>
     {chainMode === "sepolia"
-      ? <p className="simulation-label">Simulado: Pix não enviado; tokens na Sepolia não mudam.</p>
+      ? <p className="simulation-label">Pix simulado e não enviado. As cotas são queimadas na Sepolia.{burnUrl && <> <a href={burnUrl} target="_blank" rel="noreferrer">Ver queima na Sepolia</a></>}</p>
       : <p className="simulation-label">Etapas simuladas.</p>}
     {next && chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     <footer>

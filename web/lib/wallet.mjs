@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { database } from "./db.mjs";
 import { ORDER_STATE, SHARE_PRICE_BRL, SHARE_REDEMPTION_VALUE_BRL, TRANSITIONS } from "./orders.mjs";
 import { buildPixCode } from "./pix.mjs";
-import { getSepoliaRemainingSupply, issueOrderOnSepolia, sepoliaEnabled } from "./sepolia.mjs";
+import { burnRedemptionOnSepolia, getSepoliaRemainingSupply, issueOrderOnSepolia, sepoliaEnabled } from "./sepolia.mjs";
 
 export const EMPTY_WALLET = Object.freeze({ signedIn: false, balance: 0, orders: [], redemptions: [], transfers: [] });
 
@@ -95,7 +95,7 @@ export async function getWallet(sessionId, requestedIdentity, { ensureSession = 
       WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state <> 'redeemed'
         AND (${includeAllPurchases} OR state <> 'registered' OR chain_tx_hash IS NOT NULL)
       ORDER BY created_at DESC, id`,
-    sql`SELECT id, quantity, state, value_brl AS "valueBrl", pix_destination AS "pixDestination", credited_at AS "creditedAt", created_at AS "createdAt"
+    sql`SELECT id, quantity, state, value_brl AS "valueBrl", pix_destination AS "pixDestination", credited_at AS "creditedAt", burn_tx_hash AS "burnTxHash", created_at AS "createdAt"
       FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
       ORDER BY created_at DESC, id`,
     sql`SELECT id, from_identity AS "fromIdentity", to_identity AS "toIdentity", quantity, created_at AS "createdAt"
@@ -305,6 +305,52 @@ export async function redeemShares(sessionId, redemptionId, quantity, requestedI
   return { ok: false, status: 409, error: "Esse resgate já foi feito com outra quantidade." };
 }
 
+/**
+ * Burns the redemption's shares on Sepolia before any Pix is credited. The state moves to
+ * 'burning' first, which blocks cancellation; a retry resumes the same burn by its saved hash.
+ * A wallet without enough on-chain shares fails the redemption and returns the shares.
+ */
+async function burnRedemption(sql, sessionId, redemptionId, identityId, quantity) {
+  const lockToken = await acquireIssuerLock(sql);
+  if (!lockToken) return { ok: false, status: 503, error: "Outra operação na rede está em andamento. Tente novamente." };
+  try {
+    await sql`UPDATE lina_demo_redemptions SET state = 'burning', updated_at = now()
+      WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'verified'`;
+    const [current] = await sql`SELECT state, burn_tx_hash AS "hash", burn_submitted_at AS "submittedAt", burn_recovery_cursor AS "cursor"
+      FROM lina_demo_redemptions WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
+    if (current?.state !== "burning") return { ok: false, status: 409, error: "O resgate mudou. Consulte novamente." };
+    await burnRedemptionOnSepolia(redemptionId, quantity, {
+      existingHash: current.hash,
+      submittedAt: current.submittedAt,
+      recoveryCursor: current.cursor,
+      onBroadcast: async hash => {
+        await sql`UPDATE lina_demo_redemptions SET burn_tx_hash = ${hash}::text,
+            burn_submitted_at = CASE WHEN ${hash}::text IS NULL THEN NULL ELSE now() END, updated_at = now()
+          WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'burning'`;
+      },
+      onRecoveryCursor: async cursor => {
+        await sql`UPDATE lina_demo_redemptions SET burn_recovery_cursor = ${cursor.toString()}::bigint
+          WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'burning'`;
+      },
+    }).then(async hash => {
+      await sql`UPDATE lina_demo_redemptions SET burn_tx_hash = ${hash}::text WHERE id = ${redemptionId}::uuid
+        AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
+    });
+    return { ok: true };
+  } catch (error) {
+    if (error?.code === "CHAIN_INSUFFICIENT_SHARES") {
+      await sql`UPDATE lina_demo_redemptions SET state = 'failed', updated_at = now()
+        WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'burning' AND burn_tx_hash IS NULL`;
+      return { ok: false, status: 409, error: "A reserva da demonstração não tem cotas para esta queima. Suas cotas voltaram para a carteira." };
+    }
+    const detail = String(error?.shortMessage ?? error?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 200);
+    console.error("Lina Sepolia burn failed", { name: error?.name || "Error", code: typeof error?.code === "string" ? error.code.slice(0, 80) : "UNCLASSIFIED", detail });
+    return { ok: false, status: 503, error: "Queima em andamento ou pendente. Consulte este resgate novamente; ele continua o mesmo pedido." };
+  } finally {
+    await releaseIssuerLock(sql, lockToken);
+  }
+}
+
 export async function advanceRedemption(sessionId, redemptionId, requestedIdentity) {
   const sql = database();
   const modeError = invalidChainConfigurationError();
@@ -318,11 +364,15 @@ export async function advanceRedemption(sessionId, redemptionId, requestedIdenti
   if (redemption.state === "locked") {
     await sql`UPDATE lina_demo_redemptions SET state = 'verified', updated_at = now()
     WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'locked'`;
-  } else if (redemption.state === "verified") {
+  } else if (redemption.state === "verified" || redemption.state === "burning") {
+    if (sepoliaEnabled()) {
+      const burned = await burnRedemption(sql, sessionId, redemptionId, identityId, redemption.quantity);
+      if (!burned.ok) return burned;
+    }
     await sql.transaction([
       sql`SELECT pg_advisory_xact_lock(hashtext(${sessionId}::text || ':' || ${identityId}))`,
       sql`UPDATE lina_demo_redemptions SET state = 'pix_credited', credited_at = now(), updated_at = now()
-        WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'verified'`,
+        WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state IN ('verified', 'burning')`,
       sql`INSERT INTO lina_demo_pix_ledger (redemption_id, entry_type, amount_brl)
         SELECT id, 'credit', value_brl FROM lina_demo_redemptions
         WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'pix_credited'
@@ -349,7 +399,7 @@ export async function cancelRedemption(sessionId, redemptionId, requestedIdentit
   if (cancelled.length) return { ok: true };
   const [current] = await sql`SELECT state FROM lina_demo_redemptions WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
   if (!current) return { ok: false, status: 404, error: "Resgate indisponível." };
-  return { ok: false, status: 409, error: "Pix liberado. Finalize o resgate para continuar." };
+  return { ok: false, status: 409, error: "Resgate em andamento ou Pix liberado. Continue o resgate para concluir." };
 }
 
 export async function transferShares(sessionId, transferId, quantity, toIdentity, requestedIdentity) {

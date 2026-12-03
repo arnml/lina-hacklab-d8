@@ -46,6 +46,10 @@ await sql`ALTER TABLE lina_demo_redemptions ADD COLUMN IF NOT EXISTS credited_at
 await sql`ALTER TABLE lina_demo_redemptions ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now()`;
 await sql`ALTER TABLE lina_demo_redemptions ADD COLUMN IF NOT EXISTS lock_tx_hash text`;
 await sql`ALTER TABLE lina_demo_redemptions ADD COLUMN IF NOT EXISTS finalize_tx_hash text`;
+// On-chain burn of a Sepolia redemption: hash, broadcast time and log-recovery cursor, as for purchases.
+await sql`ALTER TABLE lina_demo_redemptions ADD COLUMN IF NOT EXISTS burn_tx_hash text`;
+await sql`ALTER TABLE lina_demo_redemptions ADD COLUMN IF NOT EXISTS burn_submitted_at timestamptz`;
+await sql`ALTER TABLE lina_demo_redemptions ADD COLUMN IF NOT EXISTS burn_recovery_cursor bigint`;
 await sql`CREATE INDEX IF NOT EXISTS lina_demo_redemptions_session_idx ON lina_demo_redemptions (session_id)`;
 
 await sql`CREATE TABLE IF NOT EXISTS lina_demo_sessions (
