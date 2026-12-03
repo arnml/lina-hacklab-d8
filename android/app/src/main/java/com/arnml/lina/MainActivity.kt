@@ -618,8 +618,11 @@ class MainActivity : FragmentActivity() {
     private fun Page(content: PageContent, onVoiceClick: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             if (view != Screen.LOADING) {
-                TopBar(titleFor(view), if (view == Screen.WALLET) null else { { view = Screen.WALLET } },
-                    if (view == Screen.WALLET) null else { { VoiceButton(voiceState, onVoiceClick) } })
+                TopBar(titleFor(view), if (view == Screen.WALLET) null else { { view = Screen.WALLET } }) {
+                    VoiceButton(voiceState, onVoiceClick)
+                    Spacer(Modifier.width(8.dp))
+                    SignOutButton(enabled = !busy) { signOut() }
+                }
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 if (voiceNotice.isNotBlank()) {
@@ -857,31 +860,7 @@ class MainActivity : FragmentActivity() {
         val guardian = wallet.profile.id == "guardian"
         val otherName = if (guardian) "Luiza Moya" else "Pessoa de confiança da Luiza"
         val demoActionsAvailable = wallet.chainMode == "simulation" || wallet.chainMode == "sepolia"
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, Luiza") }
-            VoiceButton(voiceState, onVoiceClick)
-            Spacer(Modifier.width(8.dp))
-            PressableButton(
-                onClick = { signOut() },
-                enabled = !busy,
-                modifier = Modifier.size(48.dp).border(1.dp, CardBorder, RoundedCornerShape(14.dp)),
-                contentDescription = "Sair da conta",
-            ) {
-                Canvas(Modifier.size(22.dp)) {
-                    val stroke = Stroke(width = 1.8.dp.toPx())
-                    val door = Path().apply {
-                        moveTo(size.width * .58f, size.height * .17f)
-                        lineTo(size.width * .83f, size.height * .17f)
-                        lineTo(size.width * .83f, size.height * .83f)
-                        lineTo(size.width * .58f, size.height * .83f)
-                    }
-                    drawPath(door, Green, style = stroke)
-                    drawLine(Green, Offset(size.width * .17f, size.height * .5f), Offset(size.width * .68f, size.height * .5f), stroke.width)
-                    drawLine(Green, Offset(size.width * .45f, size.height * .28f), Offset(size.width * .68f, size.height * .5f), stroke.width)
-                    drawLine(Green, Offset(size.width * .45f, size.height * .72f), Offset(size.width * .68f, size.height * .5f), stroke.width)
-                }
-            }
-        }
+        Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, Luiza")
         Spacer(Modifier.height(14.dp))
         SegmentedControl(
             listOf("luiza" to "Luiza Moya", "guardian" to "Pessoa de confiança"),

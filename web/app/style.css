@@ -28,7 +28,7 @@ body { margin: 0; }
 .voice-notice:empty { display: none; }
 @keyframes voice-pulse { 50% { box-shadow: 0 0 0 4px #d6786533; } }
 @media (prefers-reduced-motion: reduce) { .phone button.voice-button.is-listening { animation: none; } }
-.screen-label .voice-button { position: static; margin-left: auto; }
+.screen-label .voice-button { position: static; margin-left: 0; }
 .brand .voice-button { margin-left: auto; }
 .welcome .brand button.voice-button { border-color: #2d6657; background: transparent; color: #c6e6d6; }
 .welcome .brand button.voice-button.is-speaking { background: #c6e6d6; border-color: #c6e6d6; color: #103d35; }
@@ -151,7 +151,8 @@ body { margin: 0; }
   scrollbar-width: none;
 }
 .phone > * { flex-shrink: 0; }
-.screen-label { position: relative; display: flex; align-items: center; height: 62px; color: #174d42; font-size: 15px; font-weight: 700; line-height: 20px; }
+.screen-label { position: relative; display: flex; align-items: center; gap: 10px; height: 62px; color: #174d42; font-size: 15px; font-weight: 700; line-height: 20px; }
+.screen-title { flex: 1; min-width: 0; }
 .screen-label.has-back { padding-left: 38px; }
 .phone button.back { position: absolute; left: -12px; top: -6px; width: 48px; height: 48px; min-height: 48px; padding: 0 0 6px; background: transparent; color: #174d42; font-size: 27px; font-weight: 500; }
 h1, h2, h3, p { margin: 0; }
@@ -208,6 +209,23 @@ button:not(:disabled):active { transform: scale(.98); }
 .phone[data-voice-highlight="register-shares"] button[data-voice-action="register-shares"]:not(:disabled),
 .phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
 .phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
+.phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled){
+  background-image: linear-gradient(110deg, transparent 32%, rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.38) 50%, rgb(255 255 255 / 0.02) 58%, transparent 68%);
+  background-size: 240% 100%;
+  background-position: 150% 0;
+  animation: voice-action-shine 1.25s ease-in-out infinite;
+  box-shadow: 0 0 0 3px rgb(198 230 214 / 0.65);
+}
+@keyframes voice-action-shine { to { background-position: -150% 0; } }
+.phone[data-voice-highlight="buy"] button[data-voice-action="buy"]:not(:disabled),
+.phone[data-voice-highlight="pending"] button[data-voice-action="pending"]:not(:disabled),
+.phone[data-voice-highlight="redeem"] button[data-voice-action="redeem"]:not(:disabled),
+.phone[data-voice-highlight="transfer"] button[data-voice-action="transfer"]:not(:disabled),
+.phone[data-voice-highlight="generate-pix"] button[data-voice-action="generate-pix"]:not(:disabled),
+.phone[data-voice-highlight="confirm-pix"] button[data-voice-action="confirm-pix"]:not(:disabled),
+.phone[data-voice-highlight="register-shares"] button[data-voice-action="register-shares"]:not(:disabled),
+.phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
+.phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
 .phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled) {
   background-image: linear-gradient(110deg, transparent 32%, rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.38) 50%, rgb(255 255 255 / 0.02) 58%, transparent 68%);
   background-size: 240% 100%;
@@ -230,6 +248,21 @@ button:disabled { cursor: default; }
   .phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
   .phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
   .phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled) {
+    animation: none;
+    background-image: none;
+    outline: 2px solid #c6e6d6;
+    outline-offset: 2px;
+  }
+  .phone[data-voice-highlight="buy"] button[data-voice-action="buy"]:not(:disabled),
+  .phone[data-voice-highlight="pending"] button[data-voice-action="pending"]:not(:disabled),
+  .phone[data-voice-highlight="redeem"] button[data-voice-action="redeem"]:not(:disabled),
+  .phone[data-voice-highlight="transfer"] button[data-voice-action="transfer"]:not(:disabled),
+  .phone[data-voice-highlight="generate-pix"] button[data-voice-action="generate-pix"]:not(:disabled),
+  .phone[data-voice-highlight="confirm-pix"] button[data-voice-action="confirm-pix"]:not(:disabled),
+  .phone[data-voice-highlight="register-shares"] button[data-voice-action="register-shares"]:not(:disabled),
+  .phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
+  .phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
+  .phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled){
     animation: none;
     background-image: none;
     outline: 2px solid #c6e6d6;

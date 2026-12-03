@@ -218,6 +218,26 @@ fun TopBar(title: String, onBack: (() -> Unit)?, trailing: (@Composable () -> Un
     }
 }
 
+@Composable
+fun SignOutButton(enabled: Boolean, onClick: () -> Unit) {
+    PressableButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)
+        .border(1.dp, CardBorder, RoundedCornerShape(14.dp)), contentDescription = "Sair da conta") {
+        androidx.compose.foundation.Canvas(Modifier.size(22.dp)) {
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8.dp.toPx())
+            val door = Path().apply {
+                moveTo(size.width * .58f, size.height * .17f)
+                lineTo(size.width * .83f, size.height * .17f)
+                lineTo(size.width * .83f, size.height * .83f)
+                lineTo(size.width * .58f, size.height * .83f)
+            }
+            drawPath(door, Green, style = stroke)
+            drawLine(Green, Offset(size.width * .17f, size.height * .5f), Offset(size.width * .68f, size.height * .5f), stroke.width)
+            drawLine(Green, Offset(size.width * .45f, size.height * .28f), Offset(size.width * .68f, size.height * .5f), stroke.width)
+            drawLine(Green, Offset(size.width * .45f, size.height * .72f), Offset(size.width * .68f, size.height * .5f), stroke.width)
+        }
+    }
+}
+
 /** Microphone button with a 48dp touch target and visible listening/working state. */
 @Composable
 fun VoiceButton(state: String, onClick: () -> Unit) {

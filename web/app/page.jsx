@@ -392,8 +392,13 @@ function LinaPhone({ profileId, active }) {
     <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} voiceHighlightAction={voiceHighlightAction}>
       {screenTitle && <header className={`screen-label${backTarget ? " has-back" : ""}`}>
         {backTarget && <Button variant="back" aria-label="Voltar" onClick={goTo(backTarget)}>‹</Button>}
-        <span>{screenTitle}</span>
-        {view !== VIEW.WALLET && voice}
+        <span className="screen-title">{screenTitle}</span>
+        {!WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && <div className="heading-actions">
+          {voice}
+          <Button variant="icon-button sign-out" aria-label="Sair da conta" title="Sair" disabled={busy} onClick={signOut}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
+          </Button>
+        </div>}
       </header>}
       {voiceNotice && !dialog && <div className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</div>}
       {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
@@ -403,7 +408,7 @@ function LinaPhone({ profileId, active }) {
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
           onOpenRedemption={openRedemption} onStartRecovery={startRecovery}
           onApproveRecovery={() => recoveryAction("approveRecovery")} onCancelRecovery={() => recoveryAction("cancelRecovery")}
-          onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={signOut} voice={voice} />
+          onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={signOut} voice={null} />
       )}
       {view === VIEW.OFFER && (
         <Offer quantity={quantity} chainMode={wallet.chainMode} busy={busy} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />

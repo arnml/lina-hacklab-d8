@@ -96,15 +96,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
   const inProgress = withState(ORDER_STATE.WAITING_PIX, ORDER_STATE.PIX_RECEIVED);
 
   return <>
-    <div className="wallet-heading">
-      <h1>Olá, {profile?.id === "guardian" ? "pessoa de confiança" : "Luiza"}</h1>
-      <div className="heading-actions">
-        {voice}
-        <Button variant="icon-button sign-out" aria-label="Sair da conta" title="Sair" disabled={busy} onClick={onSignOut}>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
-        </Button>
-      </div>
-    </div>
+    <h1 className="wallet-greeting">Olá, {profile?.id === "guardian" ? "pessoa de confiança" : "Luiza"}</h1>
     <section className="balance"><span>Saldo de cotas</span><strong>{sharesLabel(balance)}</strong></section>
     {canUseDemoActions && <section className="daily-limit"><span>Limite diário: {sharesLabel(dailyLimit?.remaining ?? 5)} · renova à meia-noite de Brasília</span></section>}
     {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>{profile?.id === "luiza" ? "Compra registrada na Sepolia" : "Saídas simuladas"}</strong><p>Resgates e transferências não movem tokens nem enviam Pix.</p></section>}
