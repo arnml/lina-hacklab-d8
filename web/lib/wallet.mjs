@@ -235,7 +235,9 @@ export async function registerOrder(sessionId, orderId, requestedIdentity) {
       const safeCode = Number.isInteger(error?.code)
         ? error.code
         : typeof error?.code === "string" && /^[A-Z0-9_-]{1,80}$/.test(error.code) ? error.code : "UNCLASSIFIED";
-      console.error("Lina Sepolia registration failed", { name: error?.name || "Error", code: safeCode });
+      // Short message only: viem's shortMessage omits request bodies, so no RPC URL or key is logged.
+      const detail = String(error?.shortMessage ?? error?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 200);
+      console.error("Lina Sepolia registration failed", { name: error?.name || "Error", code: safeCode, detail });
       if (error?.code === "CHAIN_RECOVERY_PENDING") {
         return { ok: false, status: 503, error: "Confirmação em andamento. Aguarde e consulte este pedido; não pague de novo." };
       }
