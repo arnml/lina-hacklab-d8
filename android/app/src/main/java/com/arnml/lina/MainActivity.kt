@@ -6,10 +6,8 @@ import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Bundle
 import android.os.SystemClock
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.Crossfade
@@ -80,7 +78,6 @@ import java.util.UUID
 import java.time.Instant
 import java.io.IOException
 import java.io.File
-import org.json.JSONArray
 
 private val WELCOME_SCREENS = setOf(Screen.WELCOME, Screen.IDENTITY, Screen.UNLOCK)
 
@@ -99,6 +96,7 @@ private const val MAX_RETRY_AFTER_S = 8
 private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", "continueRedemption", "cancelRedemption")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
 private val VOICE_IDS = setOf("wallet_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_progress", "transfer_review", "action_required", "fallback")
+private const val VOICE_PERMISSION_REQUEST_CODE = 2048
 
 class MainActivity : FragmentActivity() {
     private var view by mutableStateOf(Screen.WELCOME)
@@ -120,19 +118,10 @@ class MainActivity : FragmentActivity() {
     private var voiceFile: File? = null
     private var voiceStartedAtMs = 0L
     private var voicePlayer: MediaPlayer? = null
-    private var voiceNoticeTask: Runnable? = null
     private var isInForeground = true
     private var welcomePlayed = false
     private val tokenStore by lazy { TokenStore(this) }
     private val api by lazy { LinaApi(BuildConfig.API_URL) }
-    private val voiceTexts by lazy {
-        val rows = JSONArray(assets.open("voice-catalog.json").bufferedReader().use { it.readText() })
-        (0 until rows.length()).associate { index ->
-            val row = rows.getJSONObject(index)
-            row.getString("id") to row.getString("text")
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
@@ -151,14 +140,22 @@ class MainActivity : FragmentActivity() {
         isInForeground = false
         cancelVoiceRecording()
         stopVoicePlayback()
-        voiceNoticeTask?.let(window.decorView::removeCallbacks)
-        voiceNoticeTask = null
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
         isInForeground = true
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != VOICE_PERMISSION_REQUEST_CODE) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startVoiceRecording()
+        else {
+            voiceState = "idle"
+            voiceNotice = "Permita o microfone para perguntar à Lina."
+        }
     }
 
     // ---- Session -----------------------------------------------------------
@@ -313,7 +310,7 @@ class MainActivity : FragmentActivity() {
             voiceFile = file
             voiceStartedAtMs = SystemClock.elapsedRealtime()
             voiceState = "listening"
-            voiceNotice = "Ouvindo… o áudio será enviado à OpenAI para transcrição."
+            voiceNotice = "Ouvindo…"
         } catch (_: Exception) {
             recorder.release()
             file.delete()
@@ -354,7 +351,7 @@ class MainActivity : FragmentActivity() {
                 runOnUiThread {
                     if (!isInForeground) {
                         voiceState = "idle"
-                    } else if (voiceScreenFor(view) == screenAtStart) playVoiceResponse(reply.audioId, reply.transcript)
+                    } else if (voiceScreenFor(view) == screenAtStart) playVoiceResponse(reply.audioId)
                     else {
                         voiceState = "idle"
                         voiceNotice = ""
@@ -378,7 +375,7 @@ class MainActivity : FragmentActivity() {
         }.start()
     }
 
-    private fun playVoiceResponse(requestedId: String, transcript: String = "") {
+    private fun playVoiceResponse(requestedId: String) {
         val safeId = requestedId.takeIf { it in VOICE_IDS } ?: "fallback"
         val resource = resources.getIdentifier(safeId, "raw", packageName)
         if (resource == 0) {
@@ -388,21 +385,12 @@ class MainActivity : FragmentActivity() {
         }
         stopVoicePlayback()
         voiceState = "speaking"
-        val caption = voiceTexts[safeId].orEmpty()
-        voiceNotice = buildString {
-            if (transcript.isNotBlank()) append("Ouvi: $transcript. ")
-            append(caption)
-            append(" Voz gerada por IA.")
-        }
+        voiceNotice = ""
         voicePlayer = MediaPlayer.create(this, resource)?.apply {
             setOnCompletionListener { stopVoicePlayback() }
             setOnErrorListener { player, _, _ -> player.release(); voicePlayer = null; voiceState = "idle"; true }
             start()
         }
-        voiceNoticeTask?.let(window.decorView::removeCallbacks)
-        val task = Runnable { if (voiceState != "listening" && voiceState != "processing") voiceNotice = "" }
-        voiceNoticeTask = task
-        window.decorView.postDelayed(task, 9_000)
     }
 
     private fun stopVoicePlayback() {
@@ -493,12 +481,6 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun App() {
-        val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) startVoiceRecording() else {
-                voiceState = "idle"
-                voiceNotice = "Permita o microfone para perguntar à Lina."
-            }
-        }
         val onVoiceClick = {
             when (voiceState) {
                 "listening" -> stopVoiceRecording()
@@ -506,7 +488,7 @@ class MainActivity : FragmentActivity() {
                 "processing" -> Unit
                 else -> if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                     startVoiceRecording()
-                } else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                } else requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), VOICE_PERMISSION_REQUEST_CODE)
             }
         }
         LaunchedEffect(view) {

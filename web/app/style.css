@@ -17,12 +17,13 @@ body { margin: 0; }
 }
 .preview-stage { display: flex; align-items: center; justify-content: center; gap: clamp(24px, 4vw, 58px); width: 100%; }
 .heading-actions { display: flex; align-items: center; gap: 8px; flex: none; }
-.phone button.voice-button { display: grid; place-items: center; flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: 1px solid #d3e1d9; border-radius: 14px; background: transparent; color: #174d42; }
+.phone button.voice-button { position: relative; display: grid; place-items: center; flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: 1px solid #d3e1d9; border-radius: 14px; background: transparent; color: #174d42; }
 .phone button.voice-button.is-listening { background: #fff0ec; border-color: #d67865; color: #a43826; animation: voice-pulse 1.2s ease-in-out infinite; }
 .phone button.voice-button.is-processing { opacity: .55; }
 .phone button.voice-button.is-speaking { background: #174d42; border-color: #174d42; color: #fff; }
 .phone button.voice-button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .phone button.voice-button.is-listening svg { fill: currentColor; stroke: none; }
+.voice-ai-badge { position: absolute; top: -4px; right: -4px; min-width: 14px; padding: 1px 2px; border: 1px solid #fff; border-radius: 5px; background: #174d42; color: #fff; font-size: 7px; font-weight: 700; line-height: 9px; text-align: center; }
 .voice-notice { margin: -7px 0 9px; border-radius: 10px; padding: 7px 9px; background: #eef5f0; color: #174d42; font-size: 12px; line-height: 16px; }
 .voice-notice:empty { display: none; }
 @keyframes voice-pulse { 50% { box-shadow: 0 0 0 4px #d6786533; } }

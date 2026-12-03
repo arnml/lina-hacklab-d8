@@ -8,9 +8,6 @@ if (!apiKey) throw new Error("Configure OPENAI_API_KEY no ambiente antes de gera
 
 const catalog = JSON.parse(await readFile(resolve(root, "lib/voice-catalog.json"), "utf8"));
 const outputs = [resolve(root, "public/voice"), resolve(root, "../android/app/src/main/res/raw")];
-await mkdir(resolve(root, "../android/app/src/main/assets"), { recursive: true });
-await writeFile(resolve(root, "../android/app/src/main/assets/voice-catalog.json"), JSON.stringify(catalog, null, 2) + "\n");
-
 for (const item of catalog) {
   const filename = `${item.id.replaceAll(".", "_")}.mp3`;
   const targets = outputs.map(directory => resolve(directory, filename));

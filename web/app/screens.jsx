@@ -26,7 +26,8 @@ export function Button({ variant = "", children, ...props }) {
 
 /** Compact microphone control for asking Lina a question. */
 export function VoiceButton({ state = "idle", onClick }) {
-  const label = state === "listening" ? "Parar de ouvir" : state === "processing" ? "Processando pergunta" : state === "speaking" ? "Parar áudio" : "Perguntar à Lina";
+  const action = state === "listening" ? "Parar de ouvir" : state === "processing" ? "Processando pergunta" : state === "speaking" ? "Parar áudio" : "Perguntar à Lina";
+  const label = `${action}. Resposta em voz gerada por IA`;
   return <button type="button" className={`voice-button${state !== "idle" ? ` is-${state}` : ""}`} aria-label={label}
     title={label} onClick={onClick} disabled={state === "processing"}>
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -34,6 +35,7 @@ export function VoiceButton({ state = "idle", onClick }) {
         ? <rect x="8" y="8" width="8" height="8" rx="1.5" />
         : <><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" /></>}
     </svg>
+    <span className="voice-ai-badge" aria-hidden="true">IA</span>
   </button>;
 }
 

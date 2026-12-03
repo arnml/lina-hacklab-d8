@@ -186,15 +186,14 @@ function LinaPhone({ profileId, active }) {
     setView(VIEW.WELCOME);
   }
 
-  function playVoiceAnswer(audioId, transcript = "") {
+  function playVoiceAnswer(audioId) {
     const answer = voiceCatalog.find(item => item.id === audioId) || voiceCatalog.find(item => item.id === "fallback");
     if (!answer || cancelVoiceRef.current) return;
     const audio = new Audio(`/voice/${answer.id}.mp3`);
     window.clearTimeout(voiceNoticeTimerRef.current);
     voiceAudioRef.current = audio;
     setVoiceState("speaking");
-    setVoiceNotice(`${transcript ? `Ouvi: ${transcript}. ` : ""}${answer.text} Voz gerada por IA.`);
-    voiceNoticeTimerRef.current = window.setTimeout(() => setVoiceNotice(""), 9000);
+    setVoiceNotice("");
     audio.onended = () => {
       voiceAudioRef.current = null;
       setVoiceState("idle");
@@ -219,7 +218,7 @@ function LinaPhone({ profileId, active }) {
       const response = await fetch("/api/voice", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "A ajuda por voz está indisponível agora.");
-      if (!cancelVoiceRef.current) playVoiceAnswer(result.audioId, result.transcript);
+      if (!cancelVoiceRef.current) playVoiceAnswer(result.audioId);
     } catch (error) {
       if (!cancelVoiceRef.current) {
         setVoiceState("idle");
@@ -286,7 +285,7 @@ function LinaPhone({ profileId, active }) {
       recorder.start(200);
       voiceStartedAtRef.current = performance.now();
       setVoiceState("listening");
-      setVoiceNotice("Ouvindo… o áudio será enviado à OpenAI para transcrição.");
+      setVoiceNotice("Ouvindo…");
       voiceTimerRef.current = window.setTimeout(() => {
         if (recorder.state === "recording") recorder.stop();
       }, 8000);

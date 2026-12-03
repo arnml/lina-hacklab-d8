@@ -221,7 +221,7 @@ fun VoiceButton(state: String, onClick: () -> Unit) {
         "processing" -> "Processando pergunta"
         "speaking" -> "Parar áudio"
         else -> "Perguntar à Lina"
-    }
+    } + ". Resposta em voz gerada por IA"
     PressableButton(
         onClick = onClick,
         enabled = state != "processing",
@@ -230,7 +230,8 @@ fun VoiceButton(state: String, onClick: () -> Unit) {
             .border(1.dp, if (listening) AmberDot else CardBorder, RoundedCornerShape(14.dp)),
         contentDescription = label,
     ) {
-        androidx.compose.foundation.Canvas(Modifier.size(23.dp)) {
+        Box(Modifier.size(32.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(23.dp).align(Alignment.Center)) {
             val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
             val color = if (listening) ErrorRed else Green
             if (listening) {
@@ -245,6 +246,10 @@ fun VoiceButton(state: String, onClick: () -> Unit) {
                 drawLine(color, Offset(size.width / 2, size.height * .82f), Offset(size.width / 2, size.height * .98f), stroke.width)
                 drawLine(color, Offset(size.width * .34f, size.height * .98f), Offset(size.width * .66f, size.height * .98f), stroke.width)
             }
+        }
+        Text("IA", modifier = Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp)
+            .background(Green, RoundedCornerShape(4.dp)).padding(horizontal = 2.dp),
+            color = Color.White, fontSize = 6.sp, lineHeight = 7.sp, fontWeight = FontWeight.Bold)
         }
     }
 }

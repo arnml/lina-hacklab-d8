@@ -77,7 +77,7 @@ export async function POST(request) {
     const transcriptionResponse = await openAi("audio/transcriptions", { method: "POST", body: transcriptionForm }, apiKey);
     if (!transcriptionResponse.ok) return fail("Não consegui entender o áudio. Tente falar mais perto do microfone.", 502);
     const transcript = (await transcriptionResponse.json()).text?.trim().slice(0, 240);
-    if (!transcript) return NextResponse.json({ audioId: "fallback", transcript: "" }, { headers: { "Cache-Control": "no-store" } });
+    if (!transcript) return NextResponse.json({ audioId: "fallback" }, { headers: { "Cache-Control": "no-store" } });
 
     const allowedIds = screenAudio[screen];
     const allowedCatalog = catalog.filter(item => allowedIds.includes(item.id));
@@ -115,7 +115,7 @@ export async function POST(request) {
     const output = await completion.json();
     const parsed = JSON.parse(output.choices?.[0]?.message?.content || "{}");
     const audioId = allowedIds.includes(parsed.audioId) ? parsed.audioId : "fallback";
-    return NextResponse.json({ audioId, transcript }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ audioId }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return fail("A ajuda por voz está indisponível agora.", 502);
   }

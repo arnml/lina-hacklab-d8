@@ -17,7 +17,7 @@ data class ApiResponse(
 /** A non-2xx answer. [retryAfterSeconds] is the server's `Retry-After` hint, when it sent one. */
 class ApiException(val status: Int, message: String, val retryAfterSeconds: Int?) : IllegalStateException(message)
 
-data class VoiceReply(val audioId: String, val transcript: String)
+data class VoiceReply(val audioId: String)
 
 /** Minimal blocking client for the demo API. Call it off the main thread. */
 class LinaApi(baseUrl: String) {
@@ -58,7 +58,7 @@ class LinaApi(baseUrl: String) {
             throw ApiException(status, message, null)
         }
         val response = JSONObject(text)
-        return VoiceReply(response.optString("audioId", "fallback"), response.optString("transcript"))
+        return VoiceReply(response.optString("audioId", "fallback"))
     }
 
     /** GET when [body] is null, otherwise POST. Throws with the server's message on failure. */
