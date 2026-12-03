@@ -86,7 +86,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
       </Button>
     </div>
-    <section className="balance"><span>{isSepolia ? "Saldo de cotas · demonstração" : "Saldo de cotas"}</span><strong>{sharesLabel(balance)}</strong></section>
+    <section className="balance"><span>Saldo de cotas</span><strong>{sharesLabel(balance)}</strong></section>
     {canUseDemoActions && <section className="daily-limit"><span>Limite diário: {sharesLabel(dailyLimit?.remaining ?? 5)} · renova à meia-noite de Brasília</span></section>}
     {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>{profile?.id === "luiza" ? "Compra registrada na Sepolia" : "Saídas simuladas"}</strong><p>Resgates e transferências não movem tokens nem enviam Pix.</p></section>}
     {wallet.chainMode === "invalid" && <section className="card notice"><strong>Rede indisponível</strong><p>Corrija a configuração para comprar, resgatar, transferir ou recuperar a conta.</p></section>}
@@ -171,7 +171,7 @@ export function Offer({ quantity, chainMode = "simulation", busy, onQuantityChan
         <Button aria-label="Aumentar quantidade" disabled={quantity >= MAX_QUANTITY} onClick={() => onQuantityChange(quantity + 1)}>+</Button>
       </div>
     </section>
-    <details className="quote-details"><summary>Detalhes da cotação</summary>
+    <details className="quote-details" open><summary>Detalhes da cotação</summary>
       <Detail label="Câmbio">US$ 1 = {formatBrl(USD_BRL_RATE)}</Detail>
       <Detail label="Preço por cota">{formatUsd(SHARE_PRICE_USD)}</Detail>
       <Detail label="Taxas">{formatBrl(0)}</Detail>
