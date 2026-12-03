@@ -220,9 +220,9 @@ export async function registerOrder(sessionId, orderId, requestedIdentity) {
         submittedAt: current.chainTxSubmittedAt,
         recoveryCursor: current.chainRecoveryCursor,
         onBroadcast: async hash => {
-          await sql`UPDATE lina_demo_orders SET chain_tx_hash = ${hash},
-              chain_tx_submitted_at = CASE WHEN ${hash} IS NULL THEN NULL ELSE now() END,
-              chain_recovery_cursor = CASE WHEN ${hash} IS NULL THEN NULL ELSE chain_recovery_cursor END
+          await sql`UPDATE lina_demo_orders SET chain_tx_hash = ${hash}::text,
+              chain_tx_submitted_at = CASE WHEN ${hash}::text IS NULL THEN NULL ELSE now() END,
+              chain_recovery_cursor = CASE WHEN ${hash}::text IS NULL THEN NULL ELSE chain_recovery_cursor END
             WHERE id = ${orderId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = ${ORDER_STATE.PIX_RECEIVED}`;
         },
         onRecoveryCursor: async cursor => {
