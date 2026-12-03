@@ -78,6 +78,8 @@ private val WELCOME_SCREENS = setOf(Screen.WELCOME, Screen.IDENTITY, Screen.UNLO
 private val ORDER_ACTIONS = setOf("pay", "register")
 
 private const val OFFLINE_MESSAGE = "Sem conexão. Tente novamente com o mesmo pedido."
+private const val SLOW_MESSAGE = "A resposta está demorando. Toque de novo para continuar o mesmo pedido."
+private const val REGISTER_TIMEOUT_MS = 60000
 
 class MainActivity : FragmentActivity() {
     private var view by mutableStateOf(Screen.WELCOME)
@@ -159,7 +161,8 @@ class MainActivity : FragmentActivity() {
                     if (it in ORDER_ACTIONS) extra.put("orderId", orderId)
                     extra
                 }
-                val response = api.call(token, body)
+                // Registering on Sepolia waits for chain confirmation, which can outlast the default timeout.
+                val response = api.call(token, body, if (action == "register") REGISTER_TIMEOUT_MS else 12000)
                 response.sessionToken?.let {
                     token = it
                     tokenStore.save(it)
@@ -172,7 +175,11 @@ class MainActivity : FragmentActivity() {
                 }
             } catch (failure: Exception) {
                 runOnUiThread {
-                    error = if (failure is IOException) OFFLINE_MESSAGE else failure.message ?: OFFLINE_MESSAGE
+                    error = when (failure) {
+                        is java.net.SocketTimeoutException -> SLOW_MESSAGE
+                        is IOException -> OFFLINE_MESSAGE
+                        else -> failure.message ?: OFFLINE_MESSAGE
+                    }
                     if (action == "signIn") view = Screen.IDENTITY
                     busy = false
                 }
@@ -292,13 +299,27 @@ class MainActivity : FragmentActivity() {
     @Composable
     private fun Page(content: PageContent) {
         Column(Modifier.fillMaxSize()) {
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
+            if (view != Screen.LOADING) {
+                TopBar(titleFor(view), if (view == Screen.WALLET) null else { { view = Screen.WALLET } })
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 if (error.isNotEmpty()) Banner(error)
                 if (busy && view != Screen.LOADING) Note("Aguarde…")
                 content.body()
             }
             content.footer?.let { footer -> PinnedBar { footer() } }
         }
+    }
+
+    private fun titleFor(screen: Screen) = when (screen) {
+        Screen.WALLET -> "Minha carteira"
+        Screen.OFFER -> "Compra"
+        Screen.PIX -> "Pagamento"
+        Screen.PROCESSING -> "Registro"
+        Screen.RECEIPT -> "Recibo"
+        Screen.TRANSFER, Screen.TRANSFERRED -> "Transferência"
+        Screen.REDEEM, Screen.REDEEMED -> "Resgate"
+        else -> ""
     }
 
     private fun pageFor(screen: Screen, order: Order?, redemption: Redemption?): PageContent = when (screen) {
@@ -324,12 +345,12 @@ class MainActivity : FragmentActivity() {
             else -> return
         }
         if (!guideEnabled || guideDismissed) return
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
         Card(tinted = true) {
             Text(tip, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                LinkButton("Entendi") { guideDismissed = true }
-                LinkButton("Desligar dicas") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LinkButton("Entendi", compact = true) { guideDismissed = true }
+                LinkButton("Desligar dicas", compact = true) {
                     guideEnabled = false
                     getPreferences(MODE_PRIVATE).edit().putBoolean("guide_enabled", false).apply()
                 }
@@ -341,7 +362,7 @@ class MainActivity : FragmentActivity() {
     private fun Stepper(value: Int, canDecrease: Boolean, canIncrease: Boolean, onChange: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             QuantityButton("−", "Diminuir quantidade", canDecrease) { onChange(value - 1) }
-            Text("$value", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink)
+            Text("$value", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
             QuantityButton("+", "Aumentar quantidade", canIncrease) { onChange(value + 1) }
         }
     }
@@ -350,7 +371,7 @@ class MainActivity : FragmentActivity() {
     private fun TotalRow(label: String, value: String) {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Text(label, color = Muted, fontSize = 16.sp)
-            Text(value, color = Green, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = Green, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         }
     }
 
@@ -453,8 +474,8 @@ class MainActivity : FragmentActivity() {
         Text(
             title,
             color = Color.White,
-            fontSize = 30.sp,
-            lineHeight = if (screen == Screen.WELCOME) 36.sp else 38.sp,
+            fontSize = 28.sp,
+            lineHeight = 34.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() },
         )
@@ -476,11 +497,13 @@ class MainActivity : FragmentActivity() {
                 Action(
                     "Entrar como Luiza Moya",
                     ActionStyle.Light,
-                ) { welcomeProfile = "luiza"; view = Screen.IDENTITY }
+                ) { welcomeProfile = "luiza"; request("signIn", Screen.WALLET, JSONObject().put("profileId", "luiza")) }
                 Action(
                     "Entrar como pessoa de confiança",
                     ActionStyle.Link,
-                ) { welcomeProfile = "guardian"; view = Screen.IDENTITY }
+                ) { welcomeProfile = "guardian"; request("signIn", Screen.WALLET, JSONObject().put("profileId", "guardian")) }
+                Spacer(Modifier.height(20.dp))
+                Text("Perfis de teste. Nenhuma senha ou biometria é verificada.", color = Mint.copy(alpha = .8f), fontSize = 13.sp, lineHeight = 18.sp)
             }
             Screen.IDENTITY -> {
                 Action("Entrar", ActionStyle.Light) {
@@ -551,16 +574,24 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
+        SegmentedControl(
+            listOf("luiza" to "Luiza Moya", "guardian" to "Pessoa de confiança"),
+            wallet.profile.id, enabled = !busy,
+        ) { switchProfile() }
+        Spacer(Modifier.height(14.dp))
         Column(Modifier.fillMaxWidth().background(Green, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) {
-            Text("Saldo de cotas", color = Mint, fontSize = 15.sp)
-            Text(shares(wallet.balance), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
+            Text("Saldo de cotas", color = Mint, fontSize = 14.sp)
+            Text(shares(wallet.balance), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(10.dp))
         if (demoActionsAvailable) Note("Limite diário: ${shares(wallet.dailyLimit.remaining)} · renova à meia-noite")
         Spacer(Modifier.height(4.dp))
         if (wallet.chainMode == "sepolia") {
-            Note(if (guardian) "Saídas simuladas: não movem tokens nem enviam Pix." else "Compra registrada na Sepolia. Resgates e transferências são simulados.")
+            Spacer(Modifier.height(8.dp))
+            Card(title = if (guardian) "Saídas simuladas" else "Compra registrada na Sepolia") {
+                Note(if (guardian) "Não movem tokens nem enviam Pix." else "Resgates e transferências não movem tokens nem enviam Pix.")
+            }
             Spacer(Modifier.height(12.dp))
         }
         if (wallet.chainMode == "invalid") Banner("Rede indisponível. Corrija a configuração para comprar, resgatar ou transferir.")
@@ -579,10 +610,17 @@ class MainActivity : FragmentActivity() {
             }
         }
         if (wallet.balance == 0 && registered.isEmpty() && inProgress.isEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Subheading("Você ainda não tem cotas")
-            Spacer(Modifier.height(4.dp))
-            Text("Compre cotas do Tesouro dos EUA para começar.", color = Muted, fontSize = 16.sp)
+            Spacer(Modifier.height(12.dp))
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(130.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(100.dp).background(CardTint, RoundedCornerShape(50.dp)))
+                    Image(painterResource(R.drawable.lina_wave_01), null, Modifier.width(86.dp).height(126.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                Subheading("Você ainda não tem cotas")
+                Spacer(Modifier.height(4.dp))
+                Text("Compre cotas do Tesouro dos EUA para começar.", color = Muted, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
         inProgress.forEach { item ->
             Spacer(Modifier.height(16.dp))
@@ -628,7 +666,6 @@ class MainActivity : FragmentActivity() {
                 if (showRecovery) RecoveryPanel(guardian)
             }
         }
-        LinkButton("Trocar perfil de demonstração", enabled = !busy) { switchProfile() }
         GuideTip(Screen.WALLET)
     }
 
@@ -718,7 +755,9 @@ class MainActivity : FragmentActivity() {
                 Note("${purchaseValue(1)} por cota nesta cotação")
                 Stepper(quantity, quantity > Pricing.MIN_QUANTITY, quantity < Pricing.MAX_QUANTITY) { quantity = it }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
+            Text("Detalhes da cotação", color = Green, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(2.dp))
             Detail("Câmbio", "US$ 1 = ${money(Pricing.USD_BRL_RATE)}")
             Detail("Preço por cota", dollars(Pricing.SHARE_PRICE_USD))
             Detail("Taxas", money(0.0), divider = false)
@@ -834,9 +873,10 @@ class MainActivity : FragmentActivity() {
 
     private fun transferredPage() = PageContent(
         body = {
-            val destination = if (wallet.profile.id == "luiza") "a pessoa de confiança" else "Luiza Moya"
+            val destination = if (wallet.profile.id == "luiza") "da pessoa de confiança" else "de Luiza Moya"
+            val sent = if (transferQuantity == 1) "transferida" else "transferidas"
             Heading("Transferência concluída")
-            Intro("${shares(transferQuantity)} transferidas para a carteira de $destination.")
+            Intro("${shares(transferQuantity)} $sent para a carteira $destination.")
             Detail("Situação", "Registrada na demonstração", divider = false)
             if (wallet.chainMode == "sepolia") {
                 Spacer(Modifier.height(12.dp))

@@ -61,7 +61,7 @@ enum class ActionStyle { Primary, Outline, Light, Link }
 fun Heading(value: String, light: Boolean = false) =
     Text(
         value, color = if (light) Color.White else Ink,
-        fontSize = if (light) 44.sp else 30.sp, lineHeight = if (light) 50.sp else 36.sp,
+        fontSize = if (light) 40.sp else 27.sp, lineHeight = if (light) 46.sp else 33.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.semantics { heading() },
     )
@@ -79,21 +79,21 @@ fun LinaBrand() {
 }
 
 @Composable
-fun Subheading(value: String) = Text(value, color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+fun Subheading(value: String) = Text(value, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
 
 @Composable
 fun Intro(value: String) {
     Spacer(Modifier.height(8.dp))
-    Text(value, color = Muted, fontSize = 16.sp, lineHeight = 23.sp)
-    Spacer(Modifier.height(16.dp))
+    Text(value, color = Muted, fontSize = 15.sp, lineHeight = 22.sp)
+    Spacer(Modifier.height(14.dp))
 }
 
 @Composable
 fun Detail(label: String, value: String, divider: Boolean = true) {
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
-            Text(value, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(value, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         }
         if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(CardBorder))
     }
@@ -127,13 +127,13 @@ fun StatusDot(done: Boolean, current: Boolean = true) {
 
 /** Left-aligned text action with a 48dp touch target. */
 @Composable
-fun LinkButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+fun LinkButton(label: String, enabled: Boolean = true, compact: Boolean = false, onClick: () -> Unit) {
     PressableButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier.heightIn(min = if (compact) 44.dp else 48.dp).padding(horizontal = if (compact) 4.dp else 0.dp),
     ) {
-        Text(label, color = Green, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Green, fontSize = if (compact) 14.sp else 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -162,7 +162,7 @@ fun PinnedBar(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun Card(tinted: Boolean = false, content: @Composable () -> Unit) {
+fun Card(tinted: Boolean = false, title: String? = null, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Column(
         Modifier.fillMaxWidth()
@@ -170,7 +170,56 @@ fun Card(tinted: Boolean = false, content: @Composable () -> Unit) {
             .border(1.dp, if (tinted) Color.Transparent else CardBorder, shape)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) { content() }
+    ) {
+        if (title != null) Text(title, color = Ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        content()
+    }
+}
+
+/** Title bar like the web app: optional back arrow plus a short screen name. */
+@Composable
+fun TopBar(title: String, onBack: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack != null) 8.dp else 24.dp, end = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            PressableButton(onClick = onBack, modifier = Modifier.size(48.dp), contentDescription = "Voltar") {
+                androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
+                    val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                    val chevron = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(size.width * .62f, size.height * .2f)
+                        lineTo(size.width * .32f, size.height * .5f)
+                        lineTo(size.width * .62f, size.height * .8f)
+                    }
+                    drawPath(chevron, Green, style = stroke)
+                }
+            }
+        }
+        Text(title, color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+    }
+}
+
+/** Pill with one option per profile, like the switch on the web demo. */
+@Composable
+fun SegmentedControl(options: List<Pair<String, String>>, selected: String, enabled: Boolean, onSelect: (String) -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().background(CardTint, shape).border(1.dp, CardBorder, shape).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { (id, label) ->
+            val on = id == selected
+            PressableButton(
+                onClick = { if (!on) onSelect(id) },
+                enabled = enabled && !on,
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp).background(if (on) Green else Color.Transparent, RoundedCornerShape(11.dp)),
+                shape = RoundedCornerShape(11.dp),
+            ) {
+                Text(label, color = if (on) Color.White else Green, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            }
+        }
+    }
 }
 
 @Composable

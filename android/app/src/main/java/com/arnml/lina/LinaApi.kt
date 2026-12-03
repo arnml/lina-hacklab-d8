@@ -18,10 +18,10 @@ class LinaApi(baseUrl: String) {
     private val endpoint = baseUrl.trimEnd('/') + "/api/demo"
 
     /** GET when [body] is null, otherwise POST. Throws with the server's message on failure. */
-    fun call(token: String?, body: JSONObject? = null): ApiResponse {
+    fun call(token: String?, body: JSONObject? = null, readTimeoutMs: Int = TIMEOUT_MS): ApiResponse {
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
+            readTimeout = readTimeoutMs
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-Lina-Client", "android")
             token?.let { setRequestProperty("Authorization", "Bearer $it") }
