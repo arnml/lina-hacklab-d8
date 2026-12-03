@@ -436,13 +436,13 @@ class MainActivity : FragmentActivity() {
                     )
                 }
             }
-            Spacer(Modifier.height(22.dp))
-            Box(Modifier.fillMaxWidth().height(270.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(200.dp).background(CircleGreen, RoundedCornerShape(120.dp)))
+            Spacer(Modifier.height(18.dp))
+            Box(Modifier.fillMaxWidth().height(210.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(156.dp).background(CircleGreen, RoundedCornerShape(120.dp)))
                 val frame = waveFrames[waveFrame]
-                Image(painterResource(frame), null, Modifier.width(180.dp).height(264.dp).offset(y = floatOffset.value.dp))
+                Image(painterResource(frame), null, Modifier.width(140.dp).height(205.dp).offset(y = floatOffset.value.dp))
             }
-            Spacer(Modifier.height(30.dp))
+            Spacer(Modifier.height(18.dp))
         }
         val title = when (screen) {
             Screen.WELCOME -> if (welcomeProfile == "guardian") "Olá" else "Bem-vinda, Luiza"
@@ -453,8 +453,8 @@ class MainActivity : FragmentActivity() {
         Text(
             title,
             color = Color.White,
-            fontSize = if (screen == Screen.WELCOME) 34.sp else 30.sp,
-            lineHeight = if (screen == Screen.WELCOME) 42.sp else 38.sp,
+            fontSize = 30.sp,
+            lineHeight = if (screen == Screen.WELCOME) 36.sp else 38.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() },
         )
@@ -470,7 +470,7 @@ class MainActivity : FragmentActivity() {
             fontSize = 16.sp,
             lineHeight = 22.sp,
         )
-        Spacer(Modifier.height(if (screen == Screen.WELCOME) 34.dp else 24.dp))
+        Spacer(Modifier.height(if (screen == Screen.WELCOME) 26.dp else 24.dp))
         when (screen) {
             Screen.WELCOME -> {
                 Action(
