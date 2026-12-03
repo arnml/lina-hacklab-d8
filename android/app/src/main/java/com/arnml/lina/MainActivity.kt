@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -242,6 +243,8 @@ class MainActivity : FragmentActivity() {
 
     // ---- UI ----------------------------------------------------------------
 
+    private class PageContent(val body: @Composable () -> Unit, val footer: (@Composable () -> Unit)? = null)
+
     @Composable
     private fun Action(label: String, style: ActionStyle = ActionStyle.Primary, enabled: Boolean = true, onClick: () -> Unit) =
         ActionButton(label, enabled = !busy && enabled, style = style, onClick = onClick)
@@ -266,97 +269,97 @@ class MainActivity : FragmentActivity() {
         }
         val order = wallet.orders.find { it.id == orderId }
         val redemption = wallet.redemptions.find { it.id == redemptionId }
-        Column(
-            modifier = Modifier.fillMaxSize().background(if (welcome) Dark else Paper)
-                .statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)
-        ) {
-            Crossfade(
-                targetState = welcome,
-                modifier = Modifier.fillMaxWidth(),
-                animationSpec = tween(180),
-                label = "welcomeWalletTransition",
-            ) { showingWelcome ->
-              if (showingWelcome) {
-                Crossfade(
-                    targetState = view,
-                    modifier = Modifier.fillMaxWidth(),
-                    animationSpec = tween(140),
-                    label = "welcomeTransition",
-                ) { screen ->
-                    Column(Modifier.fillMaxWidth()) {
-                        WelcomeScreens(screen)
+        Box(Modifier.fillMaxSize().background(if (welcome) Dark else Paper).statusBarsPadding().navigationBarsPadding()) {
+            Crossfade(targetState = welcome, modifier = Modifier.fillMaxSize(), animationSpec = tween(180), label = "welcomeWalletTransition") { showingWelcome ->
+                if (showingWelcome) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
+                        Crossfade(targetState = view, modifier = Modifier.fillMaxWidth(), animationSpec = tween(140), label = "welcomeTransition") { screen ->
+                            Column(Modifier.fillMaxWidth()) { WelcomeScreens(screen) }
+                        }
+                        if (error.isNotEmpty()) Text(error, color = Amber)
+                        if (busy) Text("Aguarde…", color = Mint)
+                    }
+                } else {
+                    Crossfade(targetState = view, modifier = Modifier.fillMaxSize(), animationSpec = tween(180), label = "screenTransition") { screen ->
+                        Page(pageFor(screen, order, redemption))
                     }
                 }
-                if (error.isNotEmpty()) Text(error, color = ErrorRed)
-                if (busy) Text("Aguarde…", color = Mint)
-              } else {
-                Crossfade(
-                    targetState = view,
-                    modifier = Modifier.fillMaxWidth(),
-                    animationSpec = tween(180),
-                    label = "screenTransition",
-                ) { screen ->
-                  Column(Modifier.fillMaxWidth()) {
-                    Text(screenTitle(order, screen), color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(16.dp))
-                    if (error.isNotEmpty()) Text(error, color = ErrorRed)
-                    if (busy && screen != Screen.LOADING) Text("Aguarde…", color = Muted)
-                    when (screen) {
-                        Screen.LOADING -> WalletLoadingScreen(welcomeProfile)
-                        Screen.WALLET -> WalletScreen()
-                        Screen.OFFER -> OfferScreen()
-                        Screen.PIX -> order?.let { PixScreen(it) }
-                        Screen.PROCESSING -> order?.let { ProcessingScreen(it) }
-                        Screen.RECEIPT -> order?.let { ReceiptScreen(it) }
-                        Screen.TRANSFER -> TransferScreen()
-                        Screen.TRANSFERRED -> TransferredScreen()
-                        Screen.REDEEM -> RedeemScreen()
-                        Screen.REDEEMED -> redemption?.let { RedeemedScreen(it) }
-                        else -> Unit
-                    }
-                    GuideTip(screen)
-                  }
+            }
+        }
+    }
+
+    /** One scrolling body plus a footer that stays in thumb reach. */
+    @Composable
+    private fun Page(content: PageContent) {
+        Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp)) {
+                if (error.isNotEmpty()) Banner(error)
+                if (busy && view != Screen.LOADING) Note("Aguarde…")
+                content.body()
+            }
+            content.footer?.let { footer -> PinnedBar { footer() } }
+        }
+    }
+
+    private fun pageFor(screen: Screen, order: Order?, redemption: Redemption?): PageContent = when (screen) {
+        Screen.LOADING -> PageContent({ WalletLoadingScreen(welcomeProfile) })
+        Screen.WALLET -> walletPage()
+        Screen.OFFER -> offerPage()
+        Screen.PIX -> order?.let { pixPage(it) } ?: PageContent({})
+        Screen.PROCESSING -> order?.let { processingPage(it) } ?: PageContent({})
+        Screen.RECEIPT -> order?.let { receiptPage(it) } ?: PageContent({})
+        Screen.TRANSFER -> transferPage()
+        Screen.TRANSFERRED -> transferredPage()
+        Screen.REDEEM -> redeemPage()
+        Screen.REDEEMED -> redemption?.let { redeemedPage(it) } ?: PageContent({})
+        else -> PageContent({})
+    }
+
+    /** One short hint, only where a first-time user needs it. */
+    @Composable
+    private fun GuideTip(screen: Screen) {
+        val tip = when (screen) {
+            Screen.WALLET -> if (wallet.chainMode == "invalid") "As ações voltam quando a rede for corrigida." else "O saldo só muda depois que a compra é registrada."
+            Screen.REDEEM -> "Confira quantidade, valor e destino antes de confirmar."
+            else -> return
+        }
+        if (!guideEnabled || guideDismissed) return
+        Spacer(Modifier.height(20.dp))
+        Card(tinted = true) {
+            Text(tip, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                LinkButton("Entendi") { guideDismissed = true }
+                LinkButton("Desligar dicas") {
+                    guideEnabled = false
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("guide_enabled", false).apply()
                 }
-              }
             }
         }
     }
 
     @Composable
-    private fun GuideTip(screen: Screen) {
-        val tip = when (screen) {
-            Screen.WALLET -> when (wallet.chainMode) {
-                "sepolia" -> "A compra da Luiza tem registro verificável na Sepolia. Resgates e transferências são simulados e mudam apenas o saldo disponível da demonstração."
-                "invalid" -> "As ações estão indisponíveis enquanto a configuração da rede é corrigida."
-                else -> "O saldo só muda depois que a compra é registrada. Resgates e transferências usam o limite diário."
-            }
-            Screen.OFFER -> "Escolha a quantidade. O Pix é fictício e nenhuma cota entra no saldo antes do registro."
-            Screen.PIX -> "Sem confirmar o Pix, o pedido continua aguardando e nenhuma cota é emitida."
-            Screen.PROCESSING -> "Se a rede demorar, consulte este mesmo pedido. Não gere outro Pix."
-            Screen.RECEIPT -> "O recibo mostra o que foi registrado e permite conferir a transação na Sepolia."
-            Screen.TRANSFER -> if (wallet.chainMode == "sepolia") "Confira a quantidade, a pessoa e o limite. A transferência muda apenas o saldo da demonstração." else "Confira a quantidade, a pessoa e o limite. Esta transferência é simulada."
-            Screen.TRANSFERRED -> if (wallet.profile.id == "luiza") "A pessoa de confiança recebe as cotas sem precisar aceitar o envio." else "Luiza Moya recebe as cotas sem precisar aceitar o envio."
-            Screen.REDEEM -> if (wallet.chainMode == "sepolia") "Confira quantidade, valor e destino. O Pix e a baixa das cotas são simulados." else "Confira quantidade, valor estimado, destino Pix e limite antes de confirmar."
-            Screen.REDEEMED -> if (wallet.chainMode == "sepolia") "Cada etapa atualiza o mesmo pedido simulado; os tokens Sepolia continuam iguais." else "Cada etapa atualiza o mesmo pedido de resgate simulado."
-            else -> return
+    private fun Stepper(value: Int, canDecrease: Boolean, canIncrease: Boolean, onChange: (Int) -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            QuantityButton("−", "Diminuir quantidade", canDecrease) { onChange(value - 1) }
+            Text("$value", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink)
+            QuantityButton("+", "Aumentar quantidade", canIncrease) { onChange(value + 1) }
         }
-        if (guideEnabled && !guideDismissed) {
-            Card(tinted = true) {
-                Text(tip, color = Muted, fontSize = 14.sp, lineHeight = 19.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { guideDismissed = true }) { Text("Entendi", color = Green) }
-                    TextButton(onClick = {
-                        guideEnabled = false
-                        getPreferences(MODE_PRIVATE).edit().putBoolean("guide_enabled", false).apply()
-                    }) { Text("Desligar guia", color = Green) }
-                }
-            }
-        } else {
-            TextButton(onClick = {
-                guideEnabled = true
-                guideDismissed = false
-                getPreferences(MODE_PRIVATE).edit().putBoolean("guide_enabled", true).apply()
-            }) { Text(if (guideEnabled) "Mostrar dica desta tela" else "Ativar dicas", color = Green) }
+    }
+
+    @Composable
+    private fun TotalRow(label: String, value: String) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+            Text(label, color = Muted, fontSize = 16.sp)
+            Text(value, color = Green, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    @Composable
+    private fun StatusRow(label: String, value: String, done: Boolean, current: Boolean = !done) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusDot(done, current)
+            Text(label, color = if (done || current) Ink else Muted, fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
+            Text(value, color = if (current) AmberInk else Muted, fontSize = 15.sp, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal)
         }
     }
 
@@ -407,21 +410,10 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    private fun screenTitle(order: Order?, screen: Screen = view) = when (screen) {
-        Screen.LOADING -> "Minha carteira"
-        Screen.WALLET -> "Minha carteira"
-        Screen.OFFER -> "Compra"
-        Screen.PIX -> "Pagamento"
-        Screen.PROCESSING -> "Pedido ${order?.code.orEmpty()}"
-        Screen.RECEIPT -> "Compra concluída"
-        Screen.TRANSFER -> "Transferência"
-        Screen.TRANSFERRED -> "Transferência concluída"
-        else -> "Resgate"
-    }
-
     @Composable
     private fun WelcomeScreens(screen: Screen) {
         LinaBrand()
+        if (screen != Screen.WELCOME) Spacer(Modifier.height(28.dp))
         if (screen == Screen.WELCOME) {
             val waveFrames = listOf(R.drawable.lina_wave_01, R.drawable.lina_wave_02, R.drawable.lina_wave_03, R.drawable.lina_wave_02)
             var waveFrame by remember { mutableIntStateOf(0) }
@@ -487,36 +479,57 @@ class MainActivity : FragmentActivity() {
                 ) { welcomeProfile = "luiza"; view = Screen.IDENTITY }
                 Action(
                     "Entrar como pessoa de confiança",
-                    ActionStyle.Outline,
+                    ActionStyle.Link,
                 ) { welcomeProfile = "guardian"; view = Screen.IDENTITY }
             }
             Screen.IDENTITY -> {
                 Action("Entrar", ActionStyle.Light) {
                     request("signIn", Screen.WALLET, JSONObject().put("profileId", welcomeProfile))
                 }
-                Action("Cancelar", ActionStyle.Outline) { view = Screen.WELCOME }
+                Action("Cancelar", ActionStyle.Link) { view = Screen.WELCOME }
             }
             Screen.UNLOCK -> {
                 Action("Desbloquear com digital ou senha", ActionStyle.Light) { unlock() }
-                Action("Sair e escolher perfil", ActionStyle.Outline) { signOut() }
+                Action("Sair e escolher perfil", ActionStyle.Link) { signOut() }
             }
             else -> Unit
         }
     }
 
+
+    // ---- Wallet ------------------------------------------------------------
+
+    private fun walletPage(): PageContent {
+        val inProgress = wallet.inProgress
+        val guardian = wallet.profile.id == "guardian"
+        val canInvest = wallet.chainMode != "invalid" && (!guardian || wallet.chainMode == "simulation")
+        return PageContent(
+            body = { WalletScreen() },
+            footer = {
+                Action(
+                    when {
+                        inProgress.isNotEmpty() -> "Acompanhar pedido"
+                        canInvest -> "Comprar cotas"
+                        wallet.chainMode == "sepolia" -> "Compra disponível no perfil de Luiza"
+                        else -> "Compra indisponível"
+                    },
+                    enabled = canInvest || inProgress.isNotEmpty(),
+                ) { if (inProgress.isNotEmpty()) openOrder(inProgress.first()) else startPurchase() }
+            },
+        )
+    }
+
     @Composable
     private fun WalletScreen() {
         var showActivity by remember { mutableStateOf(false) }
-        var showDemoDetails by remember { mutableStateOf(false) }
         var showRecovery by remember { mutableStateOf(false) }
         val registered = wallet.registered
         val inProgress = wallet.inProgress
         val guardian = wallet.profile.id == "guardian"
         val otherName = if (guardian) "Luiza Moya" else "Pessoa de confiança da Luiza"
-        val simulationAvailable = wallet.chainMode == "simulation"
         val demoActionsAvailable = wallet.chainMode == "simulation" || wallet.chainMode == "sepolia"
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, Luiza")
+            Box(Modifier.weight(1f)) { Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, Luiza") }
             PressableButton(
                 onClick = { signOut() },
                 enabled = !busy,
@@ -532,98 +545,77 @@ class MainActivity : FragmentActivity() {
                         lineTo(size.width * .58f, size.height * .83f)
                     }
                     drawPath(door, Green, style = stroke)
-                    drawLine(Green, androidx.compose.ui.geometry.Offset(size.width * .17f, size.height * .5f), androidx.compose.ui.geometry.Offset(size.width * .68f, size.height * .5f), stroke.width)
-                    drawLine(Green, androidx.compose.ui.geometry.Offset(size.width * .45f, size.height * .28f), androidx.compose.ui.geometry.Offset(size.width * .68f, size.height * .5f), stroke.width)
-                    drawLine(Green, androidx.compose.ui.geometry.Offset(size.width * .45f, size.height * .72f), androidx.compose.ui.geometry.Offset(size.width * .68f, size.height * .5f), stroke.width)
+                    drawLine(Green, Offset(size.width * .17f, size.height * .5f), Offset(size.width * .68f, size.height * .5f), stroke.width)
+                    drawLine(Green, Offset(size.width * .45f, size.height * .28f), Offset(size.width * .68f, size.height * .5f), stroke.width)
+                    drawLine(Green, Offset(size.width * .45f, size.height * .72f), Offset(size.width * .68f, size.height * .5f), stroke.width)
                 }
             }
         }
-        Action("Trocar perfil de demonstração", ActionStyle.Outline) { switchProfile() }
-        Spacer(Modifier.height(24.dp))
-        Column(Modifier.fillMaxWidth().background(Green, RoundedCornerShape(18.dp)).padding(20.dp)) {
-            Text("Saldo de cotas", color = Mint)
+        Spacer(Modifier.height(16.dp))
+        Column(Modifier.fillMaxWidth().background(Green, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 18.dp)) {
+            Text("Saldo de cotas", color = Mint, fontSize = 15.sp)
             Text(shares(wallet.balance), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(12.dp))
-        if (demoActionsAvailable) Text("Limite desta conta hoje: ${shares(wallet.dailyLimit.remaining)} para resgates e transferências · renova à meia-noite de Brasília", color = Muted)
+        Spacer(Modifier.height(10.dp))
+        if (demoActionsAvailable) Note("Limite diário: ${shares(wallet.dailyLimit.remaining)} · renova à meia-noite")
+        Spacer(Modifier.height(4.dp))
         if (wallet.chainMode == "sepolia") {
-            Card(tinted = true) {
-                Subheading("Compra na Sepolia; saídas simuladas")
-                Text("A compra da Luiza tem registro verificável na rede. Resgates e transferências atualizam apenas este saldo da demonstração: os tokens na Sepolia não mudam, e o Pix de resgate não é enviado. A recuperação de conta não está disponível na Sepolia.", color = Muted)
-            }
-        }
-        if (wallet.chainMode == "invalid") {
-            TextButton(onClick = { showDemoDetails = !showDemoDetails }) {
-                Text("Registro de compras indisponível")
-            }
-            if (showDemoDetails) Text(
-                "A configuração da rede precisa ser corrigida antes de comprar, resgatar ou transferir cotas.",
-                color = Muted,
-            )
-        }
-        val canInvest = wallet.chainMode != "invalid" && (!guardian || simulationAvailable)
-        Action(
-            when {
-                inProgress.isNotEmpty() -> "Acompanhar pedido"
-                canInvest -> "Comprar cotas"
-                wallet.chainMode == "sepolia" -> "Compra disponível no perfil de Luiza"
-                else -> "Compra indisponível"
-            },
-            enabled = canInvest || inProgress.isNotEmpty(),
-        ) { if (inProgress.isNotEmpty()) openOrder(inProgress.first()) else startPurchase() }
-        Spacer(Modifier.height(32.dp))
-        if (wallet.balance > 0) {
-            Subheading("Seus investimentos")
+            Note(if (guardian) "Saídas simuladas: não movem tokens nem enviam Pix." else "Compra registrada na Sepolia. Resgates e transferências são simulados.")
             Spacer(Modifier.height(12.dp))
+        }
+        if (wallet.chainMode == "invalid") Banner("Rede indisponível. Corrija a configuração para comprar, resgatar ou transferir.")
+        if (wallet.balance > 0) {
+            Spacer(Modifier.height(8.dp))
+            Subheading("Seus investimentos")
+            Spacer(Modifier.height(10.dp))
             Card {
-                Subheading("Cotas Tesouro EUA")
-                Detail("Valor de referência na compra", purchaseValue(wallet.balance))
-                Detail("Valor atual estimado", redemptionValue(wallet.balance))
-                Action("Transferir cotas para $otherName", ActionStyle.Outline,
+                Text("Cotas Tesouro EUA", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Detail("Valor na compra", purchaseValue(wallet.balance))
+                Detail("Valor atual estimado", redemptionValue(wallet.balance), divider = false)
+                Action(if (guardian) "Transferir para Luiza" else "Transferir para pessoa de confiança", ActionStyle.Outline,
                     enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable) { reviewTransfer() }
                 Action("Resgatar cotas", ActionStyle.Outline,
                     enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable) { reviewRedeem() }
             }
         }
         if (wallet.balance == 0 && registered.isEmpty() && inProgress.isEmpty()) {
+            Spacer(Modifier.height(8.dp))
             Subheading("Você ainda não tem cotas")
-            Text("Conheça as cotas do Tesouro dos EUA para fazer seu primeiro investimento.", color = Muted)
+            Spacer(Modifier.height(4.dp))
+            Text("Compre cotas do Tesouro dos EUA para começar.", color = Muted, fontSize = 16.sp)
         }
         inProgress.forEach { item ->
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
             Card(tinted = true) {
-                Subheading("Compra em andamento")
-                Text("${shares(item.quantity)} · ${purchaseValue(item.quantity)}")
-                Text(
-                    if (item.state == OrderState.WAITING_PIX) "Aguardando confirmação do Pix" else "Pix recebido. Falta registrar as cotas.",
-                    color = Muted,
-                )
-                Action("Acompanhar pedido", ActionStyle.Outline) { openOrder(item) }
+                Text("Compra em andamento", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("${shares(item.quantity)} · ${purchaseValue(item.quantity)}", color = Ink, fontSize = 16.sp)
+                Note(if (item.state == OrderState.WAITING_PIX) "Aguardando confirmação do Pix" else "Pix recebido · registro pendente")
             }
         }
         val hasActivity = registered.isNotEmpty() || wallet.redemptions.isNotEmpty() || wallet.transfers.isNotEmpty()
         if (hasActivity) {
-            Spacer(Modifier.height(24.dp))
-            TextButton(onClick = { showActivity = !showActivity }) {
-                Text(if (showActivity) "Ocultar atividade" else "Ver atividade recente")
-            }
+            Spacer(Modifier.height(12.dp))
+            LinkButton(if (showActivity) "Ocultar atividade" else "Ver atividade recente") { showActivity = !showActivity }
             if (showActivity) {
                 if (registered.isNotEmpty()) {
                     Subheading("Compras concluídas")
                     registered.forEach { item -> Action("Ver recibo · ${shares(item.quantity)}", ActionStyle.Outline) { openOrder(item) } }
                 }
                 if (wallet.redemptions.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
                     Subheading("Resgates")
                     wallet.redemptions.forEach { item -> Action("Ver resgate · ${shares(item.quantity)} · ${redemptionStatus(item.state)}", ActionStyle.Outline) { openRedemption(item) } }
                 }
                 if (wallet.transfers.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
                     Subheading("Transferências")
                     wallet.transfers.forEach { item ->
                         val received = item.toIdentity == wallet.profile.id
                         Card(tinted = true) {
-                            Subheading(if (received) "Recebidas de $otherName" else "Enviadas para $otherName")
-                            Text("${shares(item.quantity)} · registradas na demonstração", color = Muted)
+                            Text(if (received) "Recebidas de $otherName" else "Enviadas para $otherName", color = Ink, fontWeight = FontWeight.Bold)
+                            Note("${shares(item.quantity)} · registradas na demonstração")
                         }
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
             }
@@ -632,16 +624,12 @@ class MainActivity : FragmentActivity() {
             val activeRecovery = wallet.recovery?.state == "waiting_guardian" || wallet.recovery?.state == "waiting_delay"
             if (activeRecovery) RecoveryPanel(guardian)
             else if (!guardian || wallet.recovery != null) {
-                TextButton(onClick = { showRecovery = !showRecovery }) {
-                    Text(if (showRecovery) "Ocultar recuperação de conta" else "Recuperação de conta")
-                }
+                LinkButton(if (showRecovery) "Ocultar recuperação de conta" else "Recuperação de conta") { showRecovery = !showRecovery }
                 if (showRecovery) RecoveryPanel(guardian)
             }
-        } else if (!guardian || wallet.recovery != null) {
-            Spacer(Modifier.height(24.dp))
-            Subheading("Recuperação indisponível neste modo")
-            Text("A configuração atual não permite iniciar ou continuar a recuperação da conta.", color = Muted)
         }
+        LinkButton("Trocar perfil de demonstração", enabled = !busy) { switchProfile() }
+        GuideTip(Screen.WALLET)
     }
 
     @Composable
@@ -718,172 +706,182 @@ class MainActivity : FragmentActivity() {
         Action("Concluir recuperação", enabled = remaining == 0L) { recoveryAction("completeRecovery") }
     }
 
-    @Composable
-    private fun OfferScreen() {
-        Heading("Cotas Tesouro EUA")
-        Intro("Cada cota representa uma parte de uma carteira de títulos do Tesouro dos Estados Unidos.")
-        Card(tinted = true) {
-            Subheading("Quantidade de cotas")
-            Text("${purchaseValue(1)} por cota nesta cotação", color = Muted)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                QuantityButton("−", "Diminuir quantidade", quantity > Pricing.MIN_QUANTITY) { quantity-- }
-                Text("$quantity", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                QuantityButton("+", "Aumentar quantidade", quantity < Pricing.MAX_QUANTITY) { quantity++ }
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        Subheading("Detalhes da cotação")
-        Detail("Câmbio da compra", "US$ 1 = ${money(Pricing.USD_BRL_RATE)}")
-        Detail("Valor convertido", dollars(quantity * Pricing.SHARE_PRICE_USD))
-        Detail("Taxas", money(0.0))
-        if (wallet.chainMode == "invalid") {
+
+    // ---- Purchase ----------------------------------------------------------
+
+    private fun offerPage() = PageContent(
+        body = {
+            Heading("Cotas Tesouro EUA")
+            Intro("Cada cota representa uma parte de uma carteira de títulos dos EUA.")
             Card(tinted = true) {
-                Subheading("Compra indisponível")
-                Text("A configuração da rede precisa ser corrigida antes de gerar um Pix.", color = Muted)
+                Subheading("Quantidade de cotas")
+                Note("${purchaseValue(1)} por cota nesta cotação")
+                Stepper(quantity, quantity > Pricing.MIN_QUANTITY, quantity < Pricing.MAX_QUANTITY) { quantity = it }
             }
-        }
-        Spacer(Modifier.height(30.dp))
-        Text("Total a pagar", color = Muted, fontSize = 16.sp)
-        Text(purchaseValue(quantity), color = Green, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(12.dp))
-        Action("Gerar Pix de ${purchaseValue(quantity)}", enabled = wallet.chainMode != "invalid") {
-            request("create", Screen.PIX, JSONObject().put("quantity", quantity))
-        }
-    }
+            Spacer(Modifier.height(16.dp))
+            Detail("Câmbio", "US$ 1 = ${money(Pricing.USD_BRL_RATE)}")
+            Detail("Preço por cota", dollars(Pricing.SHARE_PRICE_USD))
+            Detail("Taxas", money(0.0), divider = false)
+            if (wallet.chainMode == "invalid") {
+                Spacer(Modifier.height(12.dp))
+                Banner("Compra indisponível. Corrija a configuração da rede para gerar um Pix.")
+            }
+        },
+        footer = {
+            TotalRow("Total a pagar", purchaseValue(quantity))
+            Action("Gerar Pix de ${purchaseValue(quantity)}", enabled = wallet.chainMode != "invalid") {
+                request("create", Screen.PIX, JSONObject().put("quantity", quantity))
+            }
+        },
+    )
 
-    @Composable
-    private fun PixScreen(order: Order) {
-        Heading("Pague ${purchaseValue(order.quantity)} com Pix")
-        Intro("Demonstração: nenhum Pix real será enviado.")
-        Detail("Pedido", order.code)
-        Detail("Situação", "Aguardando pagamento")
-        Spacer(Modifier.height(30.dp))
-        Action("Confirmar Pix de demonstração") { request("pay", Screen.PROCESSING) }
-        Action("Ver pedido na carteira", ActionStyle.Outline) { view = Screen.WALLET }
-    }
+    private fun pixPage(order: Order) = PageContent(
+        body = {
+            Heading("Pague ${purchaseValue(order.quantity)} com Pix")
+            Intro("Pix de demonstração · nenhum valor será transferido.")
+            Detail("Pedido", order.code)
+            Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Situação", color = Muted, fontSize = 15.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusDot(false)
+                    Text("Aguardando pagamento", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        },
+        footer = {
+            Action("Confirmar Pix de demonstração") { request("pay", Screen.PROCESSING) }
+            Action("Ver carteira", ActionStyle.Outline) { view = Screen.WALLET }
+        },
+    )
 
-    @Composable
-    private fun ProcessingScreen(order: Order) {
-        Heading("Pix recebido")
-        Intro(if (wallet.chainMode == "invalid") "Recebemos ${purchaseValue(order.quantity)}. Seu pedido está salvo, mas o registro está indisponível enquanto a rede é corrigida." else "Recebemos ${purchaseValue(order.quantity)}. As cotas entram no saldo após o registro.")
-        Card { Detail("Pagamento", "Confirmado"); Detail("Registro das cotas", if (wallet.chainMode == "invalid") "Indisponível" else "Aguardando consulta") }
-        if (wallet.chainMode != "invalid") Intro("Toque em Consultar registro para iniciar ou retomar o pedido. Se falhar, tente novamente; não gere outro Pix.")
-        Action("Consultar registro", enabled = wallet.chainMode != "invalid") { request("register", Screen.RECEIPT) }
-        Action("Ir para minha carteira", ActionStyle.Outline) { view = Screen.WALLET }
-    }
+    private fun processingPage(order: Order) = PageContent(
+        body = {
+            val invalid = wallet.chainMode == "invalid"
+            Heading("Pix recebido")
+            Intro(if (invalid) "Pedido salvo. O registro volta quando a rede estiver disponível." else "Consulte o registro para continuar este pedido.")
+            Card {
+                StatusRow("Pagamento", "Confirmado", true)
+                StatusRow("Registro das cotas", if (invalid) "Indisponível" else "Aguardando consulta", false)
+            }
+            Spacer(Modifier.height(12.dp))
+            Note("Pedido ${order.code}")
+            if (!invalid) Note("Se falhar, tente de novo. O pedido será retomado sem novo Pix.")
+        },
+        footer = {
+            Action("Consultar registro", enabled = wallet.chainMode != "invalid") { request("register", Screen.RECEIPT) }
+            Action("Ver carteira", ActionStyle.Outline) { view = Screen.WALLET }
+        },
+    )
 
-    @Composable
-    private fun ReceiptScreen(order: Order) {
-        val uriHandler = LocalUriHandler.current
-        Heading("Você recebeu ${shares(order.quantity)}")
-        Spacer(Modifier.height(24.dp))
-        Detail("Pedido", order.code)
-        Detail("Você pagou", purchaseValue(order.quantity))
-        Detail("Investimento", "Cotas Tesouro EUA")
-        Spacer(Modifier.height(30.dp))
-        Action("Ver minhas cotas") { view = Screen.WALLET }
-        order.chainTxHash?.let { hash ->
-            Action("Ver registro público na Sepolia (abre no navegador)", ActionStyle.Outline) { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
-        }
-    }
+    private fun receiptPage(order: Order) = PageContent(
+        body = {
+            SuccessBadge()
+            Spacer(Modifier.height(16.dp))
+            Heading("Você recebeu ${shares(order.quantity)}")
+            Spacer(Modifier.height(16.dp))
+            Detail("Pedido", order.code)
+            Detail("Você pagou", purchaseValue(order.quantity))
+            Detail("Investimento", "Cotas Tesouro EUA", divider = false)
+            if (order.chainTxHash != null) {
+                Spacer(Modifier.height(12.dp))
+                Note("Compra registrada na Sepolia.")
+            }
+        },
+        footer = {
+            val uriHandler = LocalUriHandler.current
+            Action("Ver minhas cotas") { view = Screen.WALLET }
+            order.chainTxHash?.let { hash ->
+                Action("Ver transação na Sepolia", ActionStyle.Outline) { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
+            }
+        },
+    )
 
-    @Composable
-    private fun TransferScreen() {
+    // ---- Transfer ----------------------------------------------------------
+
+    private fun transferPage(): PageContent {
         val receiverId = if (wallet.profile.id == "luiza") "guardian" else "luiza"
         val receiver = if (receiverId == "guardian") "Pessoa de confiança" else "Luiza Moya"
         val maxQuantity = minOf(wallet.balance, wallet.dailyLimit.remaining)
-        Heading("Revise a transferência")
-        Intro("Confira as cotas e a pessoa que vai receber antes de autorizar.")
-        Card(tinted = true) {
-            Subheading("Quantidade de cotas")
-            Text("Você tem ${shares(wallet.balance)} para transferir. Limite hoje: ${shares(wallet.dailyLimit.remaining)}", color = Muted)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                QuantityButton("−", "Diminuir quantidade", transferQuantity > Pricing.MIN_QUANTITY) { changeTransferQuantity(transferQuantity - 1) }
-                Text("$transferQuantity", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                QuantityButton("+", "Aumentar quantidade", transferQuantity < maxQuantity) { changeTransferQuantity(transferQuantity + 1) }
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        Detail("Valor equivalente (estimado)", redemptionValue(transferQuantity))
-        Detail("Carteira de destino", receiver)
-        Detail("Limite restante depois", shares((wallet.dailyLimit.remaining - transferQuantity).coerceAtLeast(0)))
-        Card(tinted = true) {
-            Subheading("Transferência de demonstração")
-            Text(
-                if (wallet.chainMode == "sepolia") "As cotas chegam à carteira da outra pessoa na hora. O saldo da Lina muda, mas os tokens na Sepolia não. Limite diário: ${shares(wallet.dailyLimit.limit)}."
-                else "Nenhum dinheiro sai da sua conta. As cotas chegam à carteira da outra pessoa na hora. Limite diário: ${shares(wallet.dailyLimit.limit)}.",
-                color = Muted,
-            )
-        }
-        if (wallet.chainMode == "invalid") {
-            Card(tinted = true) {
-                Subheading("Transferência indisponível neste modo")
-                Text("A configuração da rede precisa ser corrigida antes de concluir a transferência.", color = Muted)
-            }
-        }
-        Spacer(Modifier.height(24.dp))
-        Action("Transferir ${shares(transferQuantity)}", enabled = wallet.chainMode != "invalid" && transferQuantity <= maxQuantity) {
-            request(
-                "transfer",
-                Screen.TRANSFERRED,
-                JSONObject().put("transferId", transferId).put("quantity", transferQuantity).put("toIdentity", receiverId),
-            )
-        }
+        return PageContent(
+            body = {
+                Heading("Revise a transferência")
+                Intro("Confira a quantidade e o destino antes de autorizar.")
+                Card(tinted = true) {
+                    Subheading("Quantidade de cotas")
+                    Note("Você tem ${shares(wallet.balance)} · limite hoje: ${shares(wallet.dailyLimit.remaining)}")
+                    Stepper(transferQuantity, transferQuantity > Pricing.MIN_QUANTITY, transferQuantity < maxQuantity) { changeTransferQuantity(it) }
+                }
+                Spacer(Modifier.height(16.dp))
+                Detail("Valor estimado", redemptionValue(transferQuantity))
+                Detail("Carteira de destino", receiver)
+                Detail("Limite restante depois", shares((wallet.dailyLimit.remaining - transferQuantity).coerceAtLeast(0)), divider = false)
+                Spacer(Modifier.height(12.dp))
+                if (wallet.chainMode == "invalid") Banner("Transferência indisponível. Corrija a configuração da rede.")
+                else Note(if (wallet.chainMode == "sepolia") "Transferência simulada: o saldo da Lina muda, os tokens na Sepolia não." else "Transferência simulada: nenhum ativo real é movimentado.")
+            },
+            footer = {
+                Action("Transferir ${shares(transferQuantity)}", enabled = wallet.chainMode != "invalid" && transferQuantity <= maxQuantity) {
+                    request(
+                        "transfer",
+                        Screen.TRANSFERRED,
+                        JSONObject().put("transferId", transferId).put("quantity", transferQuantity).put("toIdentity", receiverId),
+                    )
+                }
+                Action("Voltar", ActionStyle.Outline) { view = Screen.WALLET }
+            },
+        )
     }
 
-    @Composable
-    private fun TransferredScreen() {
-        val destination = if (wallet.profile.id == "luiza") "a pessoa de confiança" else "Luiza Moya"
-        Heading("Transferência concluída")
-        Intro("Enviamos ${shares(transferQuantity)} para a carteira de $destination. A pessoa não precisa aceitar.")
-        Detail("Situação", "Registrada na demonstração")
-        if (wallet.chainMode == "sepolia") Text("O saldo da Lina foi atualizado. Os tokens na Sepolia continuam na carteira original.", color = Muted)
-        Action("Voltar à carteira") { view = Screen.WALLET }
+    private fun transferredPage() = PageContent(
+        body = {
+            val destination = if (wallet.profile.id == "luiza") "a pessoa de confiança" else "Luiza Moya"
+            Heading("Transferência concluída")
+            Intro("${shares(transferQuantity)} transferidas para a carteira de $destination.")
+            Detail("Situação", "Registrada na demonstração", divider = false)
+            if (wallet.chainMode == "sepolia") {
+                Spacer(Modifier.height(12.dp))
+                Note("O saldo da Lina mudou; os tokens na Sepolia continuam na origem.")
+            }
+        },
+        footer = { Action("Voltar à carteira") { view = Screen.WALLET } },
+    )
+
+    // ---- Redeem ------------------------------------------------------------
+
+    private fun redeemPage(): PageContent {
+        val maxQuantity = minOf(wallet.balance, wallet.dailyLimit.remaining)
+        return PageContent(
+            body = {
+                Heading("Revise seu resgate")
+                Intro("Confira cotas, valor estimado e destino Pix.")
+                Card(tinted = true) {
+                    Subheading("Quantidade de cotas")
+                    Note("Você tem ${shares(wallet.balance)} · limite hoje: ${shares(wallet.dailyLimit.remaining)}")
+                    Stepper(redeemQuantity, redeemQuantity > Pricing.MIN_QUANTITY, redeemQuantity < maxQuantity) { changeRedeemQuantity(it) }
+                }
+                Spacer(Modifier.height(16.dp))
+                Detail("Você resgata", shares(redeemQuantity))
+                Detail("Valor estimado", redemptionValue(redeemQuantity))
+                Detail("Destino do Pix", wallet.profile.pixDestination)
+                Detail("Limite restante depois", shares((wallet.dailyLimit.remaining - redeemQuantity).coerceAtLeast(0)))
+                Detail("Prazo", "Até 1 dia útil", divider = false)
+                Spacer(Modifier.height(12.dp))
+                when (wallet.chainMode) {
+                    "sepolia" -> Note("Estimativa variável. Resgate simulado: o Pix não é enviado e os tokens na Sepolia não mudam.")
+                    "invalid" -> Banner("Resgate indisponível. Corrija a configuração da rede.")
+                    else -> Note("Estimativa variável. Demonstração: o Pix não é enviado.")
+                }
+            },
+            footer = {
+                Action("Confirmar resgate de ${shares(redeemQuantity)}", enabled = wallet.chainMode != "invalid" && redeemQuantity >= Pricing.MIN_QUANTITY && redeemQuantity <= wallet.balance && redeemQuantity <= wallet.dailyLimit.remaining) {
+                    request("redeem", Screen.REDEEMED, JSONObject().put("redemptionId", redemptionId).put("quantity", redeemQuantity))
+                }
+                Action("Voltar", ActionStyle.Outline) { view = Screen.WALLET }
+            },
+        )
     }
 
-    @Composable
-    private fun RedeemScreen() {
-        Heading("Revise seu resgate")
-        Intro("Escolha a quantidade e confira o valor estimado e a conta que vai receber.")
-        Card(tinted = true) {
-            Subheading("Quantidade de cotas")
-            Text("Você tem ${shares(wallet.balance)} · limite hoje: ${shares(wallet.dailyLimit.remaining)}", color = Muted)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                QuantityButton("−", "Diminuir quantidade", redeemQuantity > Pricing.MIN_QUANTITY) { changeRedeemQuantity(redeemQuantity - 1) }
-                Text("$redeemQuantity", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                QuantityButton("+", "Aumentar quantidade", redeemQuantity < minOf(wallet.balance, wallet.dailyLimit.remaining)) { changeRedeemQuantity(redeemQuantity + 1) }
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        Detail("Você resgata", shares(redeemQuantity))
-        Detail("Valor estimado", redemptionValue(redeemQuantity))
-        Detail("Destino do Pix", wallet.profile.pixDestination)
-        Detail("Limite restante depois", shares((wallet.dailyLimit.remaining - redeemQuantity).coerceAtLeast(0)))
-        Detail("Prazo", "Até 1 dia útil")
-        Card(tinted = true) {
-            Subheading("O valor em reais pode mudar")
-            Text("A estimativa depende do câmbio e do valor da cota no momento do resgate.", color = Muted)
-        }
-        if (wallet.chainMode == "sepolia") {
-            Card(tinted = true) {
-                Subheading("Resgate simulado")
-                Text("O Pix não será enviado de verdade e os tokens na Sepolia não serão alterados.", color = Muted)
-            }
-        } else if (wallet.chainMode == "invalid") {
-            Card(tinted = true) {
-                Subheading("Resgate indisponível neste modo")
-                Text("A configuração da rede precisa ser corrigida antes de concluir o resgate.", color = Muted)
-            }
-        }
-        Spacer(Modifier.height(30.dp))
-        if (wallet.chainMode == "simulation") Text("Demonstração: o Pix de volta não será enviado de verdade.", color = Muted)
-        Action("Confirmar resgate de ${shares(redeemQuantity)}", enabled = wallet.chainMode != "invalid" && redeemQuantity >= Pricing.MIN_QUANTITY && redeemQuantity <= wallet.balance && redeemQuantity <= wallet.dailyLimit.remaining) {
-            request("redeem", Screen.REDEEMED, JSONObject().put("redemptionId", redemptionId).put("quantity", redeemQuantity))
-        }
-    }
-
-    @Composable
-    private fun RedeemedScreen(redemption: Redemption) {
+    private fun redeemedPage(redemption: Redemption): PageContent {
         val finalized = redemption.state == "finalized"
         val cancelled = redemption.state == "cancelled"
         val failed = redemption.state == "failed"
@@ -893,70 +891,75 @@ class MainActivity : FragmentActivity() {
             "pix_credited" -> "Finalizar cotas"
             else -> null
         }
-        Heading(when {
-            finalized -> "Resgate concluído"
-            cancelled -> "Resgate cancelado"
-            failed -> "Resgate não concluído"
-            else -> "Resgate em andamento"
-        })
-        Intro(
-            when {
-                finalized -> "O resgate simulado de ${shares(redemption.quantity)} e o pagamento foram registrados."
-                cancelled -> "As cotas foram devolvidas para sua carteira."
-                failed -> "A operação não foi concluída. As cotas foram devolvidas para sua carteira."
-                else -> "O pedido está salvo e as cotas estão reservadas. Avance quando estiver pronto."
+        val cancellable = redemption.state in setOf("locked", "verified") && wallet.chainMode != "invalid"
+        return PageContent(
+            body = {
+                Heading(when {
+                    finalized -> "Resgate concluído"
+                    cancelled -> "Resgate cancelado"
+                    failed -> "Resgate não concluído"
+                    else -> "Resgate em andamento"
+                })
+                Intro(when {
+                    finalized -> "O resgate simulado de ${shares(redemption.quantity)} foi registrado."
+                    cancelled -> "As cotas voltaram para sua carteira."
+                    failed -> "A operação não foi concluída. As cotas voltaram para sua carteira."
+                    else -> "As cotas estão reservadas. Avance quando estiver pronto."
+                })
+                if (!cancelled && !failed) {
+                    Detail("Quantidade", shares(redemption.quantity))
+                    Detail("Valor estimado", redemptionValue(redemption.quantity))
+                    Detail("Destino do Pix", redemption.pixDestination, divider = false)
+                    Spacer(Modifier.height(12.dp))
+                }
+                val returned = redemption.state in setOf("cancelled", "failed")
+                val stages = listOf(
+                    (if (returned) "Cotas devolvidas" else "Cotas reservadas") to true,
+                    "Pedido conferido" to (redemption.state in setOf("verified", "pix_credited", "finalized")),
+                    "Pagamento Pix" to (redemption.state in setOf("pix_credited", "finalized")),
+                    "Cotas finalizadas" to (redemption.state == "finalized"),
+                )
+                Card {
+                    stages.forEachIndexed { index, (label, done) ->
+                        val current = when (redemption.state) {
+                            "locked" -> index == 1
+                            "verified" -> index == 2
+                            "pix_credited" -> index == 3
+                            else -> false
+                        }
+                        StatusRow(
+                            label,
+                            when {
+                                done -> "Concluída"
+                                current -> "Agora"
+                                returned -> "Não realizada"
+                                else -> "A seguir"
+                            },
+                            done,
+                            current,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                if (wallet.chainMode == "sepolia") Note("Resgate simulado: o Pix não é enviado e os tokens na Sepolia não mudam.")
+                else if (wallet.chainMode == "invalid" && continueLabel != null) Banner("Resgate indisponível. Tente novamente mais tarde.")
+            },
+            footer = {
+                if (continueLabel != null && wallet.chainMode != "invalid") {
+                    Action(continueLabel) {
+                        request("continueRedemption", Screen.REDEEMED, JSONObject().put("redemptionId", redemption.id))
+                    }
+                }
+                if (continueLabel != null) Action("Continuar depois", ActionStyle.Outline) { view = Screen.WALLET }
+                else Action("Voltar à carteira") { view = Screen.WALLET }
+                if (cancellable) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        LinkButton("Cancelar e devolver cotas", enabled = !busy) {
+                            request("cancelRedemption", Screen.WALLET, JSONObject().put("redemptionId", redemption.id))
+                        }
+                    }
+                }
             },
         )
-        if (!cancelled && !failed) {
-            Detail("Valor estimado", redemptionValue(redemption.quantity))
-            Detail("Destino do Pix", redemption.pixDestination)
-        }
-        Card(tinted = true) {
-            Subheading("Etapas do resgate")
-            val returned = redemption.state in setOf("cancelled", "failed")
-            val stages = listOf(
-                (if (returned) "Cotas devolvidas" else "Cotas reservadas") to (redemption.state in setOf("locked", "verified", "pix_credited", "finalized", "cancelled", "failed")),
-                "Pedido conferido" to (redemption.state in setOf("verified", "pix_credited", "finalized")),
-                "Pagamento Pix" to (redemption.state in setOf("pix_credited", "finalized")),
-                "Cotas finalizadas" to (redemption.state == "finalized"),
-            )
-            stages.forEachIndexed { index, (label, done) ->
-                val current = when (redemption.state) {
-                    "locked" -> index == 1
-                    "verified" -> index == 2
-                    "pix_credited" -> index == 3
-                    else -> false
-                }
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(label, color = if (current) Green else Ink, fontWeight = if (current) FontWeight.Bold else FontWeight.Medium)
-                    Text(when {
-                        done -> "Concluída"
-                        current -> "Agora"
-                        redemption.state in setOf("cancelled", "failed") -> "Não realizada"
-                        else -> "A seguir"
-                    }, color = if (current) Green else Muted)
-                }
-            }
-        }
-        if (wallet.chainMode == "sepolia") {
-            Text("Resgate simulado: o Pix não é enviado e os tokens na Sepolia não mudam.", color = Muted)
-        } else if (wallet.chainMode == "invalid" && redemption.state in setOf("locked", "verified", "pix_credited")) {
-            Card(tinted = true) {
-                Subheading("Resgate indisponível")
-                Text("A configuração da rede está inválida. Tente novamente mais tarde.", color = Muted)
-            }
-        }
-        if (continueLabel != null && wallet.chainMode != "invalid") {
-            Action(continueLabel) {
-                request("continueRedemption", Screen.REDEEMED, JSONObject().put("redemptionId", redemption.id))
-            }
-        }
-        if (continueLabel != null) Action("Continuar depois", ActionStyle.Outline) { view = Screen.WALLET }
-        if (redemption.state in setOf("locked", "verified") && wallet.chainMode != "invalid") {
-            Action("Cancelar e devolver cotas", ActionStyle.Outline) {
-                request("cancelRedemption", Screen.WALLET, JSONObject().put("redemptionId", redemption.id))
-            }
-        }
-        else Action("Voltar à carteira") { view = Screen.WALLET }
     }
 }

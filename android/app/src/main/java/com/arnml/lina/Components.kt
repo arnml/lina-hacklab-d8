@@ -46,19 +46,22 @@ val Dark = Color(0xFF103D35)
 val Mint = Color(0xFFC6E6D6)
 val Paper = Color(0xFFFAFAF7)
 val Ink = Color(0xFF172A29)
-val Muted = Color(0xFF4D5F62)
+val Muted = Color(0xFF3F5153)
+val Amber = Color(0xFFF6E9C8)
+val AmberInk = Color(0xFF5C4410)
+val AmberDot = Color(0xFF9A6A1A)
 val ErrorRed = Color(0xFFA43826)
 val CardTint = Color(0xFFE0F1E8)
 val CardBorder = Color(0xFFD3E1D9)
 val CircleGreen = Color(0xFF1A5348)
 
-enum class ActionStyle { Primary, Outline, Light }
+enum class ActionStyle { Primary, Outline, Light, Link }
 
 @Composable
 fun Heading(value: String, light: Boolean = false) =
     Text(
         value, color = if (light) Color.White else Ink,
-        fontSize = if (light) 44.sp else 32.sp, lineHeight = if (light) 50.sp else 39.sp,
+        fontSize = if (light) 44.sp else 30.sp, lineHeight = if (light) 50.sp else 36.sp,
         fontWeight = FontWeight.Bold,
         modifier = Modifier.semantics { heading() },
     )
@@ -80,16 +83,81 @@ fun Subheading(value: String) = Text(value, color = Ink, fontSize = 19.sp, fontW
 
 @Composable
 fun Intro(value: String) {
-    Spacer(Modifier.height(10.dp))
-    Text(value, color = Muted, fontSize = 17.sp, lineHeight = 23.sp)
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(8.dp))
+    Text(value, color = Muted, fontSize = 16.sp, lineHeight = 23.sp)
+    Spacer(Modifier.height(16.dp))
 }
 
 @Composable
-fun Detail(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = Muted, modifier = Modifier.weight(1f))
-        Text(value, color = Ink, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+fun Detail(label: String, value: String, divider: Boolean = true) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, color = Muted, fontSize = 15.sp, modifier = Modifier.weight(1f))
+            Text(value, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
+        }
+        if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(CardBorder))
+    }
+}
+
+/** Short pending/error message: calm amber, never alarming red. */
+@Composable
+fun Banner(text: String) {
+    Box(Modifier.fillMaxWidth().background(Amber, RoundedCornerShape(12.dp)).padding(14.dp)) {
+        Text(text, color = AmberInk, fontSize = 15.sp, lineHeight = 21.sp)
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+fun Note(text: String) = Text(text, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
+
+@Composable
+fun StatusDot(done: Boolean, current: Boolean = true) {
+    Box(
+        Modifier.size(14.dp)
+            .then(
+                when {
+                    done -> Modifier.background(Green, CircleShape)
+                    current -> Modifier.border(2.dp, AmberDot, CircleShape)
+                    else -> Modifier.border(2.dp, CardBorder, CircleShape)
+                },
+            ),
+    )
+}
+
+/** Left-aligned text action with a 48dp touch target. */
+@Composable
+fun LinkButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    PressableButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Text(label, color = Green, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+/** Round success badge with a check mark, drawn so it needs no icon font. */
+@Composable
+fun SuccessBadge() {
+    androidx.compose.foundation.Canvas(Modifier.size(56.dp)) {
+        drawCircle(Mint)
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        val check = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * .29f, size.height * .53f)
+            lineTo(size.width * .44f, size.height * .67f)
+            lineTo(size.width * .72f, size.height * .36f)
+        }
+        drawPath(check, Dark, style = stroke)
+    }
+}
+
+/** Bottom bar that keeps the main action in thumb reach. */
+@Composable
+fun PinnedBar(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Paper)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(CardBorder))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 10.dp)) { content() }
     }
 }
 
@@ -100,8 +168,8 @@ fun Card(tinted: Boolean = false, content: @Composable () -> Unit) {
         Modifier.fillMaxWidth()
             .background(if (tinted) CardTint else Color.White, shape)
             .border(1.dp, if (tinted) Color.Transparent else CardBorder, shape)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) { content() }
 }
 
@@ -142,15 +210,17 @@ fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionSty
     val (activeContainer, activeContent) = when (style) {
         ActionStyle.Light -> Mint to Dark
         ActionStyle.Outline -> Paper to Green
+        ActionStyle.Link -> Color.Transparent to Mint
         ActionStyle.Primary -> Green to Color.White
     }
-    val container = if (enabled) activeContainer else CardTint
+    val container = if (enabled) activeContainer else if (style == ActionStyle.Link) Color.Transparent else CardTint
     val content = if (enabled) activeContent else Muted
     PressableButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).heightIn(min = 54.dp)
-            .background(container, RoundedCornerShape(14.dp)),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 54.dp)
+            .background(container, RoundedCornerShape(14.dp))
+            .then(if (style == ActionStyle.Outline) Modifier.border(1.5.dp, if (enabled) Green.copy(alpha = .55f) else CardBorder, RoundedCornerShape(14.dp)) else Modifier),
         shape = RoundedCornerShape(14.dp),
     ) {
         Text(label, color = content, fontSize = 16.sp, lineHeight = 19.sp, maxLines = 3, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
@@ -164,11 +234,11 @@ fun QuantityButton(symbol: String, label: String, enabled: Boolean, onClick: () 
         onClick = onClick,
         enabled = enabled,
         contentDescription = label,
-        modifier = Modifier.size(48.dp)
-            .background(if (enabled) Paper else CardTint, shape)
-            .border(1.dp, if (enabled) CardBorder else Color.Transparent, shape),
+        modifier = Modifier.size(52.dp)
+            .background(if (enabled) Color.White else Color.White.copy(alpha = .5f), shape)
+            .border(1.5.dp, if (enabled) Green.copy(alpha = .5f) else CardBorder, shape),
         shape = shape,
     ) {
-        Text(symbol, color = if (enabled) Green else Muted, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+        Text(symbol, color = if (enabled) Green else Muted.copy(alpha = .45f), fontSize = 26.sp, fontWeight = FontWeight.Medium)
     }
 }
