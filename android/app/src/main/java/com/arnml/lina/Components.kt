@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -255,24 +257,54 @@ fun PressableButton(
 }
 
 @Composable
-fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionStyle.Primary, onClick: () -> Unit) {
+fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionStyle.Primary, busy: Boolean = false, onClick: () -> Unit) {
     val (activeContainer, activeContent) = when (style) {
         ActionStyle.Light -> Mint to Dark
         ActionStyle.Outline -> Paper to Green
         ActionStyle.Link -> Color.Transparent to Mint
         ActionStyle.Primary -> Green to Color.White
     }
-    val container = if (enabled) activeContainer else if (style == ActionStyle.Link) Color.Transparent else CardTint
-    val content = if (enabled) activeContent else Muted
+    // Like the web app, a button keeps its look while a request runs; only unavailable buttons turn pale.
+    val looksActive = enabled || busy
+    val container = if (looksActive) activeContainer else if (style == ActionStyle.Link) Color.Transparent else CardTint
+    val content = if (looksActive) activeContent else Muted
     PressableButton(
         onClick = onClick,
-        enabled = enabled,
+        enabled = enabled && !busy,
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 54.dp)
             .background(container, RoundedCornerShape(14.dp))
-            .then(if (style == ActionStyle.Outline) Modifier.border(1.5.dp, if (enabled) Green.copy(alpha = .55f) else CardBorder, RoundedCornerShape(14.dp)) else Modifier),
+            .then(if (style == ActionStyle.Outline) Modifier.border(1.5.dp, if (looksActive) Green.copy(alpha = .55f) else CardBorder, RoundedCornerShape(14.dp)) else Modifier),
         shape = RoundedCornerShape(14.dp),
     ) {
-        Text(label, color = content, fontSize = 16.sp, lineHeight = 19.sp, maxLines = 3, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (busy && enabled && style == ActionStyle.Primary) Spinner(content, 18.dp)
+            Text(label, color = content, fontSize = 16.sp, lineHeight = 19.sp, maxLines = 3, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+/** Small indeterminate ring in the brand colors. */
+@Composable
+fun Spinner(color: Color, size: androidx.compose.ui.unit.Dp = 22.dp) {
+    androidx.compose.material3.CircularProgressIndicator(
+        modifier = Modifier.size(size),
+        color = color,
+        trackColor = color.copy(alpha = .25f),
+        strokeWidth = 2.5.dp,
+    )
+}
+
+/** Shown while a slow request runs, so the wait reads as progress instead of a frozen screen. */
+@Composable
+fun LoadingPanel(title: String, detail: String) {
+    Card(tinted = true) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Spinner(Green, 28.dp)
+            Column(Modifier.semantics { contentDescription = "$title. $detail" }) {
+                Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(detail, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
+            }
+        }
     }
 }
 
@@ -289,5 +321,46 @@ fun QuantityButton(symbol: String, label: String, enabled: Boolean, onClick: () 
         shape = shape,
     ) {
         Text(symbol, color = if (enabled) Green else Muted.copy(alpha = .45f), fontSize = 26.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** QR for the demo Pix plus a copy button. The code is built to be unpayable (see web/lib/pix.mjs). */
+@Composable
+fun PixCodeCard(code: String, value: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var copied by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(copied) {
+        if (copied) { kotlinx.coroutines.delay(2000); copied = false }
+    }
+    val modules = remember(code) {
+        val hints = mapOf(com.google.zxing.EncodeHintType.MARGIN to 0, com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M)
+        com.google.zxing.qrcode.QRCodeWriter().encode(code, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0, hints)
+    }
+    Card {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Pix de demonstração · não paga de verdade", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Box(
+                Modifier.size(208.dp).background(Color.White).padding(6.dp)
+                    .semantics { contentDescription = "QR Code do Pix de $value" },
+            ) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val cell = size.width / modules.width
+                    for (y in 0 until modules.height) for (x in 0 until modules.width) {
+                        if (modules.get(x, y)) drawRect(Dark, androidx.compose.ui.geometry.Offset(x * cell, y * cell), androidx.compose.ui.geometry.Size(cell + .5f, cell + .5f))
+                    }
+                }
+            }
+            Text(value, color = Green, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Pelo celular: abra o app do banco, escolha Pix e depois Pix copia e cola.", color = Muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+            Text(
+                code, color = Dark, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().background(CardTint, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+            )
+            ActionButton(if (copied) "Código copiado ✓" else "Copiar código Pix", enabled = true, style = ActionStyle.Outline) {
+                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Pix copia e cola", code))
+                copied = true
+            }
+        }
     }
 }

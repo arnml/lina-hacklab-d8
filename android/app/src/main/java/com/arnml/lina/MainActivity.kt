@@ -295,7 +295,7 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun Action(label: String, style: ActionStyle = ActionStyle.Primary, enabled: Boolean = true, onClick: () -> Unit) =
-        ActionButton(label, enabled = !busy && enabled, style = style, onClick = onClick)
+        ActionButton(label, enabled = enabled, style = style, busy = busy, onClick = onClick)
 
     @Composable
     private fun App() {
@@ -345,7 +345,7 @@ class MainActivity : FragmentActivity() {
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 if (error.isNotEmpty()) Banner(error)
-                if (busy && view != Screen.LOADING) Note(if (retrying) "Conexão instável. Tentando de novo…" else "Aguarde…")
+                if (busy && view != Screen.LOADING && view != Screen.PROCESSING) Note(if (retrying) "Conexão instável. Tentando de novo…" else "Aguarde…")
                 content.body()
             }
             content.footer?.let { footer -> PinnedBar { footer() } }
@@ -819,6 +819,7 @@ class MainActivity : FragmentActivity() {
         body = {
             Heading("Pague ${purchaseValue(order.quantity)} com Pix")
             Intro("Pix de demonstração · nenhum valor será transferido.")
+            order.pixCode?.let { PixCodeCard(it, purchaseValue(order.quantity)); Spacer(Modifier.height(10.dp)) }
             Detail("Pedido", order.code)
             Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Situação", color = Muted, fontSize = 15.sp)
@@ -841,11 +842,18 @@ class MainActivity : FragmentActivity() {
             Intro(if (invalid) "Pedido salvo. O registro volta quando a rede estiver disponível." else "Consulte o registro para continuar este pedido.")
             Card {
                 StatusRow("Pagamento", "Confirmado", true)
-                StatusRow("Registro das cotas", if (invalid) "Indisponível" else "Aguardando consulta", false)
+                StatusRow("Registro das cotas", if (invalid) "Indisponível" else if (busy) "Registrando…" else "Aguardando consulta", false)
             }
             Spacer(Modifier.height(12.dp))
+            if (busy && !invalid) {
+                LoadingPanel(
+                    if (retrying) "Conexão instável" else "Registrando suas cotas",
+                    if (retrying) "Tentando de novo o mesmo pedido. Não precisa pagar outra vez." else "A rede de teste confirma em até 1 minuto. Pode manter o app aberto.",
+                )
+                Spacer(Modifier.height(12.dp))
+            }
             Note("Pedido ${order.code}")
-            if (!invalid) Note("Se falhar, tente de novo. O pedido será retomado sem novo Pix.")
+            if (!invalid && !busy) Note("Se falhar, tente de novo. O pedido será retomado sem novo Pix.")
         },
         footer = {
             Action("Consultar registro", enabled = wallet.chainMode != "invalid") { request("register", Screen.RECEIPT) }

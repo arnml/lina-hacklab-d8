@@ -55,7 +55,7 @@ class LinaApi(baseUrl: String) {
         val items = data.getJSONArray("orders")
         val orders = (0 until items.length()).map {
             val item = items.getJSONObject(it)
-            Order(item.getString("id"), item.getInt("quantity"), item.getString("state"), item.optString("chainTxHash").takeIf(String::isNotBlank))
+            Order(item.getString("id"), item.getInt("quantity"), item.getString("state"), item.optString("chainTxHash").takeIf(String::isNotBlank), item.optString("pixCode").takeIf(String::isNotBlank))
         }
         val redeemed = data.optJSONArray("redemptions")
         val redemptions = (0 until (redeemed?.length() ?: 0)).map {

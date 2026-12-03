@@ -31,7 +31,7 @@ data class Profile(
 
 data class DailyLimit(val limit: Int = 5, val spent: Int = 0, val remaining: Int = 5)
 
-data class Order(val id: String, val quantity: Int, val state: String, val chainTxHash: String? = null) {
+data class Order(val id: String, val quantity: Int, val state: String, val chainTxHash: String? = null, val pixCode: String? = null) {
     /** Short code shown to the user. */
     val code get() = id.take(8).uppercase()
 
