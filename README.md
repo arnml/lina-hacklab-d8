@@ -48,7 +48,7 @@ sequenceDiagram
 
 - **Sepolia:** a compra de Luiza emite cotas ERC-20 de teste. [Conferir transação](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365).
 - **Simulação:** Pix, transferências e resgates. No modo Sepolia, saídas atualizam o saldo disponível da demonstração, mas não movimentam tokens nem dinheiro real. A recuperação só está disponível no modo de simulação.
-- **Android:** a biometria desbloqueia a sessão salva no aparelho; ainda não é uma passkey para autorizar transações.
+- **Android:** PIN do aparelho ou biometria desbloqueia a sessão salva, que volta a ficar bloqueada ao sair do app; ainda não é uma passkey para autorizar transações. O primeiro acesso com perfil demo continua sem autenticação.
 
 ## Cobertura do D-8 por nível
 

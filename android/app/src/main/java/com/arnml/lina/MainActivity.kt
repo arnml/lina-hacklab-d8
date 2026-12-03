@@ -119,6 +119,8 @@ class MainActivity : FragmentActivity() {
     private var voiceStartedAtMs = 0L
     private var voicePlayer: MediaPlayer? = null
     private var isInForeground = true
+    private var unlockPromptShowing = false
+    private var needsUnlockOnResume = false
     private var welcomePlayed = false
     private val tokenStore by lazy { TokenStore(this) }
     private val api by lazy { LinaApi(BuildConfig.API_URL) }
@@ -126,7 +128,10 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
         setContent { MaterialTheme { App() } }
-        if (tokenStore.exists()) unlock()
+        if (tokenStore.exists()) {
+            view = Screen.UNLOCK
+            unlock()
+        }
     }
 
     override fun onDestroy() {
@@ -140,12 +145,21 @@ class MainActivity : FragmentActivity() {
         isInForeground = false
         cancelVoiceRecording()
         stopVoicePlayback()
+        if (!unlockPromptShowing && tokenStore.exists() && token != null) {
+            token = null
+            view = Screen.UNLOCK
+            needsUnlockOnResume = true
+        }
         super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
         isInForeground = true
+        if (needsUnlockOnResume) {
+            needsUnlockOnResume = false
+            unlock()
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -158,20 +172,25 @@ class MainActivity : FragmentActivity() {
     // ---- Session -----------------------------------------------------------
 
     private fun unlock() {
+        if (unlockPromptShowing) return
         val allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
         if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
-            restoreSession()
+            view = Screen.UNLOCK
+            error = "Configure a digital ou senha de bloqueio do aparelho para proteger a Lina."
             return
         }
         view = Screen.UNLOCK
+        unlockPromptShowing = true
         val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    unlockPromptShowing = false
                     restoreSession()
                 }
 
                 override fun onAuthenticationError(code: Int, message: CharSequence) {
+                    unlockPromptShowing = false
                     error = message.toString()
                 }
             })
@@ -540,10 +559,10 @@ class MainActivity : FragmentActivity() {
                 playVoiceResponse(greetingId)
             }
         }
-        BackHandler(enabled = view !in setOf(Screen.WELCOME, Screen.WALLET)) {
+        BackHandler(enabled = view == Screen.UNLOCK || view !in setOf(Screen.WELCOME, Screen.WALLET)) {
             when (view) {
                 Screen.IDENTITY -> view = Screen.WELCOME
-                Screen.UNLOCK -> view = Screen.WELCOME
+                Screen.UNLOCK -> Unit
                 else -> view = Screen.WALLET
             }
         }
