@@ -31,6 +31,32 @@ const VIEW_BY_ORDER_STATE = {
 
 const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY];
 const BACK_TARGETS = { [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
+
+function voiceScreenFor(view) {
+  return ({
+    [VIEW.PIX]: "pix_waiting", [VIEW.PROCESSING]: "pix_received", [VIEW.RECEIPT]: "receipt",
+    [VIEW.OFFER]: "offer", [VIEW.REDEEM]: "redeem", [VIEW.REDEEMED]: "redeem_progress",
+    [VIEW.TRANSFER]: "transfer", [VIEW.TRANSFERRED]: "transferred", [VIEW.WALLET]: "wallet",
+  })[view] || null;
+}
+
+function voiceContextFor(view, wallet, redemption) {
+  if (view === VIEW.WALLET) {
+    const pending = wallet.orders.some(order => order.state === ORDER_STATE.WAITING_PIX || order.state === ORDER_STATE.PIX_RECEIVED);
+    const canBuy = wallet.chainMode !== "invalid" && !(wallet.profile?.id === "guardian" && wallet.chainMode === "sepolia");
+    const canManage = wallet.balance > 0 && wallet.dailyLimit?.remaining > 0 && (wallet.chainMode === "simulation" || wallet.chainMode === "sepolia");
+    return pending ? canManage ? "wallet_pending_holdings" : "wallet_pending"
+      : canBuy ? canManage ? "wallet_buy_holdings" : "wallet_buy"
+        : canManage ? "wallet_holdings" : "wallet_general";
+  }
+  if (view === VIEW.REDEEMED) return `redeem_${redemption?.state || "unknown"}`;
+  return ({
+    [VIEW.OFFER]: "offer", [VIEW.PIX]: "pix_waiting", [VIEW.PROCESSING]: "pix_received",
+    [VIEW.RECEIPT]: "receipt", [VIEW.REDEEM]: "redeem_review", [VIEW.TRANSFER]: "transfer_review",
+    [VIEW.TRANSFERRED]: "transfer_done",
+  })[view] || null;
+}
+
 function LinaPhone({ profileId, active }) {
   const [view, setView] = useState(VIEW.LOADING);
   const [wallet, setWallet] = useState(INITIAL_WALLET);
@@ -49,6 +75,7 @@ function LinaPhone({ profileId, active }) {
   const voiceNoticeTimerRef = useRef(null);
   const voiceStartedAtRef = useRef(0);
   const cancelVoiceRef = useRef(false);
+  const voiceContextRef = useRef(null);
   const welcomePlayedRef = useRef(false);
   const { busy, error, send } = useDemoApi(profileId);
 
@@ -58,6 +85,7 @@ function LinaPhone({ profileId, active }) {
   const orderCode = order?.id.slice(0, 8).toUpperCase();
   const isWelcome = WELCOME_VIEWS.includes(view);
   const goTo = target => () => setView(target);
+  voiceContextRef.current = { screen: voiceScreenFor(view), context: voiceContextFor(view, wallet, redemption) };
 
   useEffect(() => {
     fetchWallet(profileId).then(data => {
@@ -97,12 +125,12 @@ function LinaPhone({ profileId, active }) {
   }, [view, active]);
 
   useEffect(() => {
-    if (active && view === VIEW.WALLET && !welcomePlayedRef.current) {
+    if (active && view === VIEW.WALLET && wallet.profile && !welcomePlayedRef.current) {
       welcomePlayedRef.current = true;
       cancelVoiceRef.current = false;
-      playVoiceAnswer("wallet_help");
+      playVoiceAnswer(voiceContextFor(view, wallet, redemption).startsWith("wallet_pending") ? "wallet_pending" : "wallet_help");
     }
-  }, [view, active]);
+  }, [view, active, wallet, redemption]);
 
   /** Runs an order action on the server and, on success, shows `nextView`. */
   async function act(action, nextView, extra = {}) {
@@ -186,26 +214,35 @@ function LinaPhone({ profileId, active }) {
     setView(VIEW.WELCOME);
   }
 
-  function playVoiceAnswer(audioId) {
+  function playVoiceAnswer(audioId, { keepNotice = false } = {}) {
     const answer = voiceCatalog.find(item => item.id === audioId) || voiceCatalog.find(item => item.id === "fallback");
     if (!answer || cancelVoiceRef.current) return;
     const audio = new Audio(`/voice/${answer.id}.mp3`);
     window.clearTimeout(voiceNoticeTimerRef.current);
     voiceAudioRef.current = audio;
     setVoiceState("speaking");
-    setVoiceNotice("");
+    if (!keepNotice) setVoiceNotice("");
     audio.onended = () => {
       voiceAudioRef.current = null;
       setVoiceState("idle");
     };
-    audio.onerror = () => {
+    let failureHandled = false;
+    const playbackFailed = () => {
+      if (failureHandled) return;
+      failureHandled = true;
       voiceAudioRef.current = null;
       setVoiceState("idle");
+      if (answer.id === "voice_unavailable") setVoiceNotice("Áudio indisponível agora. Use os botões da tela.");
+      else {
+        setVoiceNotice("Não consegui reproduzir a resposta. Tente novamente.");
+        playVoiceAnswer("voice_unavailable", { keepNotice: true });
+      }
     };
-    audio.play().catch(() => setVoiceState("idle"));
+    audio.onerror = playbackFailed;
+    audio.play().catch(playbackFailed);
   }
 
-  async function sendVoiceQuestion(blob, durationSeconds, screen) {
+  async function sendVoiceQuestion(blob, durationSeconds, screen, context) {
     if (cancelVoiceRef.current) return;
     setVoiceState("processing");
     setVoiceNotice("Entendendo sua pergunta…");
@@ -213,17 +250,28 @@ function LinaPhone({ profileId, active }) {
     const extension = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
     form.append("audio", blob, `pergunta.${extension}`);
     form.append("screen", screen);
+    form.append("context", context);
     form.append("durationSeconds", String(durationSeconds));
     try {
       const response = await fetch("/api/voice", { method: "POST", body: form });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "A ajuda por voz está indisponível agora.");
-      if (!cancelVoiceRef.current) playVoiceAnswer(result.audioId);
-    } catch (error) {
-      if (!cancelVoiceRef.current) {
+      if (cancelVoiceRef.current) return;
+      if (voiceContextRef.current?.screen === screen && voiceContextRef.current?.context === context) playVoiceAnswer(result.audioId);
+      else {
         setVoiceState("idle");
-        setVoiceNotice(error.message || "A ajuda por voz está indisponível agora. Tente novamente.");
+        setVoiceNotice("");
       }
+    } catch (error) {
+      if (cancelVoiceRef.current) return;
+      if (voiceContextRef.current?.screen !== screen || voiceContextRef.current?.context !== context) {
+        setVoiceState("idle");
+        setVoiceNotice("");
+        return;
+      }
+      setVoiceState("idle");
+      setVoiceNotice(error.message || "A ajuda por voz está indisponível agora. Tente novamente.");
+      playVoiceAnswer("voice_unavailable", { keepNotice: true });
     }
   }
 
@@ -246,15 +294,11 @@ function LinaPhone({ profileId, active }) {
       return;
     }
 
-    const screen = view === VIEW.PIX ? "pix_waiting"
-      : view === VIEW.PROCESSING ? "pix_received"
-        : view === VIEW.RECEIPT ? "receipt"
-          : view === VIEW.OFFER ? "offer"
-            : view === VIEW.REDEEM ? "redeem"
-              : view === VIEW.REDEEMED ? "redeem_progress"
-                : view === VIEW.TRANSFER ? "transfer"
-                  : view === VIEW.TRANSFERRED ? "transferred"
-                    : view === VIEW.WALLET ? "wallet" : "welcome";
+    const { screen, context } = voiceContextRef.current || {};
+    if (!screen || !context) {
+      playVoiceAnswer("voice_unavailable");
+      return;
+    }
     setVoiceState("processing");
     setVoiceNotice("Preparando o microfone…");
     try {
@@ -280,7 +324,7 @@ function LinaPhone({ profileId, active }) {
           playVoiceAnswer("fallback");
           return;
         }
-        void sendVoiceQuestion(blob, duration, screen);
+        void sendVoiceQuestion(blob, duration, screen, context);
       };
       recorder.start(200);
       voiceStartedAtRef.current = performance.now();
@@ -292,6 +336,7 @@ function LinaPhone({ profileId, active }) {
     } catch {
       setVoiceState("idle");
       setVoiceNotice("Microfone não disponível. Use os botões da tela.");
+      playVoiceAnswer("voice_unavailable", { keepNotice: true });
     }
   }
 

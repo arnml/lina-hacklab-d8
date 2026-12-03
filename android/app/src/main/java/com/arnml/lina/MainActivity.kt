@@ -95,7 +95,7 @@ private const val MAX_RETRY_AFTER_S = 8
 /** Safe to repeat: the server keys each of these by an order, redemption or transfer id. */
 private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", "continueRedemption", "cancelRedemption")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
-private val VOICE_IDS = setOf("wallet_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_progress", "transfer_review", "action_required", "fallback")
+private val VOICE_IDS = setOf("wallet_help", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "action_required", "fallback", "voice_unavailable")
 private const val VOICE_PERMISSION_REQUEST_CODE = 2048
 
 class MainActivity : FragmentActivity() {
@@ -152,10 +152,7 @@ class MainActivity : FragmentActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != VOICE_PERMISSION_REQUEST_CODE) return
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) startVoiceRecording()
-        else {
-            voiceState = "idle"
-            voiceNotice = "Permita o microfone para perguntar à Lina."
-        }
+        else playVoiceResponse("voice_unavailable", "Permita o microfone para perguntar à Lina.")
     }
 
     // ---- Session -----------------------------------------------------------
@@ -283,6 +280,36 @@ class MainActivity : FragmentActivity() {
         else -> "welcome"
     }
 
+    private fun voiceContextFor(screen: Screen): String {
+        if (screen == Screen.WALLET) {
+            val pending = wallet.inProgress.isNotEmpty()
+            val canBuy = wallet.chainMode != "invalid" && !(wallet.profile.id == "guardian" && wallet.chainMode == "sepolia")
+            val canManage = wallet.balance > 0 && wallet.dailyLimit.remaining > 0 && wallet.chainMode in setOf("simulation", "sepolia")
+            return when {
+                pending && canManage -> "wallet_pending_holdings"
+                pending -> "wallet_pending"
+                canBuy && canManage -> "wallet_buy_holdings"
+                canBuy -> "wallet_buy"
+                canManage -> "wallet_holdings"
+                else -> "wallet_general"
+            }
+        }
+        if (screen == Screen.REDEEMED) {
+            val state = wallet.redemptions.find { it.id == redemptionId }?.state ?: "unknown"
+            return "redeem_$state"
+        }
+        return when (screen) {
+            Screen.OFFER -> "offer"
+            Screen.PIX -> "pix_waiting"
+            Screen.PROCESSING -> "pix_received"
+            Screen.RECEIPT -> "receipt"
+            Screen.REDEEM -> "redeem_review"
+            Screen.TRANSFER -> "transfer_review"
+            Screen.TRANSFERRED -> "transfer_done"
+            else -> "unknown"
+        }
+    }
+
     @Suppress("DEPRECATION")
     private fun startVoiceRecording() {
         if (voiceState != "idle") return
@@ -314,8 +341,7 @@ class MainActivity : FragmentActivity() {
         } catch (_: Exception) {
             recorder.release()
             file.delete()
-            voiceState = "idle"
-            voiceNotice = "Não consegui iniciar o microfone. Use os botões da tela."
+            playVoiceResponse("voice_unavailable", "Não consegui iniciar o microfone. Use os botões da tela.")
         }
     }
 
@@ -325,21 +351,20 @@ class MainActivity : FragmentActivity() {
         val file = voiceFile
         voiceFile = null
         val screenAtStart = voiceScreenFor(view)
+        val contextAtStart = voiceContextFor(view)
         val durationSeconds = ((SystemClock.elapsedRealtime() - voiceStartedAtMs) / 1000.0).coerceAtMost(9.0)
         try {
             recorder.stop()
         } catch (_: RuntimeException) {
             recorder.release()
             file?.delete()
-            voiceState = "idle"
-            voiceNotice = "Não ouvi a pergunta. Toque e tente de novo."
+            playVoiceResponse("fallback", "Não ouvi a pergunta. Toque no microfone e tente de novo.")
             return
         }
         recorder.release()
         if (file == null || file.length() < 100 || durationSeconds < 0.35) {
             file?.delete()
-            voiceState = "idle"
-            voiceNotice = "Fale por mais um instante e tente de novo."
+            playVoiceResponse("fallback", "Fale por mais um instante e tente de novo.")
             return
         }
 
@@ -347,11 +372,11 @@ class MainActivity : FragmentActivity() {
         voiceNotice = "Entendendo sua pergunta…"
         Thread {
             try {
-                val reply = api.askVoice(token, file, screenAtStart, durationSeconds)
+                val reply = api.askVoice(token, file, screenAtStart, contextAtStart, durationSeconds)
                 runOnUiThread {
                     if (!isInForeground) {
                         voiceState = "idle"
-                    } else if (voiceScreenFor(view) == screenAtStart) playVoiceResponse(reply.audioId)
+                    } else if (voiceScreenFor(view) == screenAtStart && voiceContextFor(view) == contextAtStart) playVoiceResponse(reply.audioId)
                     else {
                         voiceState = "idle"
                         voiceNotice = ""
@@ -362,9 +387,9 @@ class MainActivity : FragmentActivity() {
                 runOnUiThread {
                     if (!isInForeground) {
                         voiceState = "idle"
-                    } else if (voiceScreenFor(view) == screenAtStart) {
+                    } else if (voiceScreenFor(view) == screenAtStart && voiceContextFor(view) == contextAtStart) {
                         voiceState = "idle"
-                        voiceNotice = "A ajuda por voz está indisponível agora. Tente novamente."
+                        playVoiceResponse("voice_unavailable", "A ajuda por voz está indisponível agora. Tente novamente.")
                     } else {
                         voiceState = "idle"
                         voiceNotice = ""
@@ -375,7 +400,7 @@ class MainActivity : FragmentActivity() {
         }.start()
     }
 
-    private fun playVoiceResponse(requestedId: String) {
+    private fun playVoiceResponse(requestedId: String, notice: String = "") {
         val safeId = requestedId.takeIf { it in VOICE_IDS } ?: "fallback"
         val resource = resources.getIdentifier(safeId, "raw", packageName)
         if (resource == 0) {
@@ -384,13 +409,25 @@ class MainActivity : FragmentActivity() {
             return
         }
         stopVoicePlayback()
-        voiceState = "speaking"
-        voiceNotice = ""
-        voicePlayer = MediaPlayer.create(this, resource)?.apply {
-            setOnCompletionListener { stopVoicePlayback() }
-            setOnErrorListener { player, _, _ -> player.release(); voicePlayer = null; voiceState = "idle"; true }
-            start()
+        val player = MediaPlayer.create(this, resource)
+        if (player == null) {
+            voiceState = "idle"
+            voiceNotice = "Áudio indisponível agora. Use os botões da tela."
+            return
         }
+        voiceState = "speaking"
+        voiceNotice = notice
+        voicePlayer = player
+        player.setOnCompletionListener { stopVoicePlayback() }
+        player.setOnErrorListener { failedPlayer, _, _ ->
+            failedPlayer.release()
+            voicePlayer = null
+            voiceState = "idle"
+            if (safeId == "voice_unavailable") voiceNotice = "Áudio indisponível agora. Use os botões da tela."
+            else playVoiceResponse("voice_unavailable", "Não consegui reproduzir a resposta. Tente novamente.")
+            true
+        }
+        player.start()
     }
 
     private fun stopVoicePlayback() {
@@ -499,7 +536,8 @@ class MainActivity : FragmentActivity() {
                 voiceNotice = ""
             } else if (!welcomePlayed) {
                 welcomePlayed = true
-                playVoiceResponse("wallet_help")
+                val greetingId = if (voiceContextFor(Screen.WALLET).startsWith("wallet_pending")) "wallet_pending" else "wallet_help"
+                playVoiceResponse(greetingId)
             }
         }
         BackHandler(enabled = view !in setOf(Screen.WELCOME, Screen.WALLET)) {

@@ -26,7 +26,7 @@ class LinaApi(baseUrl: String) {
     private val voiceEndpoint = "$base/api/voice"
 
     /** Uploads a short recording to the app server; the OpenAI credential never reaches Android. */
-    fun askVoice(token: String?, audio: File, screen: String, durationSeconds: Double): VoiceReply {
+    fun askVoice(token: String?, audio: File, screen: String, context: String, durationSeconds: Double): VoiceReply {
         val boundary = "LinaVoice${System.currentTimeMillis()}"
         val connection = (URL(voiceEndpoint).openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT_MS
@@ -43,6 +43,7 @@ class LinaApi(baseUrl: String) {
                 output.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray(Charsets.UTF_8))
             }
             field("screen", screen)
+            field("context", context)
             field("durationSeconds", durationSeconds.toString())
             output.write("--$boundary\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"pergunta.m4a\"\r\nContent-Type: audio/mp4\r\n\r\n".toByteArray(Charsets.UTF_8))
             audio.inputStream().use { it.copyTo(output) }

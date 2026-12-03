@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,7 +8,11 @@ if (!apiKey) throw new Error("Configure OPENAI_API_KEY no ambiente antes de gera
 
 const catalog = JSON.parse(await readFile(resolve(root, "lib/voice-catalog.json"), "utf8"));
 const outputs = [resolve(root, "public/voice"), resolve(root, "../android/app/src/main/res/raw")];
-for (const item of catalog) {
+const requestedIds = new Set(process.argv.slice(2));
+const items = requestedIds.size ? catalog.filter(item => requestedIds.has(item.id)) : catalog;
+if (requestedIds.size && items.length !== requestedIds.size) throw new Error("Unknown voice ID in arguments.");
+await Promise.all(outputs.map(directory => rm(resolve(directory, "redeem_progress.mp3"), { force: true })));
+for (const item of items) {
   const filename = `${item.id.replaceAll(".", "_")}.mp3`;
   const targets = outputs.map(directory => resolve(directory, filename));
   const response = await fetch("https://api.openai.com/v1/audio/speech", {
