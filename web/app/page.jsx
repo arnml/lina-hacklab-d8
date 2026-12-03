@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MIN_QUANTITY, ORDER_STATE } from "../lib/orders.mjs";
+import voiceCatalog from "../lib/voice-catalog.json" with { type: "json" };
 import { PhonePreview } from "./phone-preview";
 import { fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
-import { Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, Wallet, WalletLoading, Welcome } from "./screens";
+import { Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome } from "./screens";
 
 const VIEW = {
   LOADING: "loading",
@@ -30,18 +31,6 @@ const VIEW_BY_ORDER_STATE = {
 
 const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY];
 const BACK_TARGETS = { [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
-const GUIDE_TIPS = {
-  [VIEW.IDENTITY]: "Perfil de teste. Nenhuma senha ou passkey real.",
-  [VIEW.WALLET]: "A compra entra no saldo após o registro.",
-  [VIEW.OFFER]: "Escolha a quantidade e gere um Pix de teste.",
-  [VIEW.PIX]: "Confirme o Pix de teste para liberar o registro.",
-  [VIEW.PROCESSING]: "Consulte o mesmo pedido para iniciar ou retomar o registro.",
-  [VIEW.RECEIPT]: "Confira o recibo e o registro da compra.",
-  [VIEW.REDEEM]: "Revise quantidade, estimativa e destino antes de confirmar.",
-  [VIEW.REDEEMED]: "Avance as etapas do resgate simulado.",
-  [VIEW.TRANSFER]: "Revise o destino. O limite diário é de cinco cotas.",
-};
-
 function LinaPhone({ profileId, active }) {
   const [view, setView] = useState(VIEW.LOADING);
   const [wallet, setWallet] = useState(INITIAL_WALLET);
@@ -51,8 +40,16 @@ function LinaPhone({ profileId, active }) {
   const [redemptionId, setRedemptionId] = useState(null);
   const [transferId, setTransferId] = useState(null);
   const [transferQuantity, setTransferQuantity] = useState(1);
-  const [guideEnabled, setGuideEnabled] = useState(true);
-  const [guideDismissed, setGuideDismissed] = useState(false);
+  const [voiceState, setVoiceState] = useState("idle");
+  const [voiceNotice, setVoiceNotice] = useState("");
+  const recorderRef = useRef(null);
+  const voiceStreamRef = useRef(null);
+  const voiceAudioRef = useRef(null);
+  const voiceTimerRef = useRef(null);
+  const voiceNoticeTimerRef = useRef(null);
+  const voiceStartedAtRef = useRef(0);
+  const cancelVoiceRef = useRef(false);
+  const welcomePlayedRef = useRef(false);
   const { busy, error, send } = useDemoApi(profileId);
 
   const order = wallet.orders.find(item => item.id === orderId);
@@ -87,15 +84,25 @@ function LinaPhone({ profileId, active }) {
   }, [profileId]);
 
   useEffect(() => {
-    try { setGuideEnabled(localStorage.getItem("lina-guide") !== "off"); } catch { /* storage may be unavailable */ }
-  }, []);
+    cancelVoiceRef.current = true;
+    window.clearTimeout(voiceTimerRef.current);
+    window.clearTimeout(voiceNoticeTimerRef.current);
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    voiceStreamRef.current?.getTracks().forEach(track => track.stop());
+    voiceStreamRef.current = null;
+    voiceAudioRef.current?.pause();
+    voiceAudioRef.current = null;
+    setVoiceState("idle");
+    setVoiceNotice("");
+  }, [view, active]);
 
-  useEffect(() => setGuideDismissed(false), [view]);
-
-  function toggleGuide(enabled) {
-    setGuideEnabled(enabled);
-    try { localStorage.setItem("lina-guide", enabled ? "on" : "off"); } catch { /* storage may be unavailable */ }
-  }
+  useEffect(() => {
+    if (active && view === VIEW.WALLET && !welcomePlayedRef.current) {
+      welcomePlayedRef.current = true;
+      cancelVoiceRef.current = false;
+      playVoiceAnswer("wallet_help");
+    }
+  }, [view, active]);
 
   /** Runs an order action on the server and, on success, shows `nextView`. */
   async function act(action, nextView, extra = {}) {
@@ -175,7 +182,118 @@ function LinaPhone({ profileId, active }) {
     setWallet(INITIAL_WALLET);
     setOrderId(null);
     setRedemptionId(null);
+    welcomePlayedRef.current = false;
     setView(VIEW.WELCOME);
+  }
+
+  function playVoiceAnswer(audioId, transcript = "") {
+    const answer = voiceCatalog.find(item => item.id === audioId) || voiceCatalog.find(item => item.id === "fallback");
+    if (!answer || cancelVoiceRef.current) return;
+    const audio = new Audio(`/voice/${answer.id}.mp3`);
+    window.clearTimeout(voiceNoticeTimerRef.current);
+    voiceAudioRef.current = audio;
+    setVoiceState("speaking");
+    setVoiceNotice(`${transcript ? `Ouvi: ${transcript}. ` : ""}${answer.text} Voz gerada por IA.`);
+    voiceNoticeTimerRef.current = window.setTimeout(() => setVoiceNotice(""), 9000);
+    audio.onended = () => {
+      voiceAudioRef.current = null;
+      setVoiceState("idle");
+    };
+    audio.onerror = () => {
+      voiceAudioRef.current = null;
+      setVoiceState("idle");
+    };
+    audio.play().catch(() => setVoiceState("idle"));
+  }
+
+  async function sendVoiceQuestion(blob, durationSeconds, screen) {
+    if (cancelVoiceRef.current) return;
+    setVoiceState("processing");
+    setVoiceNotice("Entendendo sua pergunta…");
+    const form = new FormData();
+    const extension = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+    form.append("audio", blob, `pergunta.${extension}`);
+    form.append("screen", screen);
+    form.append("durationSeconds", String(durationSeconds));
+    try {
+      const response = await fetch("/api/voice", { method: "POST", body: form });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "A ajuda por voz está indisponível agora.");
+      if (!cancelVoiceRef.current) playVoiceAnswer(result.audioId, result.transcript);
+    } catch (error) {
+      if (!cancelVoiceRef.current) {
+        setVoiceState("idle");
+        setVoiceNotice(error.message || "A ajuda por voz está indisponível agora. Tente novamente.");
+      }
+    }
+  }
+
+  async function startVoiceQuestion() {
+    cancelVoiceRef.current = false;
+    if (voiceState === "speaking") {
+      voiceAudioRef.current?.pause();
+      voiceAudioRef.current = null;
+      setVoiceState("idle");
+      return;
+    }
+    if (voiceState === "listening") {
+      window.clearTimeout(voiceTimerRef.current);
+      recorderRef.current?.stop();
+      return;
+    }
+    if (voiceState !== "idle") return;
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      playVoiceAnswer("fallback");
+      return;
+    }
+
+    const screen = view === VIEW.PIX ? "pix_waiting"
+      : view === VIEW.PROCESSING ? "pix_received"
+        : view === VIEW.RECEIPT ? "receipt"
+          : view === VIEW.OFFER ? "offer"
+            : view === VIEW.REDEEM ? "redeem"
+              : view === VIEW.REDEEMED ? "redeem_progress"
+                : view === VIEW.TRANSFER ? "transfer"
+                  : view === VIEW.TRANSFERRED ? "transferred"
+                    : view === VIEW.WALLET ? "wallet" : "welcome";
+    setVoiceState("processing");
+    setVoiceNotice("Preparando o microfone…");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (cancelVoiceRef.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
+      voiceStreamRef.current = stream;
+      const mimeType = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus"].find(type => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const chunks = [];
+      recorderRef.current = recorder;
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = () => {
+        stream.getTracks().forEach(track => track.stop());
+        voiceStreamRef.current = null;
+        recorderRef.current = null;
+        if (cancelVoiceRef.current) return;
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        const duration = Math.min(9, (performance.now() - voiceStartedAtRef.current) / 1000);
+        if (duration < 0.35 || blob.size < 100) {
+          playVoiceAnswer("fallback");
+          return;
+        }
+        void sendVoiceQuestion(blob, duration, screen);
+      };
+      recorder.start(200);
+      voiceStartedAtRef.current = performance.now();
+      setVoiceState("listening");
+      setVoiceNotice("Ouvindo… o áudio será enviado à OpenAI para transcrição.");
+      voiceTimerRef.current = window.setTimeout(() => {
+        if (recorder.state === "recording") recorder.stop();
+      }, 8000);
+    } catch {
+      setVoiceState("idle");
+      setVoiceNotice("Microfone não disponível. Use os botões da tela.");
+    }
   }
 
   function openRedemption(item) {
@@ -201,44 +319,29 @@ function LinaPhone({ profileId, active }) {
     [VIEW.TRANSFERRED]: "Transferência",
   }[view];
   const backTarget = BACK_TARGETS[view];
+  const voice = view !== VIEW.LOADING && <VoiceButton state={voiceState} onClick={startVoiceQuestion} />;
 
   const dialog = view === VIEW.IDENTITY && (
-    <IdentitySheet busy={busy} error={error} identityName={profileId === "luiza" ? "Luiza Moya" : "Pessoa de confiança"}
+    <IdentitySheet busy={busy} error={error} identityName={profileId === "luiza" ? "Luiza Moya" : "Pessoa de confiança"} voice={voice} voiceNotice={voiceNotice}
       onCancel={goTo(VIEW.WELCOME)} onConfirm={() => act("signIn", VIEW.WALLET)} />
   );
 
-  const guideText = view === VIEW.TRANSFERRED
-    ? `A carteira de ${wallet.profile?.id === "luiza" ? "pessoa de confiança" : "Luiza"} foi atualizada.`
-      : view === VIEW.WALLET && wallet.chainMode === "sepolia"
-      ? profileId === "luiza" ? "Compra na Sepolia; resgates e transferências são simulados." : "Resgates e transferências são simulados."
-      : view === VIEW.WALLET && wallet.chainMode === "invalid"
-        ? "Rede indisponível. Ações pausadas."
-        : view === VIEW.WALLET
-          ? "Saldo após o registro. Resgates e transferências têm limite diário."
-          : GUIDE_TIPS[view] || "Use as duas contas para explorar a demonstração da Lina.";
-  const guide = view !== VIEW.LOADING && !WELCOME_VIEWS.includes(view) && <section className={`guide-card${guideEnabled && !guideDismissed ? " active" : ""}`}>
-    {guideEnabled && !guideDismissed
-      ? <><p>{guideText}</p><div>
-          <button type="button" className="guide-dismiss" onClick={() => setGuideDismissed(true)}>Entendi</button>
-          <button type="button" className="guide-disable" onClick={() => toggleGuide(false)}>Desligar dicas</button>
-        </div></>
-      : <button type="button" className="guide-enable" onClick={() => toggleGuide(true)}>Mostrar dica</button>}
-  </section>;
-
   return (
-    <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} guide={guide}>
+    <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null}>
       {screenTitle && <header className={`screen-label${backTarget ? " has-back" : ""}`}>
         {backTarget && <Button variant="back" aria-label="Voltar" onClick={goTo(backTarget)}>‹</Button>}
         <span>{screenTitle}</span>
+        {view !== VIEW.WALLET && voice}
       </header>}
+      {voiceNotice && !dialog && <div className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</div>}
       {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
       {view === VIEW.LOADING && busy && <WalletLoading profileId={profileId} />}
-      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} />}
+      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} voice={voice} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
           onOpenRedemption={openRedemption} onStartRecovery={startRecovery}
           onApproveRecovery={() => recoveryAction("approveRecovery")} onCancelRecovery={() => recoveryAction("cancelRecovery")}
-          onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={signOut} />
+          onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={signOut} voice={voice} />
       )}
       {view === VIEW.OFFER && (
         <Offer quantity={quantity} chainMode={wallet.chainMode} busy={busy} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />

@@ -24,7 +24,20 @@ export function Button({ variant = "", children, ...props }) {
   return <button type="button" className={variant} {...props}>{children}</button>;
 }
 
-export function Welcome({ busy, profileId, onContinue }) {
+/** Compact microphone control for asking Lina a question. */
+export function VoiceButton({ state = "idle", onClick }) {
+  const label = state === "listening" ? "Parar de ouvir" : state === "processing" ? "Processando pergunta" : state === "speaking" ? "Parar áudio" : "Perguntar à Lina";
+  return <button type="button" className={`voice-button${state !== "idle" ? ` is-${state}` : ""}`} aria-label={label}
+    title={label} onClick={onClick} disabled={state === "processing"}>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      {state === "listening"
+        ? <rect x="8" y="8" width="8" height="8" rx="1.5" />
+        : <><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" /></>}
+    </svg>
+  </button>;
+}
+
+export function Welcome({ busy, profileId, onContinue, voice }) {
   const [waveFrame, setWaveFrame] = useState(0);
   const [framesReady, setFramesReady] = useState(false);
   const name = profileId === "guardian" ? "pessoa de confiança" : "Luiza Moya";
@@ -44,7 +57,7 @@ export function Welcome({ busy, profileId, onContinue }) {
   }, [framesReady]);
 
   return <>
-    <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
+    <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina{voice}</header>
     <div className="welcome-art"><Image className="mascot" src={WAVE_FRAMES[WAVE_SEQUENCE[waveFrame]]} alt="" priority /></div>
     <h1>{profileId === "guardian" ? "Olá" : "Bem-vinda, Luiza"}</h1>
     <p>Sua conta está pronta para explorar a Lina.</p>
@@ -71,7 +84,7 @@ export function WalletLoading({ profileId }) {
   </div>;
 }
 
-export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onReviewTransfer, onOpenRedemption, onStartRecovery, onApproveRecovery, onCancelRecovery, onCompleteRecovery, onSignOut }) {
+export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, onReviewTransfer, onOpenRedemption, onStartRecovery, onApproveRecovery, onCancelRecovery, onCompleteRecovery, onSignOut, voice }) {
   const { balance, orders, redemptions, transfers = [], profile, dailyLimit, recovery } = wallet;
   const isSepolia = wallet.chainMode === "sepolia";
   const canUseDemoActions = wallet.chainMode === "simulation" || isSepolia;
@@ -83,9 +96,12 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
   return <>
     <div className="wallet-heading">
       <h1>Olá, {profile?.id === "guardian" ? "pessoa de confiança" : "Luiza"}</h1>
-      <Button variant="icon-button sign-out" aria-label="Sair da conta" title="Sair" disabled={busy} onClick={onSignOut}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
-      </Button>
+      <div className="heading-actions">
+        {voice}
+        <Button variant="icon-button sign-out" aria-label="Sair da conta" title="Sair" disabled={busy} onClick={onSignOut}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
+        </Button>
+      </div>
     </div>
     <section className="balance"><span>Saldo de cotas</span><strong>{sharesLabel(balance)}</strong></section>
     {canUseDemoActions && <section className="daily-limit"><span>Limite diário: {sharesLabel(dailyLimit?.remaining ?? 5)} · renova à meia-noite de Brasília</span></section>}
@@ -354,7 +370,7 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
   </>;
 }
 
-export function IdentitySheet({ busy, error, identityName, onCancel, onConfirm }) {
+export function IdentitySheet({ busy, error, identityName, onCancel, onConfirm, voice, voiceNotice }) {
   return (
     <div className="passkey-overlay" onKeyDown={event => {
       if (event.key === "Escape" && !busy) onCancel();
@@ -362,6 +378,8 @@ export function IdentitySheet({ busy, error, identityName, onCancel, onConfirm }
       <section className="passkey-sheet" role="dialog" aria-modal="true" aria-labelledby="identity-title">
         <span className="sheet-handle" aria-hidden="true" />
         <span className="sheet-key" aria-hidden="true"><i /></span>
+        {voice}
+        {voiceNotice && <p className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</p>}
         <h1 id="identity-title">Entrar como {identityName}</h1>
         <p>Perfil de teste. Nenhuma senha ou biometria é verificada.</p>
         {error && <p role="alert">{error}</p>}

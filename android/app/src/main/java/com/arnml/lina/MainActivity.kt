@@ -1,9 +1,15 @@
 package com.arnml.lina
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.media.MediaRecorder
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.Crossfade
@@ -47,6 +53,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import kotlinx.coroutines.delay
@@ -61,6 +68,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,6 +79,8 @@ import org.json.JSONObject
 import java.util.UUID
 import java.time.Instant
 import java.io.IOException
+import java.io.File
+import org.json.JSONArray
 
 private val WELCOME_SCREENS = setOf(Screen.WELCOME, Screen.IDENTITY, Screen.UNLOCK)
 
@@ -88,6 +98,7 @@ private const val MAX_RETRY_AFTER_S = 8
 /** Safe to repeat: the server keys each of these by an order, redemption or transfer id. */
 private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", "continueRedemption", "cancelRedemption")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
+private val VOICE_IDS = setOf("wallet_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_progress", "transfer_review", "action_required", "fallback")
 
 class MainActivity : FragmentActivity() {
     private var view by mutableStateOf(Screen.WELCOME)
@@ -99,21 +110,55 @@ class MainActivity : FragmentActivity() {
     private var transferQuantity by mutableIntStateOf(Pricing.MIN_QUANTITY)
     private var transferId by mutableStateOf<String?>(null)
     private var welcomeProfile by mutableStateOf("luiza")
-    private var guideEnabled by mutableStateOf(true)
-    private var guideDismissed by mutableStateOf(false)
     private var busy by mutableStateOf(false)
     private var retrying by mutableStateOf(false)
     private var error by mutableStateOf("")
     private var token: String? = null
+    private var voiceState by mutableStateOf("idle")
+    private var voiceNotice by mutableStateOf("")
+    private var voiceRecorder: MediaRecorder? = null
+    private var voiceFile: File? = null
+    private var voiceStartedAtMs = 0L
+    private var voicePlayer: MediaPlayer? = null
+    private var voiceNoticeTask: Runnable? = null
+    private var isInForeground = true
+    private var welcomePlayed = false
     private val tokenStore by lazy { TokenStore(this) }
     private val api by lazy { LinaApi(BuildConfig.API_URL) }
+    private val voiceTexts by lazy {
+        val rows = JSONArray(assets.open("voice-catalog.json").bufferedReader().use { it.readText() })
+        (0 until rows.length()).associate { index ->
+            val row = rows.getJSONObject(index)
+            row.getString("id") to row.getString("text")
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
-        guideEnabled = getPreferences(MODE_PRIVATE).getBoolean("guide_enabled", true)
         setContent { MaterialTheme { App() } }
         if (tokenStore.exists()) unlock()
+    }
+
+    override fun onDestroy() {
+        stopVoicePlayback()
+        voiceRecorder?.let { recorder -> runCatching { recorder.stop() }; recorder.release() }
+        voiceFile?.delete()
+        super.onDestroy()
+    }
+
+    override fun onPause() {
+        isInForeground = false
+        cancelVoiceRecording()
+        stopVoicePlayback()
+        voiceNoticeTask?.let(window.decorView::removeCallbacks)
+        voiceNoticeTask = null
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isInForeground = true
     }
 
     // ---- Session -----------------------------------------------------------
@@ -228,6 +273,154 @@ class MainActivity : FragmentActivity() {
         }.start()
     }
 
+    private fun voiceScreenFor(screen: Screen): String = when (screen) {
+        Screen.WALLET -> "wallet"
+        Screen.OFFER -> "offer"
+        Screen.PIX -> "pix_waiting"
+        Screen.PROCESSING -> "pix_received"
+        Screen.RECEIPT -> "receipt"
+        Screen.REDEEM -> "redeem"
+        Screen.REDEEMED -> "redeem_progress"
+        Screen.TRANSFER -> "transfer"
+        Screen.TRANSFERRED -> "transferred"
+        else -> "welcome"
+    }
+
+    @Suppress("DEPRECATION")
+    private fun startVoiceRecording() {
+        if (voiceState != "idle") return
+        val file = File(cacheDir, "lina-question-${System.currentTimeMillis()}.m4a")
+        val recorder = MediaRecorder()
+        try {
+            recorder.apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioEncodingBitRate(64_000)
+                setAudioSamplingRate(16_000)
+                setMaxDuration(8_000)
+                setMaxFileSize(900_000)
+                setOutputFile(file.absolutePath)
+                setOnInfoListener { _, what, _ ->
+                    if (what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED || what == MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED) {
+                        runOnUiThread { stopVoiceRecording() }
+                    }
+                }
+                prepare()
+                start()
+            }
+            voiceRecorder = recorder
+            voiceFile = file
+            voiceStartedAtMs = SystemClock.elapsedRealtime()
+            voiceState = "listening"
+            voiceNotice = "Ouvindo… o áudio será enviado à OpenAI para transcrição."
+        } catch (_: Exception) {
+            recorder.release()
+            file.delete()
+            voiceState = "idle"
+            voiceNotice = "Não consegui iniciar o microfone. Use os botões da tela."
+        }
+    }
+
+    private fun stopVoiceRecording() {
+        val recorder = voiceRecorder ?: return
+        voiceRecorder = null
+        val file = voiceFile
+        voiceFile = null
+        val screenAtStart = voiceScreenFor(view)
+        val durationSeconds = ((SystemClock.elapsedRealtime() - voiceStartedAtMs) / 1000.0).coerceAtMost(9.0)
+        try {
+            recorder.stop()
+        } catch (_: RuntimeException) {
+            recorder.release()
+            file?.delete()
+            voiceState = "idle"
+            voiceNotice = "Não ouvi a pergunta. Toque e tente de novo."
+            return
+        }
+        recorder.release()
+        if (file == null || file.length() < 100 || durationSeconds < 0.35) {
+            file?.delete()
+            voiceState = "idle"
+            voiceNotice = "Fale por mais um instante e tente de novo."
+            return
+        }
+
+        voiceState = "processing"
+        voiceNotice = "Entendendo sua pergunta…"
+        Thread {
+            try {
+                val reply = api.askVoice(token, file, screenAtStart, durationSeconds)
+                runOnUiThread {
+                    if (!isInForeground) {
+                        voiceState = "idle"
+                    } else if (voiceScreenFor(view) == screenAtStart) playVoiceResponse(reply.audioId, reply.transcript)
+                    else {
+                        voiceState = "idle"
+                        voiceNotice = ""
+                    }
+                    file.delete()
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    if (!isInForeground) {
+                        voiceState = "idle"
+                    } else if (voiceScreenFor(view) == screenAtStart) {
+                        voiceState = "idle"
+                        voiceNotice = "A ajuda por voz está indisponível agora. Tente novamente."
+                    } else {
+                        voiceState = "idle"
+                        voiceNotice = ""
+                    }
+                    file.delete()
+                }
+            }
+        }.start()
+    }
+
+    private fun playVoiceResponse(requestedId: String, transcript: String = "") {
+        val safeId = requestedId.takeIf { it in VOICE_IDS } ?: "fallback"
+        val resource = resources.getIdentifier(safeId, "raw", packageName)
+        if (resource == 0) {
+            voiceState = "idle"
+            voiceNotice = "Use os botões da tela para continuar."
+            return
+        }
+        stopVoicePlayback()
+        voiceState = "speaking"
+        val caption = voiceTexts[safeId].orEmpty()
+        voiceNotice = buildString {
+            if (transcript.isNotBlank()) append("Ouvi: $transcript. ")
+            append(caption)
+            append(" Voz gerada por IA.")
+        }
+        voicePlayer = MediaPlayer.create(this, resource)?.apply {
+            setOnCompletionListener { stopVoicePlayback() }
+            setOnErrorListener { player, _, _ -> player.release(); voicePlayer = null; voiceState = "idle"; true }
+            start()
+        }
+        voiceNoticeTask?.let(window.decorView::removeCallbacks)
+        val task = Runnable { if (voiceState != "listening" && voiceState != "processing") voiceNotice = "" }
+        voiceNoticeTask = task
+        window.decorView.postDelayed(task, 9_000)
+    }
+
+    private fun stopVoicePlayback() {
+        voicePlayer?.let { player -> runCatching { player.stop() }; player.release() }
+        voicePlayer = null
+        if (voiceState == "speaking") voiceState = "idle"
+    }
+
+    private fun cancelVoiceRecording() {
+        val recorder = voiceRecorder ?: return
+        voiceRecorder = null
+        runCatching { recorder.stop() }
+        recorder.release()
+        voiceFile?.delete()
+        voiceFile = null
+        voiceState = "idle"
+    }
+
     // ---- Navigation --------------------------------------------------------
 
     private fun openOrder(order: Order) {
@@ -285,6 +478,7 @@ class MainActivity : FragmentActivity() {
         orderId = null
         redemptionId = null
         transferId = null
+        welcomePlayed = false
         view = Screen.WELCOME
         error = ""
     }
@@ -299,7 +493,33 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun App() {
-        LaunchedEffect(view) { guideDismissed = false }
+        val microphonePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) startVoiceRecording() else {
+                voiceState = "idle"
+                voiceNotice = "Permita o microfone para perguntar à Lina."
+            }
+        }
+        val onVoiceClick = {
+            when (voiceState) {
+                "listening" -> stopVoiceRecording()
+                "speaking" -> stopVoicePlayback()
+                "processing" -> Unit
+                else -> if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    startVoiceRecording()
+                } else microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+        LaunchedEffect(view) {
+            if (view != Screen.WALLET) {
+                cancelVoiceRecording()
+                stopVoicePlayback()
+                voiceState = "idle"
+                voiceNotice = ""
+            } else if (!welcomePlayed) {
+                welcomePlayed = true
+                playVoiceResponse("wallet_help")
+            }
+        }
         BackHandler(enabled = view !in setOf(Screen.WELCOME, Screen.WALLET)) {
             when (view) {
                 Screen.IDENTITY -> view = Screen.WELCOME
@@ -322,14 +542,15 @@ class MainActivity : FragmentActivity() {
                 if (showingWelcome) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
                         Crossfade(targetState = view, modifier = Modifier.fillMaxWidth(), animationSpec = tween(140), label = "welcomeTransition") { screen ->
-                            Column(Modifier.fillMaxWidth()) { WelcomeScreens(screen) }
+                            Column(Modifier.fillMaxWidth()) { WelcomeScreens(screen, onVoiceClick) }
                         }
+                        if (voiceNotice.isNotBlank()) Text(voiceNotice, color = Mint, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         if (error.isNotEmpty()) Text(error, color = Amber)
                         if (busy) Text("Aguarde…", color = Mint)
                     }
                 } else {
                     Crossfade(targetState = view, modifier = Modifier.fillMaxSize(), animationSpec = tween(180), label = "screenTransition") { screen ->
-                        Page(pageFor(screen, order, redemption))
+                    Page(pageFor(screen, order, redemption, onVoiceClick), onVoiceClick)
                     }
                 }
             }
@@ -338,12 +559,20 @@ class MainActivity : FragmentActivity() {
 
     /** One scrolling body plus a footer that stays in thumb reach. */
     @Composable
-    private fun Page(content: PageContent) {
+    private fun Page(content: PageContent, onVoiceClick: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             if (view != Screen.LOADING) {
-                TopBar(titleFor(view), if (view == Screen.WALLET) null else { { view = Screen.WALLET } })
+                TopBar(titleFor(view), if (view == Screen.WALLET) null else { { view = Screen.WALLET } },
+                    if (view == Screen.WALLET) null else { { VoiceButton(voiceState, onVoiceClick) } })
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
+                if (voiceNotice.isNotBlank()) {
+                    Card(tinted = true) {
+                        Text(voiceNotice, color = Muted, fontSize = 14.sp, lineHeight = 20.sp,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
                 if (error.isNotEmpty()) Banner(error)
                 if (busy && view != Screen.LOADING && view != Screen.PROCESSING) Note(if (retrying) "Conexão instável. Tentando de novo…" else "Aguarde…")
                 content.body()
@@ -363,9 +592,9 @@ class MainActivity : FragmentActivity() {
         else -> ""
     }
 
-    private fun pageFor(screen: Screen, order: Order?, redemption: Redemption?): PageContent = when (screen) {
+    private fun pageFor(screen: Screen, order: Order?, redemption: Redemption?, onVoiceClick: () -> Unit): PageContent = when (screen) {
         Screen.LOADING -> PageContent({ WalletLoadingScreen(welcomeProfile) })
-        Screen.WALLET -> walletPage()
+        Screen.WALLET -> walletPage(onVoiceClick)
         Screen.OFFER -> offerPage()
         Screen.PIX -> order?.let { pixPage(it) } ?: PageContent({})
         Screen.PROCESSING -> order?.let { processingPage(it) } ?: PageContent({})
@@ -378,27 +607,6 @@ class MainActivity : FragmentActivity() {
     }
 
     /** One short hint, only where a first-time user needs it. */
-    @Composable
-    private fun GuideTip(screen: Screen) {
-        val tip = when (screen) {
-            Screen.WALLET -> if (wallet.chainMode == "invalid") "As ações voltam quando a rede for corrigida." else "O saldo só muda depois que a compra é registrada."
-            Screen.REDEEM -> "Confira quantidade, valor e destino antes de confirmar."
-            else -> return
-        }
-        if (!guideEnabled || guideDismissed) return
-        Spacer(Modifier.height(14.dp))
-        Card(tinted = true) {
-            Text(tip, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                LinkButton("Entendi", compact = true) { guideDismissed = true }
-                LinkButton("Desligar dicas", compact = true) {
-                    guideEnabled = false
-                    getPreferences(MODE_PRIVATE).edit().putBoolean("guide_enabled", false).apply()
-                }
-            }
-        }
-    }
-
     @Composable
     private fun Stepper(value: Int, canDecrease: Boolean, canIncrease: Boolean, onChange: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -473,8 +681,8 @@ class MainActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun WelcomeScreens(screen: Screen) {
-        LinaBrand()
+    private fun WelcomeScreens(screen: Screen, onVoiceClick: () -> Unit) {
+        LinaBrand { VoiceButton(voiceState, onVoiceClick) }
         if (screen != Screen.WELCOME) Spacer(Modifier.height(28.dp))
         if (screen == Screen.WELCOME) {
             val waveFrames = listOf(R.drawable.lina_wave_01, R.drawable.lina_wave_02, R.drawable.lina_wave_03, R.drawable.lina_wave_02)
@@ -563,12 +771,12 @@ class MainActivity : FragmentActivity() {
 
     // ---- Wallet ------------------------------------------------------------
 
-    private fun walletPage(): PageContent {
+    private fun walletPage(onVoiceClick: () -> Unit): PageContent {
         val inProgress = wallet.inProgress
         val guardian = wallet.profile.id == "guardian"
         val canInvest = wallet.chainMode != "invalid" && (!guardian || wallet.chainMode == "simulation")
         return PageContent(
-            body = { WalletScreen() },
+            body = { WalletScreen(onVoiceClick) },
             footer = {
                 Action(
                     when {
@@ -584,7 +792,7 @@ class MainActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun WalletScreen() {
+    private fun WalletScreen(onVoiceClick: () -> Unit) {
         var showActivity by remember { mutableStateOf(false) }
         var showRecovery by remember { mutableStateOf(false) }
         val registered = wallet.registered
@@ -594,6 +802,8 @@ class MainActivity : FragmentActivity() {
         val demoActionsAvailable = wallet.chainMode == "simulation" || wallet.chainMode == "sepolia"
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, Luiza") }
+            VoiceButton(voiceState, onVoiceClick)
+            Spacer(Modifier.width(8.dp))
             PressableButton(
                 onClick = { signOut() },
                 enabled = !busy,
@@ -707,7 +917,6 @@ class MainActivity : FragmentActivity() {
                 if (showRecovery) RecoveryPanel(guardian)
             }
         }
-        GuideTip(Screen.WALLET)
     }
 
     @Composable

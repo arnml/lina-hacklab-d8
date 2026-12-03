@@ -4,6 +4,7 @@ import android.os.SystemClock
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.io.File
 
 /** Parsed `/api/demo` response. */
 data class ApiResponse(
@@ -16,9 +17,49 @@ data class ApiResponse(
 /** A non-2xx answer. [retryAfterSeconds] is the server's `Retry-After` hint, when it sent one. */
 class ApiException(val status: Int, message: String, val retryAfterSeconds: Int?) : IllegalStateException(message)
 
+data class VoiceReply(val audioId: String, val transcript: String)
+
 /** Minimal blocking client for the demo API. Call it off the main thread. */
 class LinaApi(baseUrl: String) {
-    private val endpoint = baseUrl.trimEnd('/') + "/api/demo"
+    private val base = baseUrl.trimEnd('/')
+    private val endpoint = "$base/api/demo"
+    private val voiceEndpoint = "$base/api/voice"
+
+    /** Uploads a short recording to the app server; the OpenAI credential never reaches Android. */
+    fun askVoice(token: String?, audio: File, screen: String, durationSeconds: Double): VoiceReply {
+        val boundary = "LinaVoice${System.currentTimeMillis()}"
+        val connection = (URL(voiceEndpoint).openConnection() as HttpURLConnection).apply {
+            connectTimeout = TIMEOUT_MS
+            readTimeout = VOICE_TIMEOUT_MS
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("X-Lina-Client", "android")
+            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+            token?.let { setRequestProperty("Authorization", "Bearer $it") }
+        }
+        connection.outputStream.use { output ->
+            fun field(name: String, value: String) {
+                output.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray(Charsets.UTF_8))
+            }
+            field("screen", screen)
+            field("durationSeconds", durationSeconds.toString())
+            output.write("--$boundary\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"pergunta.m4a\"\r\nContent-Type: audio/mp4\r\n\r\n".toByteArray(Charsets.UTF_8))
+            audio.inputStream().use { it.copyTo(output) }
+            output.write("\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8))
+        }
+
+        val status = connection.responseCode
+        val text = (if (status in 200..299) connection.inputStream else connection.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+        if (status !in 200..299) {
+            val message = runCatching { JSONObject(text).optString("error", DEFAULT_ERROR) }.getOrDefault(DEFAULT_ERROR)
+            throw ApiException(status, message, null)
+        }
+        val response = JSONObject(text)
+        return VoiceReply(response.optString("audioId", "fallback"), response.optString("transcript"))
+    }
 
     /** GET when [body] is null, otherwise POST. Throws with the server's message on failure. */
     fun call(token: String?, body: JSONObject? = null, readTimeoutMs: Int = TIMEOUT_MS): ApiResponse {
@@ -124,6 +165,7 @@ class LinaApi(baseUrl: String) {
 
     private companion object {
         const val TIMEOUT_MS = 12000
+        const val VOICE_TIMEOUT_MS = 25000
         const val DEFAULT_ERROR = "Tente novamente."
     }
 }

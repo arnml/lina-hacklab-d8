@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "db:migrate": "node scripts/migrate.mjs",
+    "voice:generate": "node scripts/generate-voice-audio.mjs",
     "chain:compile": "node scripts/compile-contract.mjs",
     "chain:deploy": "npm run chain:compile && node scripts/deploy-contract.mjs",
     "test:e2e": "node scripts/verify.mjs"

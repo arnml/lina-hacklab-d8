@@ -16,16 +16,23 @@ body { margin: 0; }
   background: radial-gradient(ellipse at 50% 28%, #f4f6f0 0, #e9efeb 54%, #dce7e0 100%);
 }
 .preview-stage { display: flex; align-items: center; justify-content: center; gap: clamp(24px, 4vw, 58px); width: 100%; }
-.guide-panel { position: relative; flex: 0 1 320px; width: 320px; max-width: 320px; }
-.guide-panel:has(.guide-card.active) { padding: 17px 18px; border: 1px solid #d3e1d9; border-radius: 17px; background: #f0f6f2; box-shadow: 0 12px 28px #20383012; }
-.guide-panel:has(.guide-card.active)::after { content: ""; position: absolute; top: 28px; right: -8px; width: 14px; height: 14px; transform: rotate(45deg); border-top: 1px solid #d3e1d9; border-right: 1px solid #d3e1d9; background: #f0f6f2; }
-.guide-card { display: grid; margin: 0; }
-.guide-card.active { gap: 14px; }
-.guide-card p { font-size: 15px; line-height: 21px; }
-.guide-card > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.guide-panel button.guide-dismiss, .guide-panel button.guide-disable, .guide-panel button.guide-enable { min-height: 36px; padding: 5px 8px; border: 0; border-radius: 9px; background: transparent; color: #174d42; font-size: 13px; line-height: 18px; font-weight: 600; }
-.guide-panel button.guide-dismiss { background: #e0f1e8; }
-.guide-panel button.guide-enable { padding: 0; color: #5c6d68; text-align: left; font-weight: 500; }
+.heading-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.phone button.voice-button { display: grid; place-items: center; flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; border: 1px solid #d3e1d9; border-radius: 14px; background: transparent; color: #174d42; }
+.phone button.voice-button.is-listening { background: #fff0ec; border-color: #d67865; color: #a43826; animation: voice-pulse 1.2s ease-in-out infinite; }
+.phone button.voice-button.is-processing { opacity: .55; }
+.phone button.voice-button.is-speaking { background: #174d42; border-color: #174d42; color: #fff; }
+.phone button.voice-button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.phone button.voice-button.is-listening svg { fill: currentColor; stroke: none; }
+.voice-notice { margin: -7px 0 9px; border-radius: 10px; padding: 7px 9px; background: #eef5f0; color: #174d42; font-size: 12px; line-height: 16px; }
+.voice-notice:empty { display: none; }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 4px #d6786533; } }
+@media (prefers-reduced-motion: reduce) { .phone button.voice-button.is-listening { animation: none; } }
+.screen-label .voice-button { position: absolute; right: -10px; top: -4px; }
+.brand .voice-button { margin-left: auto; }
+.welcome .brand button.voice-button { border-color: #2d6657; background: transparent; color: #c6e6d6; }
+.welcome .brand button.voice-button.is-speaking { background: #c6e6d6; border-color: #c6e6d6; color: #103d35; }
+.passkey-sheet { position: relative; }
+.passkey-sheet .voice-button { position: absolute; top: 8px; right: 16px; }
 .android-download {
   position: fixed;
   right: 24px;
@@ -293,8 +300,6 @@ button.login-option { width: 100%; padding: 12px 16px; border: 1px solid #c6e6d6
 }
 @media (max-width: 900px) {
   .preview-stage { flex-direction: column; gap: 16px; }
-  .guide-panel { flex: none; width: min(413px, 100%); max-width: 413px; }
-  .guide-panel:has(.guide-card.active)::after { display: none; }
 }
 @media (max-width: 500px) {
   .android-download { top: calc(12px + env(safe-area-inset-top)); right: 12px; bottom: auto; min-height: 48px; gap: 8px; padding: 6px 10px 6px 6px; border-radius: 13px; }
@@ -303,8 +308,6 @@ button.login-option { width: 100%; padding: 12px 16px; border: 1px solid #c6e6d6
   .android-download-copy small { font-size: 10px; line-height: 13px; }
   .preview { display: block; padding: 0; background: #fafaf7; }
   .preview-stage { gap: 12px; padding-top: 62px; }
-  .guide-panel { width: 100%; max-width: none; padding: 0 16px; }
-  .guide-panel:has(.guide-card.active) { padding: 12px 14px; border-right: 0; border-left: 0; border-radius: 0; box-shadow: none; }
   .device { width: 100%; height: auto; zoom: 1; padding: 0; border: 0; border-radius: 0; background: var(--screen); box-shadow: none; }
   .device-screen { height: auto; border-radius: 0; overflow: visible; }
   .device-controls, .device::after, .device-status, .device-home { display: none; }
@@ -342,8 +345,7 @@ button.login-option { width: 100%; padding: 12px 16px; border: 1px solid #c6e6d6
 .phone-unit:not(.phone-active) { z-index: 0; }
 .phone-unit.phone-active { z-index: 1; }
 .phone-unit:not(.phone-active) .phone-name { visibility: hidden; }
-.phone-name { margin: 0 0 10px; color: #174d42; font-size: 17px; line-height: 22px; font-weight: 700; }
-.phone-unit .guide-panel { display: none; }
+.phone-name { margin: 0 0 10px; color: #174d42; font-size: 17px; line-height: 22px; font-weight: 700; text-align: center; }
 .phone-tabs { display: flex; gap: 6px; width: min(420px, calc(100vw - 32px)); padding: 4px; border: 1px solid #d3e1d9; border-radius: 13px; background: #f5faf7; }
 .phone-tabs button { flex: 1 1 0; min-width: 0; min-height: 40px; padding: 7px 12px; border: 0; border-radius: 9px; background: transparent; color: #174d42; font-size: 14px; white-space: nowrap; }
 .phone-tabs button[aria-selected="true"] { background: #174d42; color: #fff; }
@@ -352,11 +354,8 @@ button.login-option { width: 100%; padding: 12px 16px; border: 1px solid #c6e6d6
   .preview { justify-content: flex-start; }
   .demo-heading { padding-top: 4px; }
   .phone-stage { display: flex; flex-direction: column; align-items: center; }
-  .phone-unit { width: min(413px, calc(100vw - 32px)); }
+  .phone-unit { display: flex; flex-direction: column; width: min(413px, calc(100vw - 32px)); }
   .phone-unit:not(.phone-active) { display: none; }
-  .phone-unit .guide-panel { display: grid; width: min(413px, calc(100vw - 32px)); max-width: none; margin-bottom: 12px; }
-  .phone-unit .guide-panel:has(.guide-card.active) { padding: 12px 14px; }
-  .phone-unit .guide-panel:has(.guide-card.active)::after { display: none; }
   .phone-unit .device { zoom: min(1, calc(max(500px, 100dvh - 170px) / 872px)); }
 }
 @media (max-width: 500px) {

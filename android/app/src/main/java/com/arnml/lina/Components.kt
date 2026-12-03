@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -69,14 +71,18 @@ fun Heading(value: String, light: Boolean = false) =
     )
 
 @Composable
-fun LinaBrand() {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+fun LinaBrand(trailing: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
         Box(Modifier.size(34.dp).background(Mint, RoundedCornerShape(11.dp))) {
             Box(Modifier.offset(x = 10.dp, y = 7.dp).size(width = 5.dp, height = 19.dp).background(Dark, RoundedCornerShape(3.dp)))
             Box(Modifier.offset(x = 10.dp, y = 22.dp).size(width = 14.dp, height = 5.dp).background(Dark, RoundedCornerShape(3.dp)))
             Box(Modifier.offset(x = 21.dp, y = 10.dp).size(6.dp).background(Dark, CircleShape))
         }
         Text("Lina", color = Mint, fontSize = 30.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold)
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            trailing()
+        }
     }
 }
 
@@ -180,7 +186,7 @@ fun Card(tinted: Boolean = false, title: String? = null, content: @Composable ()
 
 /** Title bar like the web app: optional back arrow plus a short screen name. */
 @Composable
-fun TopBar(title: String, onBack: (() -> Unit)?) {
+fun TopBar(title: String, onBack: (() -> Unit)?, trailing: (@Composable () -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(start = if (onBack != null) 8.dp else 24.dp, end = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -199,6 +205,47 @@ fun TopBar(title: String, onBack: (() -> Unit)?) {
             }
         }
         Text(title, color = Green, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            trailing()
+        }
+    }
+}
+
+/** Microphone button with a 48dp touch target and visible listening/working state. */
+@Composable
+fun VoiceButton(state: String, onClick: () -> Unit) {
+    val listening = state == "listening"
+    val label = when (state) {
+        "listening" -> "Parar de ouvir"
+        "processing" -> "Processando pergunta"
+        "speaking" -> "Parar áudio"
+        else -> "Perguntar à Lina"
+    }
+    PressableButton(
+        onClick = onClick,
+        enabled = state != "processing",
+        modifier = Modifier.size(48.dp)
+            .background(if (listening) Amber else Color.Transparent, RoundedCornerShape(14.dp))
+            .border(1.dp, if (listening) AmberDot else CardBorder, RoundedCornerShape(14.dp)),
+        contentDescription = label,
+    ) {
+        androidx.compose.foundation.Canvas(Modifier.size(23.dp)) {
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+            val color = if (listening) ErrorRed else Green
+            if (listening) {
+                drawRoundRect(color, topLeft = Offset(size.width * .34f, size.height * .34f), size = androidx.compose.ui.geometry.Size(size.width * .32f, size.height * .32f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()))
+            } else {
+                drawRoundRect(color, topLeft = Offset(size.width * .39f, size.height * .08f), size = androidx.compose.ui.geometry.Size(size.width * .22f, size.height * .52f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.width * .11f), style = stroke)
+                val arc = Path().apply {
+                    moveTo(size.width * .2f, size.height * .45f)
+                    cubicTo(size.width * .2f, size.height * .94f, size.width * .8f, size.height * .94f, size.width * .8f, size.height * .45f)
+                }
+                drawPath(arc, color, style = stroke)
+                drawLine(color, Offset(size.width / 2, size.height * .82f), Offset(size.width / 2, size.height * .98f), stroke.width)
+                drawLine(color, Offset(size.width * .34f, size.height * .98f), Offset(size.width * .66f, size.height * .98f), stroke.width)
+            }
+        }
     }
 }
 

@@ -8,13 +8,16 @@ Demo responsiva da Lina, projeto para o desafio D-8 do Hacklab Glina 2026. Login
 
 1. Instale as dependências com `npm ci`.
 2. Configure `DATABASE_URL` em `.env.local` ou `.env` com a conexão do banco dedicado à Lina.
-3. Prepare o banco com `npm run db:migrate`.
-4. Rode `npm run build` e `npm start -- --port 3108`.
-5. Em outro terminal, rode `npm run test:e2e`.
+3. Configure `OPENAI_API_KEY` no servidor para habilitar perguntas por voz. Ela não deve usar prefixo `NEXT_PUBLIC_` nem ser incluída no APK.
+4. Prepare o banco com `npm run db:migrate`.
+5. Rode `npm run build` e `npm start -- --port 3108`.
+6. Em outro terminal, rode `npm run test:e2e`.
+
+Os áudios da Lina são arquivos fixos gerados uma vez com `npm run voice:generate`; o script grava o mesmo catálogo no web e no Android. A pergunta gravada pelo microfone é transcrita no servidor pela OpenAI, que recebe apenas o texto e uma categoria de tela e devolve um ID de áudio permitido. O app não guarda a gravação nem envia chaves ao cliente.
 
 ## Publicar na Vercel
 
-Importe o repositório e configure `web/` como **Root Directory**. Adicione `DATABASE_URL` com a conexão do Postgres dedicado à demo. O GitHub Actions executa `npm run db:migrate` em cada push para `main`, usando o segredo `LINA_DATABASE_URL_POOLED`; o workflow também pode ser iniciado manualmente.
+Importe o repositório e configure `web/` como **Root Directory**. Adicione `DATABASE_URL` com a conexão do Postgres dedicado à demo e `OPENAI_API_KEY` como variável de ambiente privada do projeto Vercel. O GitHub Actions executa `npm run db:migrate` em cada push para `main`, usando o segredo `LINA_DATABASE_URL_POOLED`; o workflow também pode ser iniciado manualmente.
 
 ## Testar a jornada
 

@@ -8,6 +8,8 @@ O workflow **Build Android APK** gera um APK a cada alteração em `android/` na
 
 Na demo pública, a compra da Luiza é registrada na Sepolia e tem recibo verificável. Resgates e transferências entre perfis são simulados: atualizam o saldo disponível da Lina, sem alterar os tokens na rede ou enviar um Pix real. O resgate mantém as etapas de conferência, liberação simulada do Pix e finalização das cotas.
 
+O botão de microfone grava uma pergunta curta, envia o áudio à API da Lina para transcrição e mostra a resposta falada por um áudio fixo. A gravação temporária é apagada após o envio. A chave da OpenAI fica somente no servidor; o app não envia comandos de compra, Pix, resgate ou transferência por voz.
+
 ## Desenvolver
 
 1. Abra a pasta `android/` no Android Studio.

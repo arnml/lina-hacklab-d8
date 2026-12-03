@@ -1,0 +1,46 @@
+[
+  {
+    "id": "wallet_help",
+    "text": "Esta é sua carteira. Suas cotas estão no quadro verde. Toque em Comprar cotas."
+  },
+  {
+    "id": "purchase_offer",
+    "text": "Escolha quantas cotas quer comprar. Depois, gere o Pix de demonstração."
+  },
+  {
+    "id": "pix_code",
+    "text": "Use o QR Code ou copie o código Pix no seu banco. Este Pix é de demonstração."
+  },
+  {
+    "id": "pix_waiting",
+    "text": "Na demonstração, toque em Confirmar Pix para continuar o pedido."
+  },
+  {
+    "id": "pix_received",
+    "text": "Pix recebido. Falta registrar suas cotas. Toque em Consultar registro para continuar."
+  },
+  {
+    "id": "receipt",
+    "text": "Cotas registradas. Este é o recibo da sua compra."
+  },
+  {
+    "id": "redeem_review",
+    "text": "Confira a quantidade, o valor estimado e o destino antes de confirmar."
+  },
+  {
+    "id": "redeem_progress",
+    "text": "Acompanhe as etapas do resgate simulado nesta tela."
+  },
+  {
+    "id": "transfer_review",
+    "text": "Confira a carteira de destino. A transferência é simulada."
+  },
+  {
+    "id": "action_required",
+    "text": "Posso explicar cada opção. Para fazer ou confirmar uma operação, toque no botão da tela."
+  },
+  {
+    "id": "fallback",
+    "text": "Não consegui responder agora. Tente outra vez ou use os botões da tela."
+  }
+]
