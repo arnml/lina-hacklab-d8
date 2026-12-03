@@ -144,7 +144,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
     {profile?.id === "guardian" && wallet.chainMode === "simulation" && recovery?.state === "waiting_delay" && <section className="card recovery-card">
       <h2>Recuperação aprovada</h2><p>A janela de segurança está ativa. Luiza ainda pode cancelar o pedido.</p>
     </section>}
-    <footer><Button voiceAction={inProgress.length ? "pending" : "buy"} disabled={busy || (!inProgress.length && (wallet.chainMode === "invalid" || (profile?.id === "guardian" && isSepolia)))} onClick={inProgress.length ? () => onOpenOrder(inProgress[0]) : onInvest}>{inProgress.length ? "Acompanhar pedido" : profile?.id === "guardian" && isSepolia ? "Compra disponível no perfil de Luiza" : wallet.chainMode === "invalid" ? "Compra indisponível" : "Comprar cotas"}</Button></footer>
+    <footer><Button voiceAction="buy" disabled={busy || wallet.chainMode === "invalid" || (profile?.id === "guardian" && isSepolia)} onClick={onInvest}>{profile?.id === "guardian" && isSepolia ? "Compra disponível no perfil de Luiza" : wallet.chainMode === "invalid" ? "Compra indisponível" : "Investir"}</Button></footer>
   </>;
 }
 
