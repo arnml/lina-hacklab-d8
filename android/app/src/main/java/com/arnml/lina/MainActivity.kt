@@ -96,6 +96,18 @@ private const val MAX_RETRY_AFTER_S = 8
 private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", "continueRedemption", "cancelRedemption")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
 private val VOICE_IDS = setOf("wallet_help", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "action_required", "fallback", "voice_unavailable")
+private val VOICE_ACTIONS = mapOf(
+    "wallet_buy_help" to "buy",
+    "wallet_pending" to "pending",
+    "wallet_redeem_help" to "redeem",
+    "wallet_transfer_help" to "transfer",
+    "purchase_offer" to "generate-pix",
+    "pix_waiting" to "confirm-pix",
+    "pix_received" to "register-shares",
+    "redeem_review" to "authorize-redemption",
+    "redeem_active" to "continue-redemption",
+    "transfer_review" to "authorize-transfer",
+)
 private const val VOICE_PERMISSION_REQUEST_CODE = 2048
 
 class MainActivity : FragmentActivity() {
@@ -113,6 +125,7 @@ class MainActivity : FragmentActivity() {
     private var error by mutableStateOf("")
     private var token: String? = null
     private var voiceState by mutableStateOf("idle")
+    private var voiceHighlightAction by mutableStateOf<String?>(null)
     private var voiceNotice by mutableStateOf("")
     private var voiceRecorder: MediaRecorder? = null
     private var voiceFile: File? = null
@@ -424,6 +437,7 @@ class MainActivity : FragmentActivity() {
         val resource = resources.getIdentifier(safeId, "raw", packageName)
         if (resource == 0) {
             voiceState = "idle"
+            voiceHighlightAction = null
             voiceNotice = "Use os botões da tela para continuar."
             return
         }
@@ -431,10 +445,12 @@ class MainActivity : FragmentActivity() {
         val player = MediaPlayer.create(this, resource)
         if (player == null) {
             voiceState = "idle"
+            voiceHighlightAction = null
             voiceNotice = "Áudio indisponível agora. Use os botões da tela."
             return
         }
         voiceState = "speaking"
+        voiceHighlightAction = VOICE_ACTIONS[safeId]
         voiceNotice = notice
         voicePlayer = player
         player.setOnCompletionListener { stopVoicePlayback() }
@@ -452,6 +468,7 @@ class MainActivity : FragmentActivity() {
     private fun stopVoicePlayback() {
         voicePlayer?.let { player -> runCatching { player.stop() }; player.release() }
         voicePlayer = null
+        voiceHighlightAction = null
         if (voiceState == "speaking") voiceState = "idle"
     }
 
@@ -532,8 +549,8 @@ class MainActivity : FragmentActivity() {
     private class PageContent(val body: @Composable () -> Unit, val footer: (@Composable () -> Unit)? = null)
 
     @Composable
-    private fun Action(label: String, style: ActionStyle = ActionStyle.Primary, enabled: Boolean = true, onClick: () -> Unit) =
-        ActionButton(label, enabled = enabled, style = style, busy = busy, onClick = onClick)
+    private fun Action(label: String, style: ActionStyle = ActionStyle.Primary, enabled: Boolean = true, voiceAction: String? = null, onClick: () -> Unit) =
+        ActionButton(label, enabled = enabled, style = style, busy = busy, voiceHighlighted = enabled && !busy && voiceHighlightAction == voiceAction, onClick = onClick)
 
     @Composable
     private fun App() {
@@ -825,6 +842,7 @@ class MainActivity : FragmentActivity() {
                         else -> "Compra indisponível"
                     },
                     enabled = canInvest || inProgress.isNotEmpty(),
+                    voiceAction = if (inProgress.isNotEmpty()) "pending" else "buy",
                 ) { if (inProgress.isNotEmpty()) openOrder(inProgress.first()) else startPurchase() }
             },
         )
@@ -894,9 +912,9 @@ class MainActivity : FragmentActivity() {
                 Detail("Valor na compra", purchaseValue(wallet.balance))
                 Detail("Valor atual estimado", redemptionValue(wallet.balance), divider = false)
                 Action(if (guardian) "Transferir para Luiza" else "Transferir para pessoa de confiança", ActionStyle.Outline,
-                    enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable) { reviewTransfer() }
+                    enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable, voiceAction = "transfer") { reviewTransfer() }
                 Action("Resgatar cotas", ActionStyle.Outline,
-                    enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable) { reviewRedeem() }
+                    enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable, voiceAction = "redeem") { reviewRedeem() }
             }
         }
         if (wallet.balance == 0 && registered.isEmpty() && inProgress.isEmpty()) {
@@ -1057,7 +1075,7 @@ class MainActivity : FragmentActivity() {
         },
         footer = {
             TotalRow("Total a pagar", purchaseValue(quantity))
-            Action("Gerar Pix de ${purchaseValue(quantity)}", enabled = wallet.chainMode != "invalid") {
+            Action("Gerar Pix de ${purchaseValue(quantity)}", enabled = wallet.chainMode != "invalid", voiceAction = "generate-pix") {
                 request("create", Screen.PIX, JSONObject().put("quantity", quantity))
             }
         },
@@ -1066,7 +1084,6 @@ class MainActivity : FragmentActivity() {
     private fun pixPage(order: Order) = PageContent(
         body = {
             Heading("Pague ${purchaseValue(order.quantity)} com Pix")
-            Intro("Pix de demonstração · nenhum valor será transferido.")
             order.pixCode?.let { PixCodeCard(it, purchaseValue(order.quantity)); Spacer(Modifier.height(10.dp)) }
             Detail("Pedido", order.code)
             Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1078,7 +1095,7 @@ class MainActivity : FragmentActivity() {
             }
         },
         footer = {
-            Action("Confirmar Pix de demonstração") { request("pay", Screen.PROCESSING) }
+            Action("Confirmar Pix de demonstração", voiceAction = "confirm-pix") { request("pay", Screen.PROCESSING) }
             Action("Ver carteira", ActionStyle.Outline) { view = Screen.WALLET }
         },
     )
@@ -1104,7 +1121,7 @@ class MainActivity : FragmentActivity() {
             if (!invalid && !busy) Note("Se falhar, tente de novo. O pedido será retomado sem novo Pix.")
         },
         footer = {
-            Action("Consultar registro", enabled = wallet.chainMode != "invalid") { request("register", Screen.RECEIPT) }
+            Action("Consultar registro", enabled = wallet.chainMode != "invalid", voiceAction = "register-shares") { request("register", Screen.RECEIPT) }
             Action("Ver carteira", ActionStyle.Outline) { view = Screen.WALLET }
         },
     )
@@ -1156,7 +1173,7 @@ class MainActivity : FragmentActivity() {
                 else Note(if (wallet.chainMode == "sepolia") "Transferência simulada: o saldo da Lina muda, os tokens na Sepolia não." else "Transferência simulada: nenhum ativo real é movimentado.")
             },
             footer = {
-                Action("Transferir ${shares(transferQuantity)}", enabled = wallet.chainMode != "invalid" && transferQuantity <= maxQuantity) {
+                Action("Transferir ${shares(transferQuantity)}", enabled = wallet.chainMode != "invalid" && transferQuantity <= maxQuantity, voiceAction = "authorize-transfer") {
                     request(
                         "transfer",
                         Screen.TRANSFERRED,
@@ -1210,7 +1227,7 @@ class MainActivity : FragmentActivity() {
                 }
             },
             footer = {
-                Action("Confirmar resgate de ${shares(redeemQuantity)}", enabled = wallet.chainMode != "invalid" && redeemQuantity >= Pricing.MIN_QUANTITY && redeemQuantity <= wallet.balance && redeemQuantity <= wallet.dailyLimit.remaining) {
+                Action("Confirmar resgate de ${shares(redeemQuantity)}", enabled = wallet.chainMode != "invalid" && redeemQuantity >= Pricing.MIN_QUANTITY && redeemQuantity <= wallet.balance && redeemQuantity <= wallet.dailyLimit.remaining, voiceAction = "authorize-redemption") {
                     request("redeem", Screen.REDEEMED, JSONObject().put("redemptionId", redemptionId).put("quantity", redeemQuantity))
                 }
                 Action("Voltar", ActionStyle.Outline) { view = Screen.WALLET }
@@ -1283,7 +1300,7 @@ class MainActivity : FragmentActivity() {
             },
             footer = {
                 if (continueLabel != null && wallet.chainMode != "invalid") {
-                    Action(continueLabel) {
+                    Action(continueLabel, voiceAction = "continue-redemption") {
                         request("continueRedemption", Screen.REDEEMED, JSONObject().put("redemptionId", redemption.id))
                     }
                 }

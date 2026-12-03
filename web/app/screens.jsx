@@ -20,8 +20,8 @@ function Detail({ label, children }) {
   return <div className="row"><span>{label}</span><strong>{children}</strong></div>;
 }
 
-export function Button({ variant = "", children, ...props }) {
-  return <button type="button" className={variant} {...props}>{children}</button>;
+export function Button({ variant = "", voiceAction, children, ...props }) {
+  return <button type="button" className={variant} data-voice-action={voiceAction} {...props}>{children}</button>;
 }
 
 /** Compact microphone control for asking Lina a question. */
@@ -115,8 +115,8 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
         <h3>Cotas Tesouro EUA</h3>
         <Detail label="Valor de referência na compra">{purchaseValue(balance)}</Detail>
         <Detail label="Valor atual estimado">{redemptionValue(balance)}</Detail>
-        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining || !canUseDemoActions} onClick={onReviewTransfer}>Transferir cotas para {otherName}</Button>
-        <Button variant="secondary" disabled={busy || !dailyLimit?.remaining || !canUseDemoActions} onClick={onReviewRedeem}>Resgatar cotas</Button>
+        <Button variant="secondary" voiceAction="transfer" disabled={busy || !dailyLimit?.remaining || !canUseDemoActions} onClick={onReviewTransfer}>Transferir cotas para {otherName}</Button>
+        <Button variant="secondary" voiceAction="redeem" disabled={busy || !dailyLimit?.remaining || !canUseDemoActions} onClick={onReviewRedeem}>Resgatar cotas</Button>
       </div>
     </section>}
     {balance === 0 && registered.length === 0 && inProgress.length === 0 && <section className="wallet-content empty">
@@ -125,7 +125,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
     {inProgress.map(order => <section key={order.id} className={`card pending ${order.state === ORDER_STATE.PIX_RECEIVED ? "mint" : "amber"}`}>
       <h3>Compra em andamento</h3><strong>{sharesLabel(order.quantity)} · {purchaseValue(order.quantity)}</strong>
       <p>{ORDER_STATUS_LABEL[order.state]}</p>
-      <Button variant="secondary" disabled={busy} onClick={() => onOpenOrder(order)}>Acompanhar pedido</Button>
+      <Button variant="secondary" voiceAction="pending" disabled={busy} onClick={() => onOpenOrder(order)}>Acompanhar pedido</Button>
     </section>)}
     {(registered.length > 0 || redemptions.length > 0 || transfers.length > 0) && <details className="wallet-content activity">
       <summary>Atividade recente</summary>
@@ -144,7 +144,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
     {profile?.id === "guardian" && wallet.chainMode === "simulation" && recovery?.state === "waiting_delay" && <section className="card recovery-card">
       <h2>Recuperação aprovada</h2><p>A janela de segurança está ativa. Luiza ainda pode cancelar o pedido.</p>
     </section>}
-    <footer><Button disabled={busy || (!inProgress.length && (wallet.chainMode === "invalid" || (profile?.id === "guardian" && isSepolia)))} onClick={inProgress.length ? () => onOpenOrder(inProgress[0]) : onInvest}>{inProgress.length ? "Acompanhar pedido" : profile?.id === "guardian" && isSepolia ? "Compra disponível no perfil de Luiza" : wallet.chainMode === "invalid" ? "Compra indisponível" : "Comprar cotas"}</Button></footer>
+    <footer><Button voiceAction={inProgress.length ? "pending" : "buy"} disabled={busy || (!inProgress.length && (wallet.chainMode === "invalid" || (profile?.id === "guardian" && isSepolia)))} onClick={inProgress.length ? () => onOpenOrder(inProgress[0]) : onInvest}>{inProgress.length ? "Acompanhar pedido" : profile?.id === "guardian" && isSepolia ? "Compra disponível no perfil de Luiza" : wallet.chainMode === "invalid" ? "Compra indisponível" : "Comprar cotas"}</Button></footer>
   </>;
 }
 
@@ -198,7 +198,7 @@ export function Offer({ quantity, chainMode = "simulation", busy, onQuantityChan
     {chainMode === "invalid" && <section className="card notice"><strong>Compra indisponível</strong><p>Corrija a configuração da rede para gerar um Pix.</p></section>}
     <footer>
       <div className="purchase-total">Total a pagar<strong>{purchaseValue(quantity)}</strong></div>
-      <Button disabled={busy || chainMode === "invalid"} onClick={onCreateOrder}>Gerar Pix de {purchaseValue(quantity)}</Button>
+      <Button voiceAction="generate-pix" disabled={busy || chainMode === "invalid"} onClick={onCreateOrder}>Gerar Pix de {purchaseValue(quantity)}</Button>
     </footer>
   </>;
 }
@@ -229,7 +229,6 @@ function PixCode({ code, value }) {
     setTimeout(() => setCopied(false), 2000);
   }
   return <section className="card pix-code" aria-label="Código Pix de demonstração">
-    <p className="pix-tag">Pix de demonstração · não paga de verdade</p>
     <div className="pix-qr" role="img" aria-label={`QR Code do Pix de ${value}`} dangerouslySetInnerHTML={{ __html: svg }} />
     <strong className="pix-value">{value}</strong>
     <p className="pix-steps">Pelo celular: abra o app do banco, escolha Pix e depois Pix copia e cola.</p>
@@ -239,12 +238,12 @@ function PixCode({ code, value }) {
 
 export function Pix({ order, orderCode, busy, onViewWallet, onPay }) {
   return <>
-    <h1>Pague {purchaseValue(order.quantity)} com Pix</h1><p className="intro">Pix de demonstração · nenhum valor será transferido.</p>
+    <h1>Pague {purchaseValue(order.quantity)} com Pix</h1>
     {order.pixCode && <PixCode code={order.pixCode} value={purchaseValue(order.quantity)} />}
     <Detail label="Pedido">{orderCode}</Detail>
     <Detail label="Situação">Aguardando pagamento</Detail>
     <footer>
-      <Button disabled={busy} onClick={onPay}>Confirmar Pix de demonstração</Button>
+      <Button voiceAction="confirm-pix" disabled={busy} onClick={onPay}>Confirmar Pix de demonstração</Button>
       <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Ver pedido na carteira</Button>
     </footer>
   </>;
@@ -259,7 +258,7 @@ export function Processing({ order, chainMode = "simulation", busy, onViewWallet
     </section>
     {chainMode !== "invalid" && <p>Se falhar, tente de novo. O pedido será retomado sem novo Pix.</p>}
     <footer>
-      <Button disabled={busy || chainMode === "invalid"} onClick={onCheckRegistration}>Consultar registro</Button>
+      <Button voiceAction="register-shares" disabled={busy || chainMode === "invalid"} onClick={onCheckRegistration}>Consultar registro</Button>
       <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Ver carteira</Button>
     </footer>
   </>;
@@ -297,7 +296,7 @@ export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMod
     {chainMode === "sepolia" && <section className="card notice"><strong>Resgate simulado</strong><p>O Pix não será enviado; os tokens na Sepolia não mudam.</p></section>}
     {chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     {chainMode === "simulation" && <p className="simulation-label">Demonstração: Pix não enviado.</p>}
-    <footer><Button disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Confirmar resgate de {sharesLabel(quantity)}</Button></footer>
+    <footer><Button voiceAction="authorize-redemption" disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Confirmar resgate de {sharesLabel(quantity)}</Button></footer>
   </>;
 }
 
@@ -317,7 +316,7 @@ export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = 
     <Detail label="Limite restante depois">{sharesLabel(remaining)}</Detail>
     {chainMode !== "invalid" && <section className="card mint notice"><strong>Transferência simulada</strong><p>A carteira de destino atualiza na hora. {chainMode === "sepolia" ? "Os tokens na Sepolia não mudam." : "Nenhum ativo real é movimentado."}</p></section>}
     {chainMode === "invalid" && <section className="card notice"><strong>Transferência indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
-    <footer><Button disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Transferir {sharesLabel(quantity)}</Button></footer>
+    <footer><Button voiceAction="authorize-transfer" disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Transferir {sharesLabel(quantity)}</Button></footer>
   </>;
 }
 
@@ -363,7 +362,7 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
       : <p className="simulation-label">Etapas simuladas.</p>}
     {next && chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     <footer>
-      {next && <Button disabled={busy || chainMode === "invalid"} onClick={onAdvance}>{next}</Button>}
+      {next && <Button voiceAction="continue-redemption" disabled={busy || chainMode === "invalid"} onClick={onAdvance}>{next}</Button>}
       {next && <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Continuar depois</Button>}
       {cancellable && chainMode !== "invalid" && <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancelar e devolver</Button>}
       {!next && <Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button>}

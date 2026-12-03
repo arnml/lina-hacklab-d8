@@ -199,10 +199,42 @@ footer { display: grid; gap: 12px; margin-top: auto; padding-top: 24px; }
 button { min-height: 52px; padding: 10px 14px; border: 1px solid transparent; border-radius: 14px; background: #174d42; color: white; font-family: inherit; font-size: 16px; line-height: 21px; font-weight: 700; cursor: pointer; }
 button:not(:disabled) { transition: transform 100ms ease-out; }
 button:not(:disabled):active { transform: scale(.98); }
+.phone[data-voice-highlight="buy"] button[data-voice-action="buy"]:not(:disabled),
+.phone[data-voice-highlight="pending"] button[data-voice-action="pending"]:not(:disabled),
+.phone[data-voice-highlight="redeem"] button[data-voice-action="redeem"]:not(:disabled),
+.phone[data-voice-highlight="transfer"] button[data-voice-action="transfer"]:not(:disabled),
+.phone[data-voice-highlight="generate-pix"] button[data-voice-action="generate-pix"]:not(:disabled),
+.phone[data-voice-highlight="confirm-pix"] button[data-voice-action="confirm-pix"]:not(:disabled),
+.phone[data-voice-highlight="register-shares"] button[data-voice-action="register-shares"]:not(:disabled),
+.phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
+.phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
+.phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled) {
+  background-image: linear-gradient(110deg, transparent 32%, rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.38) 50%, rgb(255 255 255 / 0.02) 58%, transparent 68%);
+  background-size: 240% 100%;
+  background-position: 150% 0;
+  animation: voice-action-shine 1.25s ease-in-out infinite;
+  box-shadow: 0 0 0 3px rgb(198 230 214 / 0.65);
+}
+@keyframes voice-action-shine { to { background-position: -150% 0; } }
 button.secondary { border-color: #698478; color: #174d42; background: transparent; }
 button.quiet { color: #174d42; background: transparent; }
 button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
+  .phone[data-voice-highlight="buy"] button[data-voice-action="buy"]:not(:disabled),
+  .phone[data-voice-highlight="pending"] button[data-voice-action="pending"]:not(:disabled),
+  .phone[data-voice-highlight="redeem"] button[data-voice-action="redeem"]:not(:disabled),
+  .phone[data-voice-highlight="transfer"] button[data-voice-action="transfer"]:not(:disabled),
+  .phone[data-voice-highlight="generate-pix"] button[data-voice-action="generate-pix"]:not(:disabled),
+  .phone[data-voice-highlight="confirm-pix"] button[data-voice-action="confirm-pix"]:not(:disabled),
+  .phone[data-voice-highlight="register-shares"] button[data-voice-action="register-shares"]:not(:disabled),
+  .phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
+  .phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
+  .phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled) {
+    animation: none;
+    background-image: none;
+    outline: 2px solid #c6e6d6;
+    outline-offset: 2px;
+  }
   .mascot { animation: none; }
   .wallet-skeleton { animation: none; }
   .skeleton { animation: none; }
@@ -210,12 +242,10 @@ button:disabled { cursor: default; }
   button:not(:disabled):active { transform: none; }
 }
 .pix-code { display: grid; justify-items: center; gap: 10px; margin-bottom: 14px; text-align: center; }
-.pix-tag { margin: 0; color: #4d5f62; font-size: 13px; line-height: 18px; font-weight: 600; }
 .pix-qr { width: 196px; height: 196px; }
 .pix-qr svg { display: block; width: 100%; height: 100%; }
 .pix-value { font-size: 22px; line-height: 28px; color: #174d42; }
 .pix-steps { margin: 0; color: #4d5f62; font-size: 14px; line-height: 20px; }
-.pix-copy-text { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding: 8px 10px; border-radius: 10px; background: #e3ece7; color: #103d35; font-size: 12px; line-height: 16px; word-break: break-all; }
 .pix-code button { width: 100%; }
 .card { padding: 15px 16px 16px; border: 1px solid #d3e1d9; border-radius: 14px; background: #fff; }
 .card button { width: 100%; }

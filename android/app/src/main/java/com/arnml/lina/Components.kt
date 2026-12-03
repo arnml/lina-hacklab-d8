@@ -21,7 +21,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -35,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -309,7 +315,7 @@ fun PressableButton(
 }
 
 @Composable
-fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionStyle.Primary, busy: Boolean = false, onClick: () -> Unit) {
+fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionStyle.Primary, busy: Boolean = false, voiceHighlighted: Boolean = false, onClick: () -> Unit) {
     val (activeContainer, activeContent) = when (style) {
         ActionStyle.Light -> Mint to Dark
         ActionStyle.Outline -> Paper to Green
@@ -320,12 +326,38 @@ fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionSty
     val looksActive = enabled || busy
     val container = if (looksActive) activeContainer else if (style == ActionStyle.Link) Color.Transparent else CardTint
     val content = if (looksActive) activeContent else Muted
+    val highlight = if (voiceHighlighted && enabled && !busy) {
+        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            val transition = rememberInfiniteTransition(label = "voiceActionShine")
+            val progress by transition.animateFloat(
+                initialValue = -0.8f,
+                targetValue = 1.8f,
+                animationSpec = infiniteRepeatable(tween(1250, easing = LinearEasing)),
+                label = "voiceActionShineProgress",
+            )
+            Modifier.drawWithContent {
+                drawContent()
+                val startX = size.width * progress
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.34f), Color.Transparent),
+                        start = Offset(startX, 0f),
+                        end = Offset(startX + size.width * 0.6f, size.height),
+                    ),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+                )
+            }
+        } else {
+            Modifier.border(2.dp, Mint, RoundedCornerShape(14.dp))
+        }
+    } else Modifier
     PressableButton(
         onClick = onClick,
         enabled = enabled && !busy,
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 54.dp)
             .background(container, RoundedCornerShape(14.dp))
-            .then(if (style == ActionStyle.Outline) Modifier.border(1.5.dp, if (looksActive) Green.copy(alpha = .55f) else CardBorder, RoundedCornerShape(14.dp)) else Modifier),
+            .then(if (style == ActionStyle.Outline) Modifier.border(1.5.dp, if (looksActive) Green.copy(alpha = .55f) else CardBorder, RoundedCornerShape(14.dp)) else Modifier)
+            .then(highlight),
         shape = RoundedCornerShape(14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -390,7 +422,6 @@ fun PixCodeCard(code: String, value: String) {
     }
     Card {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Pix de demonstração · não paga de verdade", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Box(
                 Modifier.size(208.dp).background(Color.White).padding(6.dp)
                     .semantics { contentDescription = "QR Code do Pix de $value" },

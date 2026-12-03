@@ -31,6 +31,18 @@ const VIEW_BY_ORDER_STATE = {
 
 const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY];
 const BACK_TARGETS = { [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
+const VOICE_ACTIONS = {
+  wallet_buy_help: "buy",
+  wallet_pending: "pending",
+  wallet_redeem_help: "redeem",
+  wallet_transfer_help: "transfer",
+  purchase_offer: "generate-pix",
+  pix_waiting: "confirm-pix",
+  pix_received: "register-shares",
+  redeem_review: "authorize-redemption",
+  redeem_active: "continue-redemption",
+  transfer_review: "authorize-transfer",
+};
 
 function voiceScreenFor(view) {
   return ({
@@ -67,6 +79,7 @@ function LinaPhone({ profileId, active }) {
   const [transferId, setTransferId] = useState(null);
   const [transferQuantity, setTransferQuantity] = useState(1);
   const [voiceState, setVoiceState] = useState("idle");
+  const [voiceHighlightAction, setVoiceHighlightAction] = useState(null);
   const [voiceNotice, setVoiceNotice] = useState("");
   const recorderRef = useRef(null);
   const voiceStreamRef = useRef(null);
@@ -121,6 +134,7 @@ function LinaPhone({ profileId, active }) {
     voiceAudioRef.current?.pause();
     voiceAudioRef.current = null;
     setVoiceState("idle");
+    setVoiceHighlightAction(null);
     setVoiceNotice("");
   }, [view, active]);
 
@@ -221,10 +235,12 @@ function LinaPhone({ profileId, active }) {
     window.clearTimeout(voiceNoticeTimerRef.current);
     voiceAudioRef.current = audio;
     setVoiceState("speaking");
+    setVoiceHighlightAction(VOICE_ACTIONS[answer.id] || null);
     if (!keepNotice) setVoiceNotice("");
     audio.onended = () => {
       voiceAudioRef.current = null;
       setVoiceState("idle");
+      setVoiceHighlightAction(null);
     };
     let failureHandled = false;
     const playbackFailed = () => {
@@ -232,6 +248,7 @@ function LinaPhone({ profileId, active }) {
       failureHandled = true;
       voiceAudioRef.current = null;
       setVoiceState("idle");
+      setVoiceHighlightAction(null);
       if (answer.id === "voice_unavailable") setVoiceNotice("Áudio indisponível agora. Use os botões da tela.");
       else {
         setVoiceNotice("Não consegui reproduzir a resposta. Tente novamente.");
@@ -281,6 +298,7 @@ function LinaPhone({ profileId, active }) {
       voiceAudioRef.current?.pause();
       voiceAudioRef.current = null;
       setVoiceState("idle");
+      setVoiceHighlightAction(null);
       return;
     }
     if (voiceState === "listening") {
@@ -371,7 +389,7 @@ function LinaPhone({ profileId, active }) {
   );
 
   return (
-    <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null}>
+    <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} voiceHighlightAction={voiceHighlightAction}>
       {screenTitle && <header className={`screen-label${backTarget ? " has-back" : ""}`}>
         {backTarget && <Button variant="back" aria-label="Voltar" onClick={goTo(backTarget)}>‹</Button>}
         <span>{screenTitle}</span>

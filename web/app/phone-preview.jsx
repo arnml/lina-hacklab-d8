@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /** A single independently stateful demo phone. */
-export function PhonePreview({ profileId, active, view, isWelcome, dialog, children }) {
+export function PhonePreview({ profileId, active, view, isWelcome, dialog, voiceHighlightAction, children }) {
   const screen = useRef(null);
 
   useEffect(() => {
@@ -19,7 +19,7 @@ export function PhonePreview({ profileId, active, view, isWelcome, dialog, child
               <span className="device-island" />
               <span className="device-indicators"><i className="device-signal" /><i className="device-battery" /></span>
             </div>
-            <main ref={screen} inert={Boolean(dialog)} className={`phone view-${view}${isWelcome ? " welcome" : ""}`}>
+            <main ref={screen} inert={Boolean(dialog)} data-voice-highlight={voiceHighlightAction || undefined} className={`phone view-${view}${isWelcome ? " welcome" : ""}`}>
               {children}
             </main>
             <div className="device-home" aria-hidden="true"><span /></div>
