@@ -28,7 +28,7 @@ body { margin: 0; }
 .voice-notice:empty { display: none; }
 @keyframes voice-pulse { 50% { box-shadow: 0 0 0 4px #d6786533; } }
 @media (prefers-reduced-motion: reduce) { .phone button.voice-button.is-listening { animation: none; } }
-.screen-label .voice-button { position: absolute; right: -10px; top: -4px; }
+.screen-label .voice-button { position: static; margin-left: auto; }
 .brand .voice-button { margin-left: auto; }
 .welcome .brand button.voice-button { border-color: #2d6657; background: transparent; color: #c6e6d6; }
 .welcome .brand button.voice-button.is-speaking { background: #c6e6d6; border-color: #c6e6d6; color: #103d35; }
@@ -151,7 +151,7 @@ body { margin: 0; }
   scrollbar-width: none;
 }
 .phone > * { flex-shrink: 0; }
-.screen-label { position: relative; height: 62px; padding-top: 7px; color: #174d42; font-size: 15px; font-weight: 700; line-height: 20px; }
+.screen-label { position: relative; display: flex; align-items: center; height: 62px; color: #174d42; font-size: 15px; font-weight: 700; line-height: 20px; }
 .screen-label.has-back { padding-left: 38px; }
 .phone button.back { position: absolute; left: -12px; top: -6px; width: 48px; height: 48px; min-height: 48px; padding: 0 0 6px; background: transparent; color: #174d42; font-size: 27px; font-weight: 500; }
 h1, h2, h3, p { margin: 0; }

@@ -233,7 +233,6 @@ function PixCode({ code, value }) {
     <div className="pix-qr" role="img" aria-label={`QR Code do Pix de ${value}`} dangerouslySetInnerHTML={{ __html: svg }} />
     <strong className="pix-value">{value}</strong>
     <p className="pix-steps">Pelo celular: abra o app do banco, escolha Pix e depois Pix copia e cola.</p>
-    <code className="pix-copy-text" aria-label="Código Pix copia e cola">{code}</code>
     <Button variant="secondary" onClick={copy}><span aria-live="polite">{copied ? "Código copiado ✓" : "Copiar código Pix"}</span></Button>
   </section>;
 }
