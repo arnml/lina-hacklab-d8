@@ -21,9 +21,9 @@ for (const item of catalog) {
       model: "gpt-4o-mini-tts",
       voice: "shimmer",
       input: item.text,
-      instructions: "Fale em português brasileiro, com voz feminina acolhedora, clara e natural. Ritmo calmo, ligeiramente pausado, sem entusiasmo exagerado. Pronuncie Pix como 'pix'.",
+      instructions: "Fale em português brasileiro, com voz feminina acolhedora, clara e natural. Ritmo ágil e fluido, sem pausas longas ou entusiasmo exagerado. Pronuncie Pix como 'pix'.",
       response_format: "mp3",
-      speed: 0.95,
+      speed: 1.2,
     }),
   });
 

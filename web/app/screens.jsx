@@ -37,7 +37,7 @@ export function VoiceButton({ state = "idle", onClick }) {
   </button>;
 }
 
-export function Welcome({ busy, profileId, onContinue, voice }) {
+export function Welcome({ busy, profileId, onContinue }) {
   const [waveFrame, setWaveFrame] = useState(0);
   const [framesReady, setFramesReady] = useState(false);
   const name = profileId === "guardian" ? "pessoa de confiança" : "Luiza Moya";
@@ -57,7 +57,7 @@ export function Welcome({ busy, profileId, onContinue, voice }) {
   }, [framesReady]);
 
   return <>
-    <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina{voice}</header>
+    <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
     <div className="welcome-art"><Image className="mascot" src={WAVE_FRAMES[WAVE_SEQUENCE[waveFrame]]} alt="" priority /></div>
     <h1>{profileId === "guardian" ? "Olá" : "Bem-vinda, Luiza"}</h1>
     <p>Sua conta está pronta para explorar a Lina.</p>
@@ -370,7 +370,7 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
   </>;
 }
 
-export function IdentitySheet({ busy, error, identityName, onCancel, onConfirm, voice, voiceNotice }) {
+export function IdentitySheet({ busy, error, identityName, onCancel, onConfirm }) {
   return (
     <div className="passkey-overlay" onKeyDown={event => {
       if (event.key === "Escape" && !busy) onCancel();
@@ -378,8 +378,6 @@ export function IdentitySheet({ busy, error, identityName, onCancel, onConfirm, 
       <section className="passkey-sheet" role="dialog" aria-modal="true" aria-labelledby="identity-title">
         <span className="sheet-handle" aria-hidden="true" />
         <span className="sheet-key" aria-hidden="true"><i /></span>
-        {voice}
-        {voiceNotice && <p className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</p>}
         <h1 id="identity-title">Entrar como {identityName}</h1>
         <p>Perfil de teste. Nenhuma senha ou biometria é verificada.</p>
         {error && <p role="alert">{error}</p>}

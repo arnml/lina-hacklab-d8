@@ -542,7 +542,7 @@ class MainActivity : FragmentActivity() {
                 if (showingWelcome) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
                         Crossfade(targetState = view, modifier = Modifier.fillMaxWidth(), animationSpec = tween(140), label = "welcomeTransition") { screen ->
-                            Column(Modifier.fillMaxWidth()) { WelcomeScreens(screen, onVoiceClick) }
+                            Column(Modifier.fillMaxWidth()) { WelcomeScreens(screen) }
                         }
                         if (voiceNotice.isNotBlank()) Text(voiceNotice, color = Mint, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                         if (error.isNotEmpty()) Text(error, color = Amber)
@@ -681,8 +681,8 @@ class MainActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun WelcomeScreens(screen: Screen, onVoiceClick: () -> Unit) {
-        LinaBrand { VoiceButton(voiceState, onVoiceClick) }
+    private fun WelcomeScreens(screen: Screen) {
+        LinaBrand()
         if (screen != Screen.WELCOME) Spacer(Modifier.height(28.dp))
         if (screen == Screen.WELCOME) {
             val waveFrames = listOf(R.drawable.lina_wave_01, R.drawable.lina_wave_02, R.drawable.lina_wave_03, R.drawable.lina_wave_02)

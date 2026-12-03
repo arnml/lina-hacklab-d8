@@ -319,10 +319,10 @@ function LinaPhone({ profileId, active }) {
     [VIEW.TRANSFERRED]: "Transferência",
   }[view];
   const backTarget = BACK_TARGETS[view];
-  const voice = view !== VIEW.LOADING && <VoiceButton state={voiceState} onClick={startVoiceQuestion} />;
+  const voice = !WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && <VoiceButton state={voiceState} onClick={startVoiceQuestion} />;
 
   const dialog = view === VIEW.IDENTITY && (
-    <IdentitySheet busy={busy} error={error} identityName={profileId === "luiza" ? "Luiza Moya" : "Pessoa de confiança"} voice={voice} voiceNotice={voiceNotice}
+    <IdentitySheet busy={busy} error={error} identityName={profileId === "luiza" ? "Luiza Moya" : "Pessoa de confiança"}
       onCancel={goTo(VIEW.WELCOME)} onConfirm={() => act("signIn", VIEW.WALLET)} />
   );
 
@@ -336,7 +336,7 @@ function LinaPhone({ profileId, active }) {
       {voiceNotice && !dialog && <div className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</div>}
       {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
       {view === VIEW.LOADING && busy && <WalletLoading profileId={profileId} />}
-      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} voice={voice} />}
+      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
           onOpenRedemption={openRedemption} onStartRecovery={startRecovery}
