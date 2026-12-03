@@ -1,4 +1,5 @@
 import Image from "next/image";
+import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import waveOne from "../public/lina-wave/lina-wave-01.png";
 import waveTwo from "../public/lina-wave/lina-wave-02.png";
@@ -184,9 +185,45 @@ export function Offer({ quantity, chainMode = "simulation", busy, onQuantityChan
   </>;
 }
 
+/** QR plus "copia e cola" for the demo Pix. The code is built to be unpayable (see lib/pix.mjs). */
+function PixCode({ code, value }) {
+  const [svg, setSvg] = useState("");
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let active = true;
+    QRCode.toString(code, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#103d35", light: "#ffffff" } })
+      .then(markup => { if (active) setSvg(markup); })
+      .catch(() => { if (active) setSvg(""); });
+    return () => { active = false; };
+  }, [code]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = code;
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+  return <section className="card pix-code" aria-label="Código Pix de demonstração">
+    <p className="pix-tag">Pix de demonstração · não paga de verdade</p>
+    <div className="pix-qr" role="img" aria-label={`QR Code do Pix de ${value}`} dangerouslySetInnerHTML={{ __html: svg }} />
+    <strong className="pix-value">{value}</strong>
+    <p className="pix-steps">Pelo celular: abra o app do banco, escolha Pix e depois Pix copia e cola.</p>
+    <code className="pix-copy-text" aria-label="Código Pix copia e cola">{code}</code>
+    <Button variant="secondary" onClick={copy}><span aria-live="polite">{copied ? "Código copiado ✓" : "Copiar código Pix"}</span></Button>
+  </section>;
+}
+
 export function Pix({ order, orderCode, busy, onViewWallet, onPay }) {
   return <>
     <h1>Pague {purchaseValue(order.quantity)} com Pix</h1><p className="intro">Pix de demonstração · nenhum valor será transferido.</p>
+    {order.pixCode && <PixCode code={order.pixCode} value={purchaseValue(order.quantity)} />}
     <Detail label="Pedido">{orderCode}</Detail>
     <Detail label="Situação">Aguardando pagamento</Detail>
     <footer>

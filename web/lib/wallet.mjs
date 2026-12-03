@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { database } from "./db.mjs";
-import { ORDER_STATE, SHARE_REDEMPTION_VALUE_BRL, TRANSITIONS } from "./orders.mjs";
+import { ORDER_STATE, SHARE_PRICE_BRL, SHARE_REDEMPTION_VALUE_BRL, TRANSITIONS } from "./orders.mjs";
+import { buildPixCode } from "./pix.mjs";
 import { getSepoliaRemainingSupply, issueOrderOnSepolia, sepoliaEnabled } from "./sepolia.mjs";
 
 export const EMPTY_WALLET = Object.freeze({ signedIn: false, balance: 0, orders: [], redemptions: [], transfers: [] });
@@ -24,6 +25,11 @@ const simulationOnlyOperationError = () => {
   if (invalidConfiguration) return invalidConfiguration;
   return sepoliaEnabled() ? { ok: false, status: 503, error: "Esta operação ainda não está disponível na Sepolia." } : null;
 };
+
+/** A Pix code is only offered while the order waits for payment. */
+function withPixCode(order) {
+  return order.state === ORDER_STATE.WAITING_PIX ? { ...order, pixCode: buildPixCode(order.id, order.quantity * SHARE_PRICE_BRL) } : order;
+}
 
 export async function openDemoSession(sessionId, initialIdentity = "luiza") {
   const sql = database();
@@ -119,7 +125,7 @@ export async function getWallet(sessionId, requestedIdentity, { ensureSession = 
   const results = await sql.transaction(queries);
   const [orders, redemptions, transfers, [spend], [recovery]] = results.slice(ensureSession ? 1 : 0);
   const profile = PROFILES[identityId];
-  const wallet = { signedIn: true, profile, chainMode, serverNow: Date.now(), balance: Number(spend.balance), orders, redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
+  const wallet = { signedIn: true, profile, chainMode, serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
   return wallet;
 }
 
