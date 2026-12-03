@@ -221,8 +221,8 @@ button:disabled { cursor: default; }
 .card button { width: 100%; }
 .mint { background: #e0f1e8; border-color: transparent; }
 .amber { background: #f6ebcb; border-color: transparent; }
-.balance { height: 132px; margin-top: 24px; padding: 20px; border-radius: 18px; background: #174d42; display: grid; align-content: start; gap: 7px; color: #c6e6d6; font-size: 15px; line-height: 20px; font-weight: 500; }
-.balance strong { color: #fff; font-size: 38px; line-height: 49px; }
+.balance { min-height: 8.25rem; box-sizing: border-box; margin-top: 1.5rem; padding: 1.25rem; border-radius: 1.125rem; background: #174d42; display: grid; align-content: start; gap: .4375rem; color: #c6e6d6; font-size: .9375rem; line-height: 1.25rem; font-weight: 500; }
+.balance strong { color: #fff; font-size: 2.375rem; line-height: 3.0625rem; }
 .wallet-content { margin-top: 24px; }
 .wallet-content.empty h2 { font-size: 21px; line-height: 27px; }
 .wallet-content.empty p { margin-top: 10px; }
