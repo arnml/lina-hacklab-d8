@@ -49,8 +49,9 @@ const VOICE_ACTIONS = {
 };
 // Brilho só no trecho do áudio em que o botão é citado (segundos). Sem entrada aqui, brilha durante todo o áudio.
 const VOICE_CUES = {
-  wallet_created: { action: "buy", from: 4.2, to: 5.2 },
-  wallet_buy_help: { action: "buy", from: 1.7, to: 2.7 },
+  wallet_help_buy: [{ action: "holdings", from: 3.1, to: 5.8 }, { action: "buy", from: 7.4, to: 8.5 }],
+  wallet_created: [{ action: "buy", from: 4.2, to: 5.2 }],
+  wallet_buy_help: [{ action: "buy", from: 1.7, to: 2.7 }],
 };
 
 /** Set by "Sair": the wallet stays on this device, but the welcome screen asks the person to continue. */
@@ -151,7 +152,7 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
       cancelVoiceRef.current = false;
       const created = createdRef.current;
       createdRef.current = false;
-      playVoiceAnswer(created ? "wallet_created" : voiceContextFor(view, wallet, redemption).startsWith("wallet_pending") ? "wallet_pending" : "wallet_help");
+      playVoiceAnswer(created ? "wallet_created" : voiceContextFor(view, wallet, redemption).startsWith("wallet_pending") ? "wallet_pending" : voiceContextFor(view, wallet, redemption).startsWith("wallet_buy") ? "wallet_help_buy" : "wallet_help");
     }
   }, [view, active, wallet, redemption]);
 
@@ -323,7 +324,8 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
     if (cue) {
       const follow = () => {
         if (voiceAudioRef.current !== audio) return;
-        setVoiceHighlightAction(audio.currentTime >= cue.from && audio.currentTime < cue.to ? cue.action : null);
+        const now = audio.currentTime;
+        setVoiceHighlightAction(cue.find(part => now >= part.from && now < part.to)?.action || null);
         window.requestAnimationFrame(follow);
       };
       window.requestAnimationFrame(follow);

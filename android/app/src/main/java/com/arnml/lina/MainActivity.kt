@@ -110,7 +110,7 @@ private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", 
 // Purchases, transfers and redemptions are confirmed with the device passkey before they reach the server.
 private val SIGNED_ACTIONS = setOf("create", "transfer", "redeem")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
-private val VOICE_IDS = setOf("wallet_help", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "create_wallet", "wallet_created", "welcome_new", "welcome_back", "action_required", "fallback", "voice_unavailable")
+private val VOICE_IDS = setOf("wallet_help", "wallet_help_buy", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "create_wallet", "wallet_created", "welcome_new", "welcome_back", "action_required", "fallback", "voice_unavailable")
 private val VOICE_ACTIONS = mapOf(
     "wallet_help" to "holdings",
     "wallet_buy_help" to "buy",
@@ -128,8 +128,9 @@ private val VOICE_ACTIONS = mapOf(
 )
 // Brilho só no trecho do áudio em que o botão é citado (ação, início e fim em ms). Sem entrada aqui, brilha durante todo o áudio.
 private val VOICE_CUES = mapOf(
-    "wallet_created" to Triple("buy", 4200L, 5200L),
-    "wallet_buy_help" to Triple("buy", 1700L, 2700L),
+    "wallet_help_buy" to listOf(Triple("holdings", 3100L, 5800L), Triple("buy", 7400L, 8500L)),
+    "wallet_created" to listOf(Triple("buy", 4200L, 5200L)),
+    "wallet_buy_help" to listOf(Triple("buy", 1700L, 2700L)),
 )
 private const val VOICE_PERMISSION_REQUEST_CODE = 2048
 
@@ -513,8 +514,10 @@ class MainActivity : FragmentActivity() {
         val cue = VOICE_CUES[safeId]
         voiceHighlightAction = if (cue == null) VOICE_ACTIONS[safeId] else null
         if (cue != null) {
-            voiceCueHandler.postDelayed({ voiceHighlightAction = cue.first }, cue.second)
-            voiceCueHandler.postDelayed({ voiceHighlightAction = null }, cue.third)
+            cue.forEach { (action, from, to) ->
+                voiceCueHandler.postDelayed({ voiceHighlightAction = action }, from)
+                voiceCueHandler.postDelayed({ voiceHighlightAction = null }, to)
+            }
         }
         voiceNotice = notice
         voicePlayer = player
@@ -636,7 +639,7 @@ class MainActivity : FragmentActivity() {
             } else if (!welcomePlayed) {
                 welcomePlayed = true
                 val greetingId = if (justCreated) "wallet_created"
-                    else if (voiceContextFor(Screen.WALLET).startsWith("wallet_pending")) "wallet_pending" else "wallet_help"
+                    else if (voiceContextFor(Screen.WALLET).startsWith("wallet_pending")) "wallet_pending" else if (voiceContextFor(Screen.WALLET).startsWith("wallet_buy")) "wallet_help_buy" else "wallet_help"
                 justCreated = false
                 playVoiceResponse(greetingId)
             }
