@@ -39,10 +39,9 @@ export function VoiceButton({ state = "idle", onClick }) {
   </button>;
 }
 
-export function Welcome({ busy, profileId, onContinue, onCreate }) {
+export function Welcome({ busy, onCreate }) {
   const [waveFrame, setWaveFrame] = useState(0);
   const [framesReady, setFramesReady] = useState(false);
-  const name = profileId === "guardian" ? "pessoa de confiança" : "Luiza Moya";
   useEffect(() => {
     let active = true;
     Promise.all(WAVE_FRAMES.map(frame => {
@@ -61,11 +60,10 @@ export function Welcome({ busy, profileId, onContinue, onCreate }) {
   return <>
     <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
     <div className="welcome-art"><Image className="mascot" src={WAVE_FRAMES[WAVE_SEQUENCE[waveFrame]]} alt="" priority /></div>
-    <h1>{profileId === "guardian" ? "Olá" : "Bem-vinda, Luiza"}</h1>
-    <p>Sua conta está pronta para explorar a Lina.</p>
-    <div className="profile-choice" role="group" aria-label="Entrar na conta demonstrativa">
-      <Button variant="login-option" disabled={busy} onClick={() => onContinue(profileId)}>Entrar como {name}</Button>
-      {profileId !== "guardian" && onCreate && <Button variant="login-option create-option" disabled={busy} onClick={onCreate}>Criar minha carteira</Button>}
+    <h1>Bem-vindo à Lina</h1>
+    <p>Compre cotas do Tesouro dos EUA com Pix, sem senha nem frase secreta.</p>
+    <div className="profile-choice" role="group" aria-label="Começar">
+      <Button variant="login-option" disabled={busy} onClick={onCreate}>Criar minha carteira</Button>
     </div>
   </>;
 }

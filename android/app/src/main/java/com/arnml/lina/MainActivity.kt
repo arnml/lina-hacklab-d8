@@ -826,7 +826,7 @@ class MainActivity : FragmentActivity() {
             Spacer(Modifier.height(18.dp))
         }
         val title = when (screen) {
-            Screen.WELCOME -> if (welcomeProfile == "guardian") "Olá" else "Bem-vinda, Luiza"
+            Screen.WELCOME -> "Bem-vindo à Lina"
             Screen.IDENTITY -> if (welcomeProfile == "luiza") "Entrar como Luiza Moya" else "Entrar como pessoa de confiança"
             Screen.CREATE -> "Vamos criar sua carteira"
             Screen.UNLOCK -> "Desbloqueie a Lina"
@@ -843,7 +843,7 @@ class MainActivity : FragmentActivity() {
         Spacer(Modifier.height(8.dp))
         Text(
             when (screen) {
-                Screen.WELCOME -> "Sua conta está pronta para explorar a Lina."
+                Screen.WELCOME -> "Compre cotas do Tesouro dos EUA com Pix, sem senha nem frase secreta."
                 Screen.IDENTITY -> "Perfil de teste. Nenhuma senha ou biometria é verificada."
                 Screen.CREATE -> "Como podemos te chamar? Depois, o celular vai pedir sua digital, rosto ou PIN para criar a chave da carteira. Não existem senhas nem doze palavras."
                 Screen.UNLOCK -> "Use a digital ou a senha do aparelho para abrir a sessão salva."
@@ -856,17 +856,9 @@ class MainActivity : FragmentActivity() {
         Spacer(Modifier.height(if (screen == Screen.WELCOME) 26.dp else 24.dp))
         when (screen) {
             Screen.WELCOME -> {
-                Action(
-                    "Entrar como Luiza Moya",
-                    ActionStyle.Light,
-                ) { welcomeProfile = "luiza"; request("signIn", Screen.WALLET, JSONObject().put("profileId", "luiza")) }
-                Action("Criar minha carteira", ActionStyle.Link) { error = ""; view = Screen.CREATE }
-                Action(
-                    "Entrar como pessoa de confiança",
-                    ActionStyle.Link,
-                ) { welcomeProfile = "guardian"; request("signIn", Screen.WALLET, JSONObject().put("profileId", "guardian")) }
+                Action("Criar minha carteira", ActionStyle.Light) { error = ""; view = Screen.CREATE }
                 Spacer(Modifier.height(20.dp))
-                Text("Perfis de teste. Nenhuma senha ou biometria é verificada.", color = Mint.copy(alpha = .8f), fontSize = 13.sp, lineHeight = 18.sp)
+                Text("Demonstração com cotas fictícias e Pix simulado.", color = Mint.copy(alpha = .8f), fontSize = 13.sp, lineHeight = 18.sp)
             }
             Screen.IDENTITY -> {
                 Action("Entrar", ActionStyle.Light) {

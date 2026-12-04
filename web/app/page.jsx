@@ -466,7 +466,7 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
       {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
       {view === VIEW.LOADING && busy && <WalletLoading profileId={profileId} />}
       {view === VIEW.ACTION_LOADING && loadingOperation && <ActionLoading title={loadingOperation[0]} detail={loadingOperation[1]} />}
-      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} onCreate={() => setView(VIEW.CREATE)} />}
+      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} onCreate={() => setView(VIEW.CREATE)} />}
       {view === VIEW.CREATE && <CreateWallet busy={busy} error={error} name={walletName} onNameChange={setWalletName} onBack={goTo(VIEW.WELCOME)} onCreate={createWallet} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
@@ -497,19 +497,11 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
 }
 
 export default function Lina() {
-  const [activeProfile, setActiveProfile] = useState("luiza");
   const [ownerName, setOwnerName] = useState("");
   return <div className="preview">
-    <div className="phone-tabs" role="tablist" aria-label="Aparelhos da demonstração">
-      <button type="button" role="tab" aria-controls="phone-luiza" aria-selected={activeProfile === "luiza"} onClick={() => setActiveProfile("luiza")}>{ownerName || "Luiza Moya"}</button>
-      <button type="button" role="tab" aria-controls="phone-guardian" aria-selected={activeProfile === "guardian"} onClick={() => setActiveProfile("guardian")}>Pessoa de confiança</button>
-    </div>
     <div className="phone-stage">
-      <section id="phone-luiza" role="tabpanel" aria-label="Aparelho da Luiza" className={`phone-unit${activeProfile === "luiza" ? " phone-active" : ""}`}>
-        <LinaPhone profileId="luiza" active={activeProfile === "luiza"} ownerName={ownerName} onOwnerName={setOwnerName} />
-      </section>
-      <section id="phone-guardian" role="tabpanel" aria-label="Aparelho da pessoa de confiança" className={`phone-unit${activeProfile === "guardian" ? " phone-active" : ""}`}>
-        <LinaPhone profileId="guardian" active={activeProfile === "guardian"} ownerName={ownerName} />
+      <section id="phone-luiza" aria-label="Aparelho" className="phone-unit phone-active">
+        <LinaPhone profileId="luiza" active ownerName={ownerName} onOwnerName={setOwnerName} />
       </section>
     </div>
     <a className="android-download" href="https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk">

@@ -10,9 +10,9 @@
 
 ## 0:20 – 1:00 · Do Pix à cota
 
-**[TELA: entrar como Luiza → escolher cotas → Pix → recibo; cronômetro visível]**
+**[TELA: criar carteira → escolher cotas → Pix → recibo; cronômetro visível]**
 
-"Quem quiser pode criar a própria carteira: escreve só o nome e o celular cria a passkey, sem senha nem frase secreta. Para a demonstração, a Luiza já entra com uma conta pronta. Ela escolhe quantas cotas do Tesouro dos EUA quer e vê o valor em reais. Paga com Pix, que aqui é simulado. Repare nos três estados: *Pix aguardando*, *Pix recebido* e *cotas registradas*. Só depois que a rede de teste confirma, o saldo sobe e aparece o recibo, com o link da transação na Sepolia.
+"Ela cria a carteira escrevendo só o nome; o celular cria a passkey, sem senha nem frase secreta. Depois escolhe quantas cotas do Tesouro dos EUA quer e vê o valor em reais. Paga com Pix, que aqui é simulado. Repare nos três estados: *Pix aguardando*, *Pix recebido* e *cotas registradas*. Só depois que a rede de teste confirma, o saldo sobe e aparece o recibo, com o link da transação na Sepolia.
 
 Do login ao recibo, a mediana nas nossas medições foi de cerca de 15 segundos na demo publicada, sem contar o toque da digital."
 
