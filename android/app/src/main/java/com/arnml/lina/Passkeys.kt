@@ -26,12 +26,14 @@ class PasskeyException(message: String) : IllegalStateException(message)
  * The server sends standard WebAuthn options and checks the answer; the private key never leaves the device.
  * Both calls block, so run them off the main thread.
  */
-class Passkeys(private val activity: FragmentActivity) {
+class Passkeys(private val activity: FragmentActivity, private val onSheet: (Boolean) -> Unit = {}) {
     private val manager by lazy { CredentialManager.create(activity) }
     private val executor get() = ContextCompat.getMainExecutor(activity)
 
     /** Creates a credential from the server's registration options and returns the WebAuthn response JSON. */
-    fun create(optionsJson: String): String {
+    fun create(optionsJson: String): String = sheet { createNow(optionsJson) }
+
+    private fun createNow(optionsJson: String): String {
         val future = CompletableFuture<String>()
         manager.createCredentialAsync(
             activity, CreatePublicKeyCredentialRequest(optionsJson), null, executor,
@@ -49,7 +51,9 @@ class Passkeys(private val activity: FragmentActivity) {
     }
 
     /** Signs the server's challenge with the saved credential and returns the WebAuthn response JSON. */
-    fun get(optionsJson: String): String {
+    fun get(optionsJson: String): String = sheet { getNow(optionsJson) }
+
+    private fun getNow(optionsJson: String): String {
         val future = CompletableFuture<String>()
         manager.getCredentialAsync(
             activity, GetCredentialRequest(listOf(GetPublicKeyCredentialOption(optionsJson))), null, executor,
@@ -65,6 +69,12 @@ class Passkeys(private val activity: FragmentActivity) {
             },
         )
         return await(future)
+    }
+
+    /** The system sheet pauses the activity; tell the screen so it does not lock the session meanwhile. */
+    private fun <T> sheet(block: () -> T): T {
+        onSheet(true)
+        try { return block() } finally { onSheet(false) }
     }
 
     private fun await(future: CompletableFuture<String>): String = try {

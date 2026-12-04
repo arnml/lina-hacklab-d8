@@ -131,7 +131,8 @@ class MainActivity : FragmentActivity() {
     private var retrying by mutableStateOf(false)
     private var error by mutableStateOf("")
     private var token: String? = null
-    private val passkeys by lazy { Passkeys(this) }
+    @Volatile private var passkeySheetOpen = false
+    private val passkeys by lazy { Passkeys(this) { passkeySheetOpen = it } }
     private var voiceState by mutableStateOf("idle")
     private var voiceHighlightAction by mutableStateOf<String?>(null)
     private var voiceNotice by mutableStateOf("")
@@ -166,7 +167,7 @@ class MainActivity : FragmentActivity() {
         isInForeground = false
         cancelVoiceRecording()
         stopVoicePlayback()
-        if (!unlockPromptShowing && tokenStore.exists() && token != null) {
+        if (!unlockPromptShowing && !passkeySheetOpen && tokenStore.exists() && token != null) {
             token = null
             view = Screen.UNLOCK
             needsUnlockOnResume = true
