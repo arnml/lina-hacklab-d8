@@ -730,8 +730,10 @@ class MainActivity : FragmentActivity() {
         val order = wallet.orders.find { it.id == orderId }
         val redemption = wallet.redemptions.find { it.id == redemptionId }
         Box(Modifier.fillMaxSize().background(if (welcome) Dark else Paper).statusBarsPadding().navigationBarsPadding()) {
-            Crossfade(targetState = welcome, modifier = Modifier.fillMaxSize(), animationSpec = tween(180), label = "welcomeWalletTransition") { showingWelcome ->
-                if (showingWelcome) {
+            // No fade between the welcome group and the app group: a crossfade kept the old wallet layer
+            // translucent over the welcome screen after "Sair".
+            run {
+                if (welcome) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
                         Crossfade(targetState = view, modifier = Modifier.fillMaxWidth(), animationSpec = tween(140), label = "welcomeTransition") { screen ->
                             Column(Modifier.fillMaxWidth()) { WelcomeScreens(screen) }
