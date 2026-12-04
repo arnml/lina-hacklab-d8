@@ -25,8 +25,14 @@ function config() {
   const recipient = process.env.LINA_DEMO_WALLET_ADDRESS ?? null;
   const deployBlock = process.env.LINA_CONTRACT_DEPLOY_BLOCK;
   const logBlockRange = BigInt(process.env.LINA_RPC_LOG_BLOCK_RANGE ?? "100");
-  if (!rpcUrl || !privateKey || !contractAddress || !deployBlock || !/^\d+$/.test(deployBlock) || !isAddress(contractAddress)) {
-    throw new Error("Emissão Sepolia indisponível: configure RPC, emissor, contrato e bloco de deploy.");
+  const invalid = [
+    !rpcUrl && "LINA_SEPOLIA_RPC_URL",
+    !privateKey && "LINA_ISSUER_PRIVATE_KEY",
+    !contractAddress ? "LINA_SHARE_CONTRACT_ADDRESS" : !isAddress(contractAddress) && "LINA_SHARE_CONTRACT_ADDRESS (formato inválido)",
+    !deployBlock ? "LINA_CONTRACT_DEPLOY_BLOCK" : !/^\d+$/.test(deployBlock) && "LINA_CONTRACT_DEPLOY_BLOCK (use só dígitos)",
+  ].filter(Boolean);
+  if (invalid.length) {
+    throw new Error(`Emissão Sepolia indisponível: configure ${invalid.join(", ")}.`);
   }
   if (logBlockRange < 1n || logBlockRange > 5_000n) throw new Error("LINA_RPC_LOG_BLOCK_RANGE deve estar entre 1 e 5000.");
   const account = privateKeyToAccount(privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`);
