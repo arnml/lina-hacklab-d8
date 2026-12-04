@@ -1,6 +1,6 @@
 # Contratos v2 · conta com passkey, recuperação e cotas
 
-Contratos do nível Difícil na Ethereum Sepolia. Endereços, blocos, ABIs e transações de prova ficam em [`web/contracts/deployments/sepolia.json`](../web/contracts/deployments/sepolia.json). O app ainda usa o contrato v1 (`LINA_SHARE_CONTRACT_ADDRESS`) até a integração.
+Contratos do nível Difícil na Ethereum Sepolia. Endereços, blocos, ABIs e transações de prova ficam em [`web/contracts/deployments/sepolia.json`](../web/contracts/deployments/sepolia.json). Com `LINA_CHAIN_MODE=sepolia` o app usa v2 por padrão (`LINA_CHAIN_VERSION=v1` volta ao contrato antigo); veja "Integração no app" no fim.
 
 ## Arquitetura
 
@@ -116,3 +116,16 @@ node scripts/verify-contracts.mjs --delay=30
 - Um guardião só (não há quórum). Um guardião comprometido pode iniciar recuperação; a defesa é o prazo e o cancelamento pela dona, então a interface precisa avisar a dona.
 - O limite diário usa o relógio do bloco (UTC−3); a virada do dia não é testada na Sepolia.
 - Código não auditado, para rede de teste e cotas fictícias. O código-fonte não foi verificado no Etherscan (não há chave de API configurada).
+
+## Integração no app
+
+| Módulo (`web/lib/`) | Papel |
+|---|---|
+| `chain-v2.mjs` | Endereços (padrão: `deployments/sepolia.json`), ABIs, desafios, `toWebAuthnAuth`, erros em português. |
+| `account.mjs` | Uma `LinaAccount` por sessão e perfil (`lina_chain_accounts`), criada na primeira compra ou transferência recebida. Chave da dona: passkey do aparelho; nos perfis prontos, a chave de demonstração de `demo-signer.mjs`; numa carteira criada cujo perfil não tem passkey (a pessoa de confiança), uma chave de demonstração guardada pelo servidor. Monta o desafio `execute` da transferência/resgate e guarda a autorização verificada. |
+| `relayer.mjs` | Envia e paga o gás: assina a transação antes de transmitir (hash salvo antes), serializa o emissor pela trava no banco, nonce = máx(RPC pendente, banco + 1), simula antes (erro decodificado), espera o bloco do recibo, grava `gas_sponsorship` e aplica a política de `LINA_SPONSORED_OPS_PER_DAY`. |
+| `custody.mjs` | Libera o Pix do resgate só depois de ler o evento `Redeemed` pelo hash (recibo buscado de novo), conferindo contrato, id, conta do perfil (`isAccount`), quantidade, NAV atual e válido, `redemptions(id)` e confirmações. Pagamento único por resgate (`custody_payouts`). |
+| `recovery.mjs` | Recuperação por guardião persistida em `lina_chain_recoveries` (aparelho novo → aprovação → prazo → cancelar ou finalizar). |
+| `audit.mjs` | Trilha `audit_events` só de inclusão (gatilho recusa UPDATE/DELETE), cada linha com `sha256(hash anterior + payload)`. |
+
+`passkeyChallenge`/`demoSign` de `transfer` e `redeem` devolvem o desafio `execute` (bytes32 em base64url) com um resumo legível; a API confere a asserção como qualquer passkey (origem, RP, UV, chave da dona registrada na conta) antes de retransmitir. Prova ponta a ponta: `web/scripts/verify-dificil.mjs`.

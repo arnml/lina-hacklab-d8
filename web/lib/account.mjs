@@ -178,7 +178,15 @@ export async function authorizeChainChallenge({ sessionId, identityId, opKey, pr
   if (!verification.verified) return fail("Não foi possível confirmar com o aparelho. Tente de novo.");
   const [claimed] = await sql`UPDATE lina_chain_challenges SET used_at = now(), signature_hash = ${signatureHash}
     WHERE id = ${challenge.id}::uuid AND used_at IS NULL RETURNING id`;
-  if (!claimed) return fail("A confirmação já foi usada. Tente de novo.");
+  if (!claimed) {
+    // A concurrent copy of the same signed request claimed it first: same signature → same operation.
+    const [winner] = await sql`SELECT signature_hash AS "signatureHash" FROM lina_chain_challenges WHERE id = ${challenge.id}::uuid`;
+    if (repeatable && winner?.signatureHash === signatureHash) {
+      for (let i = 0; i < 10 && !(await authorizationRow(opKey)); i++) await new Promise(resolve => setTimeout(resolve, 300));
+      return { ok: true, repeated: true };
+    }
+    return fail("A confirmação já foi usada. Tente de novo.");
+  }
   const context = JSON.parse(challenge.context);
   await sql`INSERT INTO lina_chain_authorizations (op_key, session_id, identity_id, kind, account, nonce, target, data, challenge, auth, challenge_id, state)
     VALUES (${opKey}, ${sessionId}::uuid, ${identityId}, ${challenge.kind}, ${context.account}, ${context.nonce}::numeric, ${context.target ?? null}, ${context.data ?? null},
