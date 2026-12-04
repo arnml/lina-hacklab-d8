@@ -151,6 +151,9 @@ body { margin: 0; }
 .device-nav-home, .device-nav-recents { opacity: .6; pointer-events: none; }
 button.device-nav-back { cursor: pointer; }
 button.device-nav-back:not(:disabled):hover { background: #0000000d; }
+.device-create button.device-nav-back:not(:disabled):hover { background: transparent; box-shadow: none; }
+.phone.view-create button.create-option { transition: none; }
+.phone.view-create button.create-option:hover { box-shadow: none; }
 button.device-nav-back:focus-visible { outline: 3px solid #174d42; outline-offset: -3px; }
 button.device-nav-back:disabled { opacity: .35; cursor: default; }
 .phone {

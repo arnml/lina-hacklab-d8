@@ -11,7 +11,7 @@ export function PhonePreview({ profileId, ownerName, active, view, isWelcome, di
   return (
     <>
         <div className="phone-name" aria-hidden="true">{profileId === "luiza" ? (ownerName || "Luiza Moya") : "Pessoa de confiança"}</div>
-        <div className={`${isWelcome ? "device device-welcome" : "device"}${active ? " device-active" : ""}`}>
+        <div className={`${isWelcome ? "device device-welcome" : "device"}${view === "create" ? " device-create" : ""}${active ? " device-active" : ""}`}>
           <span className="device-controls" aria-hidden="true"><i /><i /><i /></span>
           <div className="device-screen">
             <div className="device-status" aria-hidden="true">

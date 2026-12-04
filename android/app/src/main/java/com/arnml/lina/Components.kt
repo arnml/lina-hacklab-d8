@@ -315,23 +315,24 @@ fun PressableButton(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(14.dp),
     contentDescription: String? = null,
+    pressFeedback: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) .95f else 1f,
+        targetValue = if (pressFeedback && pressed) .95f else 1f,
         animationSpec = tween(durationMillis = 100),
         label = "buttonPressScale",
     )
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) .88f else 1f }
+            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressFeedback && pressed) .88f else 1f }
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = LocalIndication.current,
+                indication = if (pressFeedback) LocalIndication.current else null,
                 enabled = enabled,
                 role = Role.Button,
                 onClick = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); onClick() },
@@ -342,7 +343,7 @@ fun PressableButton(
 }
 
 @Composable
-fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionStyle.Primary, busy: Boolean = false, voiceHighlighted: Boolean = false, onClick: () -> Unit) {
+fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionStyle.Primary, busy: Boolean = false, voiceHighlighted: Boolean = false, pressFeedback: Boolean = true, onClick: () -> Unit) {
     val (activeContainer, activeContent) = when (style) {
         ActionStyle.Light -> Mint to Dark
         ActionStyle.Outline -> Paper to Green
@@ -386,6 +387,7 @@ fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionSty
             .then(if (style == ActionStyle.Outline) Modifier.border(1.5.dp, if (looksActive) Green.copy(alpha = .55f) else CardBorder, RoundedCornerShape(14.dp)) else Modifier)
             .then(highlight),
         shape = RoundedCornerShape(14.dp),
+        pressFeedback = pressFeedback,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (busy && enabled && style == ActionStyle.Primary) Spinner(content, 18.dp)

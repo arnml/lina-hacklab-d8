@@ -592,8 +592,8 @@ class MainActivity : FragmentActivity() {
     private class PageContent(val body: @Composable () -> Unit, val footer: (@Composable () -> Unit)? = null)
 
     @Composable
-    private fun Action(label: String, style: ActionStyle = ActionStyle.Primary, enabled: Boolean = true, voiceAction: String? = null, onClick: () -> Unit) =
-        ActionButton(label, enabled = enabled, style = style, busy = busy, voiceHighlighted = enabled && !busy && voiceHighlightAction == voiceAction, onClick = onClick)
+    private fun Action(label: String, style: ActionStyle = ActionStyle.Primary, enabled: Boolean = true, voiceAction: String? = null, pressFeedback: Boolean = true, onClick: () -> Unit) =
+        ActionButton(label, enabled = enabled, style = style, busy = busy, voiceHighlighted = enabled && !busy && voiceHighlightAction == voiceAction, pressFeedback = pressFeedback, onClick = onClick)
 
     @Composable
     private fun App() {
@@ -888,7 +888,7 @@ class MainActivity : FragmentActivity() {
                     request("signIn", Screen.WALLET, JSONObject().put("profileId", "luiza").put("displayName", walletName.trim()),
                         slow = "Criando sua carteira" to "Confirme com digital, rosto ou PIN para criar a chave da sua carteira.")
                 }
-                Action("Voltar", ActionStyle.Link) { view = Screen.WELCOME }
+                Action("Voltar", ActionStyle.Link, pressFeedback = false) { view = Screen.WELCOME }
             }
             Screen.UNLOCK -> {
                 Action("Desbloquear com digital ou senha", ActionStyle.Light) { unlock() }
