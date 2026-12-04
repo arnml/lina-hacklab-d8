@@ -62,15 +62,17 @@ class LinaApi(baseUrl: String) {
     }
 
     /** GET when [body] is null, otherwise POST. Throws with the server's message on failure. */
-    fun call(token: String?, body: JSONObject? = null, readTimeoutMs: Int = TIMEOUT_MS): ApiResponse =
-        parse(JSONObject(execute(token, body, readTimeoutMs)))
+    fun call(token: String?, body: JSONObject? = null, readTimeoutMs: Int = TIMEOUT_MS, profileId: String? = null): ApiResponse =
+        parse(JSONObject(execute(token, body, readTimeoutMs, profileId)))
 
     /** Same request, for answers that are not a wallet (passkey challenges). */
     fun callJson(token: String?, body: JSONObject, readTimeoutMs: Int = TIMEOUT_MS): JSONObject =
         JSONObject(execute(token, body, readTimeoutMs))
 
-    private fun execute(token: String?, body: JSONObject?, readTimeoutMs: Int): String {
-        val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+    private fun execute(token: String?, body: JSONObject?, readTimeoutMs: Int, profileId: String? = null): String {
+        // A wallet read names the profile in the query; actions carry it in the body.
+        val url = if (body == null && profileId != null) "$endpoint?profileId=${java.net.URLEncoder.encode(profileId, "UTF-8")}" else endpoint
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT_MS
             readTimeout = readTimeoutMs
             setRequestProperty("Accept", "application/json")
@@ -114,6 +116,7 @@ class LinaApi(baseUrl: String) {
                 state = item.optString("state", "finalized"),
                 pixDestination = item.optString("pixDestination", "Luiza Moya ••42"),
                 burnTxHash = item.optString("burnTxHash").takeIf(String::isNotBlank),
+                valueBrlCents = item.optDouble("valueBrl", item.getInt("quantity") * Pricing.SHARE_REDEMPTION_VALUE_BRL * 100),
             )
         }
         val transfersJson = data.optJSONArray("transfers")
@@ -152,11 +155,23 @@ class LinaApi(baseUrl: String) {
                 profile = profile,
                 dailyLimit = dailyLimit,
                 chainMode = data.optString("chainMode", "invalid"),
+                demoProfile = data.optBoolean("demoProfile", false),
+                chainAddress = data.optString("chainAddress").takeIf { it.isNotBlank() && it != "null" },
             ),
             signedIn = data.optBoolean("signedIn"),
             orderId = data.optString("orderId").takeIf { it.isNotEmpty() },
             sessionToken = data.optString("sessionToken").takeIf { it.isNotEmpty() },
         )
+    }
+
+    /**
+     * Ready-made demo profiles: the server signs [target] with the profile's server-held key and returns an
+     * ordinary WebAuthn proof to send with the operation. Null when the server does not ask for signatures.
+     */
+    fun demoSign(token: String?, profileId: String, target: JSONObject): JSONObject? {
+        val answer = callJson(token, JSONObject().put("action", "demoSign").put("profileId", profileId).put("target", target))
+        if (answer.optString("kind") == "off") return null
+        return answer.getJSONObject("proof")
     }
 
     private companion object {
