@@ -454,5 +454,7 @@ button.login-option { width: 100%; padding: 12px 16px; border: 1px solid #c6e6d6
   .phone-unit { width: 100%; }
   .phone-name { margin-bottom: 5px; }
   .phone-unit .device { width: 100%; height: auto; zoom: 1; }
+  .balance { min-height: 10rem; }
+  .wallet-skeleton-balance { height: 160px; }
   .android-download { top: calc(10px + env(safe-area-inset-top)); right: 12px; bottom: auto; }
 }
