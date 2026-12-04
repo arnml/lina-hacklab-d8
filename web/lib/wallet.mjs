@@ -143,7 +143,9 @@ export async function createOrder(sessionId, quantity, requestedIdentity) {
   try {
     if (useSepolia) {
       let remainingSupply;
-      try { remainingSupply = await getSepoliaRemainingSupply(); } catch {
+      try { remainingSupply = await getSepoliaRemainingSupply(); } catch (error) {
+        const detail = String(error?.shortMessage ?? error?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 200);
+        console.error("Lina Sepolia supply check failed", { name: error?.name || "Error", detail });
         return { ok: false, status: 503, error: "Não foi possível consultar a Sepolia. Tente novamente." };
       }
       const [reserved] = await sql`SELECT coalesce(sum(quantity), 0)::bigint AS quantity FROM lina_demo_orders
