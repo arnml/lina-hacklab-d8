@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const MAX_QUESTIONS = 3;
+const MAX_QUESTIONS = 10;
+const CONTEXT_QUESTIONS = 4; // the model sees only the last 4 questions (the current one included)
 const STORAGE_KEY = "lina:jury-chat";
 const REPO = "https://github.com/arnml/lina-hacklab-d8";
 const SUGGESTIONS = [
@@ -14,7 +15,17 @@ const SUGGESTIONS = [
 const tidy = text => text.replace(/\*\*|^#+\s*/gm, "").replace(/\n{3,}/g, "\n\n").replace(/\n\n(?=- )/g, "\n");
 const FALLBACK = "Não consegui responder agora. As provas e a arquitetura estão no README do repositório.";
 
-/** Floating chat, outside the phone frame, for judges to ask how Lina was built. Three questions per visitor. */
+/** Answered exchanges only (failed ones are skipped), trimmed to the last questions, plus the new question. */
+function contextWindow(messages, question) {
+  const pairs = [];
+  for (let i = 0; i + 1 < messages.length; i += 2) {
+    const [q, a] = [messages[i], messages[i + 1]];
+    if (q.role === "user" && a.role === "assistant" && !a.error && !a.pending) pairs.push({ role: "user", content: q.content }, { role: "assistant", content: a.content });
+  }
+  return [...pairs.slice(-(CONTEXT_QUESTIONS - 1) * 2), { role: "user", content: question }];
+}
+
+/** Floating chat, outside the phone frame, for judges to ask how Lina was built. Ten questions per visitor. */
 export function JuryChat() {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -47,7 +58,7 @@ export function JuryChat() {
   async function ask(question) {
     const text = question.trim().slice(0, 300);
     if (!text || busy || left <= 0) return;
-    const history = [...messages.filter(m => !m.error), { role: "user", content: text }];
+    const history = [...messages, { role: "user", content: text }];
     setMessages([...history, { role: "assistant", content: "", pending: true }]);
     setDraft("");
     setBusy(true);
@@ -56,7 +67,7 @@ export function JuryChat() {
       const response = await fetch("/api/jury", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history.map(({ role, content }) => ({ role, content })) }),
+        body: JSON.stringify({ messages: contextWindow(messages, text) }),
       });
       if (!response.ok || !response.body) throw new Error("unavailable");
       const reader = response.body.getReader();
@@ -111,7 +122,7 @@ export function JuryChat() {
           ) : (
             <a className="jury-repo" href={REPO} target="_blank" rel="noreferrer">Veja o código e as provas no GitHub →</a>
           )}
-          <p className="jury-count">{left > 0 && <a href={REPO} target="_blank" rel="noreferrer">Código no GitHub ↗</a>}<span>{left > 0 ? `${asked} de ${MAX_QUESTIONS} perguntas` : "Você usou as 3 perguntas"}</span></p>
+          <p className="jury-count">{left > 0 && <a href={REPO} target="_blank" rel="noreferrer">Código no GitHub ↗</a>}<span>{left > 0 ? `${asked} de ${MAX_QUESTIONS} perguntas` : `Você usou as ${MAX_QUESTIONS} perguntas`}</span></p>
         </section>
       )}
       <button type="button" className="jury-launcher" aria-expanded={open} onClick={() => setOpen(v => !v)}>

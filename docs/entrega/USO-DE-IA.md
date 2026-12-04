@@ -10,7 +10,7 @@
 
 - **Ajuda por voz (opcional):** a OpenAI transcreve a pergunta (`gpt-transcribe`) e a Lina escolhe uma **resposta pré-gravada** de um catálogo fechado (`web/lib/voice-catalog.json`): primeiro por similaridade de embeddings (`text-embedding-3-small`) com frases de exemplo; sem correspondência clara, por classificação com `gpt-4o-mini`, que só pode devolver um ID da lista. A IA não gera fala livre e **não executa compra, Pix, resgate nem transferência**. O microfone mostra o selo “IA”. Sem `OPENAI_API_KEY`, a voz fica desligada e o app segue normal. Detalhes em [VOZ.md](../VOZ.md).
 - **Áudios do catálogo:** gerados com a API de voz da OpenAI (`gpt-4o-mini-tts`, voz `shimmer`) por `npm run voice:generate`, a partir dos textos do catálogo. Regenerados em 4 de dezembro de 2026 para trocar jargão por linguagem simples.
-- **Chat da banca (“Como foi feito?”, só no desktop):** fora da moldura do telefone, responde até 3 perguntas por visitante sobre como o projeto foi feito. Usa `gpt-4o-mini` com um contexto fixo e curto (`web/lib/jury-context.js`) e só responde com os fatos dele. Não acessa dados da carteira nem executa nenhuma ação.
+- **Chat da banca (“Como foi feito?”, só no desktop):** fora da moldura do telefone, responde até 10 perguntas por visitante sobre como o projeto foi feito; o modelo recebe só as 4 últimas perguntas e respostas. Usa `gpt-4o-mini` com um contexto fixo e curto (`web/lib/jury-context.js`) e só responde com os fatos dele. Não acessa dados da carteira nem executa nenhuma ação.
 - Login, Pix, contratos e movimentação de cotas **não** dependem de IA.
 
 ## Vídeo do pitch

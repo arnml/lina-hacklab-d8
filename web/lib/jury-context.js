@@ -40,7 +40,7 @@ Pix simulado (nenhum dinheiro circula); cotas fictícias; Sepolia é rede de tes
 ## Uso de IA
 - Desenvolvimento: especificações escritas pelo time. Código, testes e documentos feitos com apoio do Claude (Anthropic) e de modelos da OpenAI, sob direção e revisão do time.
 - No produto: ajuda por voz opcional. A OpenAI transcreve a pergunta e a Lina só escolhe uma resposta pré-gravada de um catálogo fechado (embeddings e, se necessário, gpt-4o-mini restrito a IDs). A IA nunca movimenta dinheiro.
-- Este chat da banca usa gpt-4o-mini com este contexto fixo e responde no máximo 3 perguntas.
+- Este chat da banca usa gpt-4o-mini com este contexto fixo e responde até 10 perguntas por visitante, lembrando só as 4 últimas.
 - Vídeo do pitch: Remotion, narração ElevenLabs com a voz do fundador, imagens da personagem geradas por IA e identificadas.
 
 ## Modelo de negócio

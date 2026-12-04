@@ -4,7 +4,7 @@ import { JURY_CONTEXT } from "../../../lib/jury-context.js";
 export const runtime = "nodejs";
 export const maxDuration = 25;
 
-const MAX_QUESTIONS = 3;
+const MAX_QUESTIONS_PER_CALL = 4; // the client sends only the last 4 questions; the 10-question cap lives in the client
 const MAX_QUESTION_CHARS = 300;
 const MAX_ANSWER_CHARS = 1500;
 const limits = new Map();
@@ -31,14 +31,14 @@ function allowRequest(key) {
     limits.set(key, { count: 1, expiresAt: now + 10 * 60_000 });
     return true;
   }
-  if (current.count >= 12) return false;
+  if (current.count >= 25) return false;
   current.count += 1;
   return true;
 }
 
 /** Accepts only user/assistant turns that alternate, start and end with the user, and stay within the 3-question cap. */
 function validHistory(messages) {
-  if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_QUESTIONS * 2 - 1) return null;
+  if (!Array.isArray(messages) || messages.length === 0 || messages.length > MAX_QUESTIONS_PER_CALL * 2 - 1) return null;
   const clean = [];
   for (const [index, message] of messages.entries()) {
     const role = index % 2 === 0 ? "user" : "assistant";
