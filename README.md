@@ -138,7 +138,7 @@ Setup local, variáveis e deploy: [web/README.md](web/README.md) e [GLOSSARIO.md
 
 ## Uso de IA
 
-O time escreveu as especificações e dirigiu e revisou o código, feito com apoio de Claude (Anthropic) e modelos da OpenAI. Dentro do produto, a IA só escolhe respostas de voz pré-gravadas. [Declaração completa](docs/entrega/USO-DE-IA.md).
+O time escreveu as especificações e dirigiu e revisou o código, feito com apoio de Claude (Anthropic) e modelos da OpenAI. Dentro do produto, a IA só escolhe respostas de voz pré-gravadas. [Declaração completa](docs/entrega/USO-DE-IA.md) · [Como o vídeo foi feito](docs/entrega/VIDEO.md).
 
 ## Créditos e licença
 
