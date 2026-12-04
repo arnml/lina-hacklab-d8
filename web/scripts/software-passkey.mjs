@@ -61,8 +61,9 @@ export class SoftPasskey {
  */
 export function createSigner({ call, origin, rpID }) {
   const keys = new Map();
+  const signer = { lastRefusal: null };
   const keyFor = profile => keys.get(profile) ?? keys.set(profile, new SoftPasskey({ origin, rpID })).get(profile);
-  return {
+  return Object.assign(signer, {
     keyFor,
     async prove(profile, target) {
       const key = keyFor(profile);
@@ -72,9 +73,11 @@ export function createSigner({ call, origin, rpID }) {
         if (registered.status !== 200) throw new Error(`cadastro da passkey falhou: ${registered.status}`);
         challenge = await call({ action: "passkeyChallenge", profileId: profile, target });
       }
+      if (challenge.data.kind === "demo") return challenge.data.proof; // server-held demo key (v2 chain challenge)
+      if (!challenge.data.options) { signer.lastRefusal = challenge; return null; } // refused before signing (e.g. no shares in the public registry)
       return { challengeId: challenge.data.challengeId, response: key.get(challenge.data.options) };
     },
-  };
+  });
 }
 
 /** The operation the server expects each signed action to cover. */

@@ -3,11 +3,16 @@ import { NextResponse } from "next/server";
 import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
 import { clearSessionCookie, isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
 import { enrollDemoPasskey, issueChallenge, passkeyMode, signDemoChallenge, registerPasskey, relyingParty, verifyActionSignature } from "../../../lib/passkey.mjs";
+import { auditSafe } from "../../../lib/audit.mjs";
+import { chainV2Enabled } from "../../../lib/chain-v2.mjs";
+import { authorizeChainOperation, chainOperationChallenge, CHAIN_TARGETS, handleDificilAction } from "../../../lib/dificil-api.mjs";
 import { advanceOrder, advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, cleanDisplayName, EMPTY_WALLET, getWallet, redeemShares, registerOrder, resolveIdentity, setDisplayName, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
 
 export const maxDuration = 60;
 
-const fail = (error, status) => NextResponse.json({ error }, { status });
+const fail = (error, status, code) => NextResponse.json(code ? { error, code } : { error }, { status });
+// v2 (Difícil): a transfer or redemption is signed over the LinaAccount execute challenge, not the off-chain one.
+const isChainTarget = target => chainV2Enabled() && CHAIN_TARGETS.has(String(target?.action ?? ""));
 
 async function signIn(request, currentSessionId, requestedIdentity, displayName) {
   const sessionId = currentSessionId ?? randomUUID();
@@ -58,6 +63,10 @@ export async function POST(request) {
       return registered.ok ? NextResponse.json({ ok: true }) : fail(registered.error, registered.status);
     }
     const target = body.target ?? {};
+    if (isChainTarget(target)) {
+      const issued = await chainOperationChallenge({ sessionId, identityId, rp, target });
+      return NextResponse.json(issued.body, { status: issued.status });
+    }
     return NextResponse.json(await issueChallenge({ sessionId, identityId, rp, payload: {
       action: String(target.action ?? ""), id: String(target.id ?? ""), quantity: target.quantity ?? "", toIdentity: String(target.toIdentity ?? ""),
     } }));
@@ -71,6 +80,12 @@ export async function POST(request) {
     const enrolled = await enrollDemoPasskey({ sessionId, identityId, rp });
     if (!enrolled.ok) return NextResponse.json({ error: enrolled.error, code: enrolled.code }, { status: enrolled.status });
     const target = body.target ?? {};
+    if (isChainTarget(target)) {
+      const issued = await chainOperationChallenge({ sessionId, identityId, rp, target });
+      if (issued.status !== 200) return NextResponse.json(issued.body, { status: issued.status });
+      if (issued.body.kind !== "demo") return fail("Este perfil confirma com o próprio aparelho.", 409, "DEVICE_PASSKEY");
+      return NextResponse.json({ kind: "demo", proof: issued.body.proof, summary: issued.body.summary, onChain: true });
+    }
     const challenge = await issueChallenge({ sessionId, identityId, rp, payload: {
       action: String(target.action ?? ""), id: String(target.id ?? ""), quantity: target.quantity ?? "", toIdentity: String(target.toIdentity ?? ""),
     } });
@@ -82,6 +97,10 @@ export async function POST(request) {
   const signed = async (payload, repeatable) => {
     const identityId = await resolveIdentity(sessionId, profileId);
     return verifyActionSignature({ sessionId, identityId, payload, proof: passkey, rp: relyingParty(request), repeatable });
+  };
+  const chainSigned = async ({ action: chainAction, id, quantity: amount, toIdentity: to }) => {
+    const identityId = await resolveIdentity(sessionId, profileId);
+    return authorizeChainOperation({ sessionId, identityId, rp: relyingParty(request), action: chainAction, id, quantity: amount, toIdentity: to, proof: passkey });
   };
   const unsigned = check => NextResponse.json({ error: check.error, code: check.code }, { status: check.status });
 
@@ -95,15 +114,16 @@ export async function POST(request) {
   }
 
   if (action === "transfer" && isUuid(transferId) && isValidRedeemQuantity(quantity)) {
-    const check = await signed({ action, id: transferId, quantity, toIdentity }, true);
+    if (chainV2Enabled() && (toIdentity === (await resolveIdentity(sessionId, profileId)) || !["luiza", "guardian"].includes(toIdentity))) return fail("Escolha a outra conta de demonstração.", 400);
+    const check = chainV2Enabled() ? await chainSigned({ action, id: transferId, quantity, toIdentity }) : await signed({ action, id: transferId, quantity, toIdentity }, true);
     if (!check.ok) return unsigned(check);
     const result = await transferShares(sessionId, transferId, quantity, toIdentity, profileId);
-    if (!result.ok) return fail(result.error, result.status);
+    if (!result.ok) return fail(result.error, result.status, result.code);
     return NextResponse.json({ ...await getWallet(sessionId, profileId), transferId });
   }
 
   if (action === "redeem" && isUuid(redemptionId) && isValidRedeemQuantity(quantity)) {
-    const check = await signed({ action, id: redemptionId, quantity }, true);
+    const check = chainV2Enabled() ? await chainSigned({ action, id: redemptionId, quantity }) : await signed({ action, id: redemptionId, quantity }, true);
     if (!check.ok) return unsigned(check);
     const result = await redeemShares(sessionId, redemptionId, quantity, profileId);
     if (!result.ok) return fail(result.error, result.status);
@@ -112,7 +132,7 @@ export async function POST(request) {
 
   if (action === "continueRedemption" && isUuid(redemptionId)) {
     const result = await advanceRedemption(sessionId, redemptionId, profileId);
-    if (!result.ok) return fail(result.error, result.status);
+    if (!result.ok) return fail(result.error, result.status, result.code);
     return NextResponse.json({ ...await getWallet(sessionId, profileId), redemptionId });
   }
 
@@ -155,8 +175,14 @@ export async function POST(request) {
       if (action === "register" && result.status === 503) response.headers.set("Retry-After", "5");
       return response;
     }
+    if (action === "pay") {
+      await auditSafe({ sessionId, identityId: await resolveIdentity(sessionId, profileId), subjectType: "order", subjectId: orderId, eventType: "pix_received", dedupeKey: `pix:${orderId}` });
+    }
     return NextResponse.json({ ...await getWallet(sessionId, profileId), orderId });
   }
+
+  const dificil = await handleDificilAction({ action, body, sessionId, identityId: await resolveIdentity(sessionId, profileId), rp: relyingParty(request) });
+  if (dificil) return NextResponse.json(dificil.body, { status: dificil.status });
 
   return fail("Ação inválida.", 400);
 }

@@ -13,7 +13,12 @@ const REGISTER_TIMEOUT_MS = 60000;
 // Transient failures are retried, but only for requests that are safe to repeat: the server keys each
 // of these actions by an order, redemption or transfer id. A repeated "create" could open a second
 // order, so it fails fast and the person decides.
-const IDEMPOTENT_ACTIONS = new Set(["pay", "register", "redeem", "transfer", "continueRedemption", "cancelRedemption"]);
+const IDEMPOTENT_ACTIONS = new Set(["pay", "register", "redeem", "transfer", "continueRedemption", "cancelRedemption", "recoveryFinalize"]);
+// Actions that may wait for the public registry (account creation, relayed transaction, confirmations).
+const CHAIN_ACTIONS = new Set(["register", "redeem", "transfer", "continueRedemption", "recoveryBegin", "recoveryApprove", "recoveryCancel", "recoveryFinalize", "recoveryChallenge"]);
+const timeoutFor = action => (CHAIN_ACTIONS.has(action) ? REGISTER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
+// Transfer/redemption challenges in the public registry may first create the receiving account.
+const challengeTimeout = target => (target.action === "transfer" || target.action === "redeem" ? REGISTER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
 const TRANSIENT_STATUS = new Set([502, 503, 504]);
 const MAX_ATTEMPTS = 4;
 const RETRY_BACKOFF_MS = 1000;
@@ -38,8 +43,9 @@ const post = (body, profileId) => ({
 /** Asks the server what to sign, makes the device sign it, and returns the proof (null when the server does not ask). */
 async function passkeyProof(body, profileId) {
   const target = { action: body.action, id: body.transferId ?? body.redemptionId ?? "", quantity: body.quantity ?? "", toIdentity: body.toIdentity ?? "" };
-  let challenge = await request(ENDPOINT, post({ action: "passkeyChallenge", target }, profileId), DEFAULT_TIMEOUT_MS);
+  let challenge = await request(ENDPOINT, post({ action: "passkeyChallenge", target }, profileId), challengeTimeout(target));
   if (challenge.kind === "off") return null;
+  if (challenge.kind === "demo") return challenge.proof; // key held by the server for this profile (public registry)
   if (typeof window === "undefined" || !window.PublicKeyCredential) throw new PasskeyError(UNSUPPORTED_ERROR);
   try {
     if (challenge.kind === "register") {
@@ -64,7 +70,7 @@ async function demoProof(body, profileId, onBiometric) {
   onBiometric?.("scanning");
   try {
     const [answer] = await Promise.all([
-      request(ENDPOINT, post({ action: "demoSign", target }, profileId), DEFAULT_TIMEOUT_MS),
+      request(ENDPOINT, post({ action: "demoSign", target }, profileId), challengeTimeout(target)),
       wait(DEMO_BIOMETRIC_MS),
     ]);
     if (answer.kind === "off") return null;
@@ -94,6 +100,53 @@ async function enrollPasskey(profileId) {
     if (failure instanceof ApiError) throw failure;
     throw new PasskeyError(failure?.name === "NotAllowedError" || failure?.name === "AbortError" ? CANCELLED_ERROR : UNSUPPORTED_ERROR);
   }
+}
+
+/** Read-only API action (status, ledger, audit trail). Resolves to the body or null. */
+export async function fetchAction(body, profileId) {
+  try {
+    return await request(ENDPOINT, post(body, profileId), REGISTER_TIMEOUT_MS);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Guardian recovery in the public registry. recoveryBegin creates the new device key (a passkey on this device, or a
+ * server-held demo key for ready-made profiles); approve/cancel sign the account challenge with the right key.
+ */
+async function recoveryStep(body, profileId, demo, onBiometric) {
+  const deviceError = failure => {
+    if (failure instanceof ApiError) return failure;
+    return new PasskeyError(failure?.name === "NotAllowedError" || failure?.name === "AbortError" ? CANCELLED_ERROR : UNSUPPORTED_ERROR);
+  };
+  if (body.action === "recoveryBegin") {
+    const begun = await request(ENDPOINT, post({ action: "recoveryBegin", deviceLabel: body.deviceLabel, demoKey: demo }, profileId), REGISTER_TIMEOUT_MS);
+    if (begun.kind !== "register") return begun;
+    try {
+      const response = await startRegistration({ optionsJSON: begun.options });
+      return await request(ENDPOINT, post({ action: "recoveryRegisterDevice", recoveryId: begun.recoveryId, passkey: { response } }, profileId), DEFAULT_TIMEOUT_MS);
+    } catch (failure) {
+      throw deviceError(failure);
+    }
+  }
+  const step = body.action === "recoveryApprove" ? "approve" : "cancel";
+  const challenge = await request(ENDPOINT, post({ action: "recoveryChallenge", recoveryId: body.recoveryId, step }, profileId), REGISTER_TIMEOUT_MS);
+  let passkey = challenge.proof;
+  if (challenge.kind === "demo") {
+    onBiometric?.("scanning");
+    await wait(DEMO_BIOMETRIC_MS);
+    onBiometric?.("done");
+    await wait(DEMO_BIOMETRIC_DONE_MS);
+    onBiometric?.(null);
+  } else {
+    try {
+      passkey = { challengeId: challenge.challengeId, response: await startAuthentication({ optionsJSON: challenge.options }) };
+    } catch (failure) {
+      throw deviceError(failure);
+    }
+  }
+  return request(ENDPOINT, post({ action: body.action, recoveryId: body.recoveryId, passkey }, profileId), REGISTER_TIMEOUT_MS);
 }
 
 export const INITIAL_WALLET ={ balance: 0, orders: [], redemptions: [] };
@@ -181,6 +234,7 @@ export function useDemoApi(profileId, { onBiometric } = {}) {
         await enrollPasskey(profileId);
         return created;
       }
+      if (body?.action === "recoveryBegin" || body?.action === "recoveryApprove" || body?.action === "recoveryCancel") return await recoveryStep(body, profileId, demo, onBiometric);
       const passkey = !SIGNED_ACTIONS.has(body?.action) ? null
         : demo ? await demoProof(body, profileId, onBiometric) : await passkeyProof(body, profileId);
       const data = await withRetry(
@@ -188,7 +242,7 @@ export function useDemoApi(profileId, { onBiometric } = {}) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ...body, ...(passkey ? { passkey } : {}), profileId }),
-        }, body?.action === "register" ? REGISTER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
+        }, timeoutFor(body?.action)),
         IDEMPOTENT_ACTIONS.has(body?.action),
       );
       return data;

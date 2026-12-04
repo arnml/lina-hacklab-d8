@@ -6,7 +6,8 @@ import voiceCatalog from "../lib/voice-catalog.json" with { type: "json" };
 import { purchaseValue, redemptionValue, sharesLabel } from "./format";
 import { BankApp, bankBalance, BiometricSheet } from "./motion-parts";
 import { PhonePreview } from "./phone-preview";
-import { enterDemoProfile, fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
+import { enterDemoProfile, fetchAction, fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
+import { AuditTimeline, CustodyVerificationStep, DificilWalletPanel, RecoveryFlow, SponsoredFeeCard } from "./dificil-screens";
 import { ActionLoading, Button, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome, CreateWallet } from "./screens";
 
 const VIEW = {
@@ -25,6 +26,8 @@ const VIEW = {
   TRANSFERRED: "transferred",
   BANK_PAY: "bank-pay",
   BANK_PAYOUT: "bank-payout",
+  RECOVERY: "recovery",
+  AUDIT: "audit",
 };
 const BANK_VIEWS = [VIEW.BANK_PAY, VIEW.BANK_PAYOUT];
 const PROFILE_KEY = "lina:profile";
@@ -71,7 +74,7 @@ const VIEW_BY_ORDER_STATE = {
 };
 
 const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.CREATE];
-const BACK_TARGETS = { [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
+const BACK_TARGETS = { [VIEW.RECOVERY]: VIEW.WALLET, [VIEW.AUDIT]: VIEW.WALLET, [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
 const VOICE_ACTIONS = {
   wallet_help: "holdings",
   wallet_buy_help: "buy",
@@ -125,6 +128,7 @@ function voiceContextFor(view, wallet, redemption) {
 
 function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange }) {
   const [view, setView] = useState(VIEW.LOADING);
+  const pendingRecoveryViewRef = useRef(false);
   const [loadingOperation, setLoadingOperation] = useState(null);
   const [wallet, setWallet] = useState(INITIAL_WALLET);
   const [walletName, setWalletName] = useState("");
@@ -153,6 +157,11 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
   const [bankBefore, setBankBefore] = useState(undefined);
   const [entering, setEntering] = useState(false);
   const [entryError, setEntryError] = useState("");
+  // Nível Difícil (registro público v2): conta, taxa de rede, recuperação, trilha e custódia.
+  const [dificil, setDificil] = useState(null);
+  const [audit, setAudit] = useState(null);
+  const [custody, setCustody] = useState(null);
+  const [recoveryFlash, setRecoveryFlash] = useState(null);
   const { busy: apiBusy, error, send } = useDemoApi(profileId, { onBiometric: setBiometric });
   const busy = apiBusy || entering;
   const demo = Boolean(wallet.demoProfile);
@@ -182,7 +191,9 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
       // A locked wallet only counts while the session behind it is still valid.
       const isLocked = Boolean(data?.signedIn) && localStorage.getItem(LOCKED_KEY) === "1";
       setLocked(isLocked);
-      setView(data?.signedIn && !isLocked ? VIEW.WALLET : VIEW.WELCOME);
+      const toRecovery = pendingRecoveryViewRef.current && data?.signedIn;
+      pendingRecoveryViewRef.current = false;
+      setView(toRecovery ? VIEW.RECOVERY : data?.signedIn && !isLocked ? VIEW.WALLET : VIEW.WELCOME);
     });
   }, [profileId]);
 
@@ -224,6 +235,47 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
       playVoiceAnswer(savedName ? "welcome_back" : "welcome_new", { silent: true });
     }
   }, [view, active]);
+
+  const v2 = wallet.chainVersion === "v2";
+  const refreshDificil = () => (v2 ? fetchAction({ action: "dificilStatus" }, profileId).then(data => data && setDificil(data)) : Promise.resolve());
+  useEffect(() => {
+    if (v2 && [VIEW.WALLET, VIEW.RECOVERY, VIEW.RECEIPT, VIEW.TRANSFERRED, VIEW.REDEEMED].includes(view)) refreshDificil();
+  }, [v2, view, profileId, wallet]);
+  // While a recovery waits for approval or for the security window, keep its state fresh (another profile acts).
+  useEffect(() => {
+    if (!v2 || view !== VIEW.RECOVERY) return undefined;
+    const timer = setInterval(refreshDificil, 5000);
+    return () => clearInterval(timer);
+  }, [v2, view, profileId]);
+  useEffect(() => {
+    if (view === VIEW.AUDIT) fetchAction({ action: "auditTrail" }, profileId).then(setAudit);
+  }, [view, profileId]);
+  useEffect(() => {
+    const paid = redemption && ["pix_credited", "finalized"].includes(redemption.state);
+    if (v2 && view === VIEW.REDEEMED && paid) fetchAction({ action: "custodyStatus", redemptionId: redemption.id }, profileId).then(setCustody);
+    else setCustody(null);
+  }, [v2, view, redemption?.id, redemption?.state, profileId]);
+
+  /** Recovery actions; each answer carries the updated recovery. */
+  async function recoveryStep(body) {
+    const data = await send(body, { demo });
+    if (!data) return;
+    if (data.recovery && ["completed", "cancelled"].includes(data.recovery.state)) setRecoveryFlash({ ...data.recovery, justFinished: true });
+    await refreshDificil();
+    const fresh = await fetchWallet(profileId);
+    if (fresh) setWallet(fresh);
+  }
+
+  /** The trusted person and Luiza share this demo session: switch the phone to the other profile, staying on the recovery. */
+  async function switchRecoveryProfile(identity) {
+    const data = await fetchAction({ action: "switchProfile" }, identity);
+    if (!data?.signedIn) return;
+    localStorage.setItem(PROFILE_KEY, identity);
+    welcomePlayedRef.current = true;
+    setDificil(null);
+    onProfileChange?.(identity);
+    pendingRecoveryViewRef.current = true;
+  }
 
   /** Runs an order action on the server and, on success, shows `nextView`. */
   async function act(action, nextView, extra = {}) {
@@ -577,6 +629,8 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
     [VIEW.REDEEMED]: "Resgate",
     [VIEW.TRANSFER]: "Transferência",
     [VIEW.TRANSFERRED]: "Transferência",
+    [VIEW.RECOVERY]: "Recuperar acesso",
+    [VIEW.AUDIT]: "Atividade conferível",
     [VIEW.ACTION_LOADING]: loadingOperation?.[0] || "Aguarde",
   }[view];
   const backTarget = BACK_TARGETS[view];
@@ -611,6 +665,16 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
           onApproveRecovery={() => recoveryAction("approveRecovery")} onCancelRecovery={() => recoveryAction("cancelRecovery")}
           onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={lock} voice={null} />
       )}
+      {view === VIEW.WALLET && v2 && <DificilWalletPanel status={dificil} profileId={profileId} busy={busy}
+        onOpenRecovery={() => { setRecoveryFlash(null); setView(VIEW.RECOVERY); }} onOpenAudit={goTo(VIEW.AUDIT)} />}
+      {view === VIEW.RECOVERY && <RecoveryFlow recovery={recoveryFlash ?? dificil?.recovery} profileId={profileId} balance={wallet.balance} accountAddress={dificil?.account?.address}
+        busy={busy} error={error}
+        onBegin={({ deviceLabel }) => recoveryStep({ action: "recoveryBegin", deviceLabel })}
+        onApprove={() => recoveryStep({ action: "recoveryApprove", recoveryId: dificil?.recovery?.id })}
+        onCancel={() => recoveryStep({ action: "recoveryCancel", recoveryId: dificil?.recovery?.id })}
+        onFinalize={() => recoveryStep({ action: "recoveryFinalize", recoveryId: dificil?.recovery?.id })}
+        onSwitchProfile={switchRecoveryProfile} onDone={() => { setRecoveryFlash(null); setView(VIEW.WALLET); }} />}
+      {view === VIEW.AUDIT && <AuditTimeline events={audit?.events ?? []} integrity={audit?.integrity} />}
       {view === VIEW.OFFER && (
         <Offer quantity={quantity} chainMode={wallet.chainMode} busy={busy} demo={demo} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />
       )}
@@ -625,17 +689,21 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
         <Processing order={order} chainMode={wallet.chainMode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} onCheckRegistration={() => act("register", VIEW.RECEIPT)} />
       )}
       {view === VIEW.RECEIPT && order && <Receipt order={order} orderCode={orderCode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
+      {view === VIEW.RECEIPT && order && v2 && <SponsoredFeeCard ledger={dificil?.sponsorship} />}
       {view === VIEW.REDEEM && (
         <Redeem balance={wallet.balance} quantity={redeemQuantity} dailyLimit={wallet.dailyLimit} pixDestination={wallet.profile?.pixDestination ?? "Conta demonstrativa"} chainMode={wallet.chainMode}
           busy={busy} demo={demo} onQuantityChange={changeRedeemQuantity} onAuthorize={authorizeRedeem} />
       )}
       {view === VIEW.REDEEMED && redemption && <RedemptionProgress redemption={redemption} chainMode={wallet.chainMode} busy={busy} onAdvance={advanceRedemption} onCancel={cancelCurrentRedemption} onViewWallet={goTo(VIEW.WALLET)} onOpenBank={() => openBank(VIEW.BANK_PAYOUT)} />}
+      {view === VIEW.REDEEMED && redemption && v2 && custody && <CustodyVerificationStep custody={custody} />}
+      {view === VIEW.REDEEMED && redemption && v2 && custody?.released && <SponsoredFeeCard ledger={dificil?.sponsorship} />}
       {view === VIEW.BANK_PAYOUT && redemption && (
         <BankApp mode="payout" amount={redemptionAmount} balance={bankBalance(wallet)} balanceBefore={bankBefore} payer={payerName} onBack={goTo(VIEW.REDEEMED)} />
       )}
       {view === VIEW.TRANSFER && <Transfer balance={wallet.balance} quantity={transferQuantity} receiver={transferReceiver} dailyLimit={wallet.dailyLimit} chainMode={wallet.chainMode} busy={busy} demo={demo}
         onQuantityChange={setTransferQuantity} onAuthorize={authorizeTransfer} />}
       {view === VIEW.TRANSFERRED && <Transferred quantity={transferQuantity} receiver={transferReceiver} chainMode={wallet.chainMode} txHash={wallet.transfers?.find(item => item.id === transferId)?.chainTxHash} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
+      {view === VIEW.TRANSFERRED && v2 && <SponsoredFeeCard ledger={dificil?.sponsorship} />}
     </PhonePreview>
   );
 }

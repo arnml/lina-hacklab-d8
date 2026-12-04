@@ -61,7 +61,7 @@ async function storeChallenge(sql, { sessionId, identityId, purpose, hash }) {
 export async function issueChallenge({ sessionId, identityId, payload, rp }) {
   const sql = database();
   const [credential] = await sql`SELECT credential_id AS "id", transports FROM lina_demo_passkeys
-    WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} ORDER BY created_at DESC LIMIT 1`;
+    WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`;
   if (!credential) {
     const challenge = await storeChallenge(sql, { sessionId, identityId, purpose: "register", hash: "register" });
     const options = await generateRegistrationOptions({
@@ -142,7 +142,7 @@ export async function verifyActionSignature({ sessionId, identityId, payload, pr
   if (challenge.expired) return failure("A confirmação expirou. Tente de novo.");
 
   const [credential] = await sql`SELECT credential_id AS "id", public_key AS "publicKey", counter, transports FROM lina_demo_passkeys
-    WHERE credential_id = ${proof.response.id} AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
+    WHERE credential_id = ${proof.response.id} AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND revoked_at IS NULL`;
   if (!credential) return failure("Aparelho não reconhecido para esta conta.");
   let verification;
   try {
@@ -205,9 +205,10 @@ export async function signDemoChallenge({ sessionId, identityId, challengeId, rp
   if (!await isDemoSession(sql, sessionId)) return demoFailure();
   const challenge = challengeId ? await claimChallenge(sql, { challengeId, sessionId, identityId, purpose: "sign" }) : null;
   if (!challenge || challenge.usedAt || challenge.expired) return failure("A confirmação expirou. Tente de novo.");
-  const profileKey = demoProfileKey(sessionId, identityId);
-  const [credential] = await sql`SELECT credential_id AS "id" FROM lina_demo_passkeys
-    WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} ORDER BY created_at DESC LIMIT 1`;
+  // After a guardian recovery the profile signs with its new demo key (lina_demo_passkeys.demo_profile_key).
+  const [credential] = await sql`SELECT credential_id AS "id", demo_profile_key AS "demoProfileKey" FROM lina_demo_passkeys
+    WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1`;
+  const profileKey = credential?.demoProfileKey ?? demoProfileKey(sessionId, identityId);
   if (credential?.id !== demoCredentialId(profileKey)) return demoFailure();
   const { response } = signDemoAssertion({
     profileKey, challenge: isoBase64URL.fromBuffer(challengeBytes(challenge.nonce, challenge.hash)), origin: rp.origins[0], rpId: rp.rpID,
