@@ -107,6 +107,7 @@ class LinaApi(baseUrl: String) {
                 quantity = item.getInt("quantity"),
                 state = item.optString("state", "finalized"),
                 pixDestination = item.optString("pixDestination", "Luiza Moya ••42"),
+                burnTxHash = item.optString("burnTxHash").takeIf(String::isNotBlank),
             )
         }
         val transfersJson = data.optJSONArray("transfers")
@@ -117,6 +118,7 @@ class LinaApi(baseUrl: String) {
                 fromIdentity = item.getString("fromIdentity"),
                 toIdentity = item.getString("toIdentity"),
                 quantity = item.getInt("quantity"),
+                chainTxHash = item.optString("chainTxHash").takeIf(String::isNotBlank),
             )
         }
         val profileJson = data.optJSONObject("profile")

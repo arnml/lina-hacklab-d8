@@ -50,6 +50,7 @@ data class Redemption(
     val quantity: Int,
     val state: String = "finalized",
     val pixDestination: String = "Luiza Moya ••42",
+    val burnTxHash: String? = null,
 )
 
 data class ShareTransfer(
@@ -57,6 +58,7 @@ data class ShareTransfer(
     val fromIdentity: String,
     val toIdentity: String,
     val quantity: Int,
+    val chainTxHash: String? = null,
 )
 
 data class Recovery(
@@ -88,6 +90,7 @@ private val brazil: Locale = Locale.forLanguageTag("pt-BR")
 fun redemptionStatus(state: String) = when (state) {
     "locked" -> "Cotas bloqueadas"
     "verified" -> "Pedido conferido"
+    "burning" -> "Queimando cotas"
     "pix_credited" -> "Pix liberado"
     "finalized" -> "Cotas finalizadas"
     "cancelled" -> "Cancelado"

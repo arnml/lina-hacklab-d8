@@ -928,8 +928,8 @@ class MainActivity : FragmentActivity() {
         Spacer(Modifier.height(4.dp))
         if (wallet.chainMode == "sepolia") {
             Spacer(Modifier.height(8.dp))
-            Card(title = if (guardian) "Saídas simuladas" else "Compra registrada na Sepolia") {
-                Note(if (guardian) "Não movem tokens nem enviam Pix." else "Resgates e transferências não movem tokens nem enviam Pix.")
+            Card(title = "Cotas registradas na Sepolia") {
+                Note("Compras, transferências e resgates movem as cotas na Sepolia. O Pix é simulado e não é enviado.")
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -990,7 +990,11 @@ class MainActivity : FragmentActivity() {
                         val received = item.toIdentity == wallet.profile.id
                         Card(tinted = true) {
                             Text(if (received) "Recebidas de $otherName" else "Enviadas para $otherName", color = Ink, fontWeight = FontWeight.Bold)
-                            Note("${shares(item.quantity)} · registradas na demonstração")
+                            Note("${shares(item.quantity)} · ${if (item.chainTxHash != null) "registradas na Sepolia" else "registradas na demonstração"}")
+                            item.chainTxHash?.let { hash ->
+                                val uriHandler = LocalUriHandler.current
+                                LinkButton("Ver transação na Sepolia", compact = true) { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
+                            }
                         }
                         Spacer(Modifier.height(6.dp))
                     }
@@ -1201,7 +1205,7 @@ class MainActivity : FragmentActivity() {
                 Detail("Limite restante depois", shares((wallet.dailyLimit.remaining - transferQuantity).coerceAtLeast(0)), divider = false)
                 Spacer(Modifier.height(12.dp))
                 if (wallet.chainMode == "invalid") Banner("Transferência indisponível. Corrija a configuração da rede.")
-                else Note(if (wallet.chainMode == "sepolia") "Transferência simulada: o saldo da Lina muda, os tokens na Sepolia não." else "Transferência simulada: nenhum ativo real é movimentado.")
+                else Note(if (wallet.chainMode == "sepolia") "As cotas vão para a carteira on-chain de destino na Sepolia. O contrato aplica o limite diário. Se falhar, tente de novo: a mesma transferência é retomada." else "Transferência simulada: nenhum ativo real é movimentado.")
             },
             footer = {
                 Action("Transferir ${shares(transferQuantity)}", enabled = wallet.chainMode != "invalid" && transferQuantity <= maxQuantity, voiceAction = "authorize-transfer") {
@@ -1222,10 +1226,13 @@ class MainActivity : FragmentActivity() {
             val sent = if (transferQuantity == 1) "transferida" else "transferidas"
             Heading("Transferência concluída")
             Intro("${shares(transferQuantity)} $sent para a carteira $destination.")
-            Detail("Situação", "Registrada na demonstração", divider = false)
-            if (wallet.chainMode == "sepolia") {
+            Detail("Situação", if (wallet.chainMode == "sepolia") "Registrada na Sepolia" else "Registrada na demonstração", divider = false)
+            val hash = if (wallet.chainMode == "sepolia") wallet.transfers.find { it.id == transferId }?.chainTxHash else null
+            if (hash != null) {
                 Spacer(Modifier.height(12.dp))
-                Note("O saldo da Lina mudou; os tokens na Sepolia continuam na origem.")
+                Note("Transferência registrada na Sepolia.")
+                val uriHandler = LocalUriHandler.current
+                Action("Ver transação na Sepolia", ActionStyle.Outline) { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
             }
         },
         footer = { Action("Voltar à carteira") { view = Screen.WALLET } },
@@ -1252,7 +1259,7 @@ class MainActivity : FragmentActivity() {
                 Detail("Prazo", "Até 1 dia útil", divider = false)
                 Spacer(Modifier.height(12.dp))
                 when (wallet.chainMode) {
-                    "sepolia" -> Note("Estimativa variável. Resgate simulado: o Pix não é enviado e os tokens na Sepolia não mudam.")
+                    "sepolia" -> Note("Estimativa variável. Pix simulado, cotas queimadas de verdade: o Pix não é enviado e as cotas resgatadas são queimadas na Sepolia.")
                     "invalid" -> Banner("Resgate indisponível. Corrija a configuração da rede.")
                     else -> Note("Estimativa variável. Demonstração: o Pix não é enviado.")
                 }
@@ -1272,7 +1279,8 @@ class MainActivity : FragmentActivity() {
         val failed = redemption.state == "failed"
         val continueLabel = when (redemption.state) {
             "locked" -> "Conferir pedido"
-            "verified" -> "Liberar Pix simulado"
+            "verified" -> if (wallet.chainMode == "sepolia") "Queimar cotas e liberar Pix simulado" else "Liberar Pix simulado"
+            "burning" -> "Continuar queima das cotas"
             "pix_credited" -> "Finalizar cotas"
             else -> null
         }
@@ -1286,9 +1294,10 @@ class MainActivity : FragmentActivity() {
                     else -> "Resgate em andamento"
                 })
                 Intro(when {
-                    finalized -> "O resgate simulado de ${shares(redemption.quantity)} foi registrado."
+                    finalized -> if (wallet.chainMode == "sepolia") "O resgate de ${shares(redemption.quantity)} foi registrado; as cotas foram queimadas na Sepolia." else "O resgate simulado de ${shares(redemption.quantity)} foi registrado."
                     cancelled -> "As cotas voltaram para sua carteira."
                     failed -> "A operação não foi concluída. As cotas voltaram para sua carteira."
+                    redemption.state == "burning" -> "Registrando a queima na Sepolia. Consulte novamente para continuar o mesmo pedido."
                     else -> "As cotas estão reservadas. Avance quando estiver pronto."
                 })
                 if (!cancelled && !failed) {
@@ -1308,7 +1317,7 @@ class MainActivity : FragmentActivity() {
                     stages.forEachIndexed { index, (label, done) ->
                         val current = when (redemption.state) {
                             "locked" -> index == 1
-                            "verified" -> index == 2
+                            "verified", "burning" -> index == 2
                             "pix_credited" -> index == 3
                             else -> false
                         }
@@ -1326,8 +1335,13 @@ class MainActivity : FragmentActivity() {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                if (wallet.chainMode == "sepolia") Note("Resgate simulado: o Pix não é enviado e os tokens na Sepolia não mudam.")
-                else if (wallet.chainMode == "invalid" && continueLabel != null) Banner("Resgate indisponível. Tente novamente mais tarde.")
+                if (wallet.chainMode == "sepolia") {
+                    Note("Pix simulado e não enviado. As cotas são queimadas na Sepolia.")
+                    redemption.burnTxHash?.let { hash ->
+                        val uriHandler = LocalUriHandler.current
+                        Action("Ver queima na Sepolia", ActionStyle.Outline) { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
+                    }
+                } else if (wallet.chainMode == "invalid" && continueLabel != null) Banner("Resgate indisponível. Tente novamente mais tarde.")
             },
             footer = {
                 if (continueLabel != null && wallet.chainMode != "invalid") {
