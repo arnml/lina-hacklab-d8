@@ -18,5 +18,7 @@
   { "id": "transfer_done", "text": "Transferência simulada concluída. Veja as cotas na carteira de destino." },
   { "id": "action_required", "text": "Não faço operações por voz. Para continuar, toque no botão da tela." },
   { "id": "fallback", "text": "Não entendi. Tente outra vez ou use os botões da tela." },
-  { "id": "voice_unavailable", "text": "A ajuda por voz está indisponível. Use os botões da tela para continuar." }
+  { "id": "voice_unavailable", "text": "A ajuda por voz está indisponível. Use os botões da tela para continuar." },
+  { "id": "create_wallet", "text": "Vamos criar sua carteira. Escreva seu nome e toque em criar. O celular vai pedir sua digital, rosto ou PIN. Isso cria a chave que protege suas cotas." },
+  { "id": "wallet_created", "text": "Pronto, sua carteira está criada e protegida pela sua chave. Toque em investir para comprar sua primeira cota." }
 ]

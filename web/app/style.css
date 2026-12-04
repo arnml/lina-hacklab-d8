@@ -187,6 +187,15 @@ p { font-size: 16px; line-height: 21px; color: #4d5f62; }
 .welcome h1 { font-size: 34px; line-height: 42px; }
 .welcome p { margin-top: 7px; font-size: 16px; line-height: 22px; color: #c6e6d6; }
 .welcome .profile-choice { margin-top: 34px; }
+.welcome button.create-option { background: transparent; color: #c6e6d6; }
+.create-wallet { display: grid; gap: 10px; }
+.create-wallet h1 { margin-top: 28px; font-size: 30px; line-height: 38px; }
+.create-wallet p { margin-top: 0; font-size: 15px; line-height: 21px; color: #c6e6d6; }
+.create-wallet label { margin-top: 14px; font-size: 14px; font-weight: 700; color: #c6e6d6; }
+.create-wallet input { min-height: 52px; padding: 10px 14px; border: 1px solid #698478; border-radius: 14px; background: #fafaf7; color: #103d35; font: inherit; font-size: 18px; }
+.create-wallet input:focus-visible { outline: 3px solid #c6e6d6; outline-offset: 2px; }
+.create-wallet .create-error { color: #ffd9d2; font-weight: 700; }
+.create-wallet button:disabled { opacity: .55; }
 .welcome button { min-height: 56px; border-radius: 16px; background: #c6e6d6; color: #103d35; }
 .wallet-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .wallet-skeleton { display: grid; gap: 14px; animation: wallet-appear 220ms ease-out both; }
@@ -210,7 +219,9 @@ button.icon-button svg { width: 22px; height: 22px; fill: none; stroke: currentC
 footer { display: grid; gap: 12px; margin-top: auto; padding-top: 24px; }
 button { min-height: 52px; padding: 10px 14px; border: 1px solid transparent; border-radius: 14px; background: #174d42; color: white; font-family: inherit; font-size: 16px; line-height: 21px; font-weight: 700; cursor: pointer; }
 button:not(:disabled) { transition: transform 100ms ease-out; }
-button:not(:disabled):active { transform: scale(.98); }
+button:not(:disabled):active { transform: scale(.96); filter: brightness(.9); }
+button:not(:disabled) { transition: transform 100ms ease-out, filter 100ms ease-out, box-shadow 160ms ease-out; }
+button:not(:disabled):hover { box-shadow: 0 6px 16px #0000001f; }
 .phone[data-voice-highlight="buy"] button[data-voice-action="buy"]:not(:disabled),
 .phone[data-voice-highlight="pending"] button[data-voice-action="pending"]:not(:disabled),
 .phone[data-voice-highlight="redeem"] button[data-voice-action="redeem"]:not(:disabled),

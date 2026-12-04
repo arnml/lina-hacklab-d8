@@ -40,6 +40,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -81,7 +87,7 @@ import java.time.Instant
 import java.io.IOException
 import java.io.File
 
-private val WELCOME_SCREENS = setOf(Screen.WELCOME, Screen.IDENTITY, Screen.UNLOCK)
+private val WELCOME_SCREENS = setOf(Screen.WELCOME, Screen.IDENTITY, Screen.CREATE, Screen.UNLOCK)
 
 /** Actions that operate on the order currently open. */
 private val ORDER_ACTIONS = setOf("pay", "register")
@@ -99,7 +105,7 @@ private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", 
 // Purchases, transfers and redemptions are confirmed with the device passkey before they reach the server.
 private val SIGNED_ACTIONS = setOf("create", "transfer", "redeem")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
-private val VOICE_IDS = setOf("wallet_help", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "action_required", "fallback", "voice_unavailable")
+private val VOICE_IDS = setOf("wallet_help", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "create_wallet", "wallet_created", "action_required", "fallback", "voice_unavailable")
 private val VOICE_ACTIONS = mapOf(
     "wallet_help" to "holdings",
     "wallet_buy_help" to "buy",
@@ -125,6 +131,8 @@ class MainActivity : FragmentActivity() {
     private var transferQuantity by mutableIntStateOf(Pricing.MIN_QUANTITY)
     private var transferId by mutableStateOf<String?>(null)
     private var welcomeProfile by mutableStateOf("luiza")
+    private var walletName by mutableStateOf("")
+    private var justCreated = false
     private var busy by mutableStateOf(false)
     private var loadingTitle by mutableStateOf("")
     private var loadingDetail by mutableStateOf("")
@@ -271,6 +279,7 @@ class MainActivity : FragmentActivity() {
     /** Runs [action] (or a plain wallet read when null) and shows [next] on success. */
     private fun request(action: String?, next: Screen, extra: JSONObject = JSONObject(), slow: Pair<String, String>? = null) {
         val previousView = view
+        val creating = extra.has("displayName")
         val loadingCopy = slow ?: when (action) {
             "create" -> "Gerando seu Pix" to "Estamos preparando o código Pix do seu pedido."
             "pay" -> "Confirmando seu Pix" to "Estamos atualizando o pagamento do pedido."
@@ -285,7 +294,7 @@ class MainActivity : FragmentActivity() {
         busy = true
         retrying = false
         error = ""
-        if (action == "signIn") view = Screen.LOADING
+        if (action == "signIn" && slow == null) view = Screen.LOADING
         Thread {
             try {
                 val body = action?.let {
@@ -299,7 +308,13 @@ class MainActivity : FragmentActivity() {
                     token = it
                     tokenStore.save(it)
                 }
+                // A new wallet gets its passkey now, while the person is still on the creation step.
+                if (creating) passkeys.enroll(api, token)
                 runOnUiThread {
+                    if (creating) {
+                        justCreated = true
+                        welcomePlayed = false
+                    }
                     wallet = response.wallet
                     response.orderId?.let { orderId = it }
                     view = if (response.signedIn) next else Screen.WELCOME
@@ -315,7 +330,7 @@ class MainActivity : FragmentActivity() {
                         is IOException -> OFFLINE_MESSAGE
                         else -> failure.message ?: OFFLINE_MESSAGE
                     }
-                    if (action == "signIn") view = Screen.IDENTITY
+                    if (action == "signIn") view = if (creating) Screen.CREATE else Screen.IDENTITY
                     else if (loadingCopy != null) view = previousView
                     loadingTitle = ""
                     loadingDetail = ""
@@ -567,6 +582,7 @@ class MainActivity : FragmentActivity() {
         redemptionId = null
         transferId = null
         welcomePlayed = false
+        walletName = ""
         view = Screen.WELCOME
         error = ""
     }
@@ -597,15 +613,18 @@ class MainActivity : FragmentActivity() {
                 stopVoicePlayback()
                 voiceState = "idle"
                 voiceNotice = ""
+                if (view == Screen.CREATE) playVoiceResponse("create_wallet")
             } else if (!welcomePlayed) {
                 welcomePlayed = true
-                val greetingId = if (voiceContextFor(Screen.WALLET).startsWith("wallet_pending")) "wallet_pending" else "wallet_help"
+                val greetingId = if (justCreated) "wallet_created"
+                    else if (voiceContextFor(Screen.WALLET).startsWith("wallet_pending")) "wallet_pending" else "wallet_help"
+                justCreated = false
                 playVoiceResponse(greetingId)
             }
         }
         BackHandler(enabled = (view == Screen.UNLOCK || view !in setOf(Screen.WELCOME, Screen.WALLET)) && view != Screen.ACTION_LOADING) {
             when (view) {
-                Screen.IDENTITY -> view = Screen.WELCOME
+                Screen.IDENTITY, Screen.CREATE -> view = Screen.WELCOME
                 Screen.UNLOCK -> Unit
                 else -> view = Screen.WALLET
             }
@@ -809,6 +828,7 @@ class MainActivity : FragmentActivity() {
         val title = when (screen) {
             Screen.WELCOME -> if (welcomeProfile == "guardian") "Olá" else "Bem-vinda, Luiza"
             Screen.IDENTITY -> if (welcomeProfile == "luiza") "Entrar como Luiza Moya" else "Entrar como pessoa de confiança"
+            Screen.CREATE -> "Vamos criar sua carteira"
             Screen.UNLOCK -> "Desbloqueie a Lina"
             else -> ""
         }
@@ -825,6 +845,7 @@ class MainActivity : FragmentActivity() {
             when (screen) {
                 Screen.WELCOME -> "Sua conta está pronta para explorar a Lina."
                 Screen.IDENTITY -> "Perfil de teste. Nenhuma senha ou biometria é verificada."
+                Screen.CREATE -> "Como podemos te chamar? Depois, o celular vai pedir sua digital, rosto ou PIN para criar a chave da carteira. Não existem senhas nem doze palavras."
                 Screen.UNLOCK -> "Use a digital ou a senha do aparelho para abrir a sessão salva."
                 else -> ""
             },
@@ -839,6 +860,7 @@ class MainActivity : FragmentActivity() {
                     "Entrar como Luiza Moya",
                     ActionStyle.Light,
                 ) { welcomeProfile = "luiza"; request("signIn", Screen.WALLET, JSONObject().put("profileId", "luiza")) }
+                Action("Criar minha carteira", ActionStyle.Link) { error = ""; view = Screen.CREATE }
                 Action(
                     "Entrar como pessoa de confiança",
                     ActionStyle.Link,
@@ -851,6 +873,30 @@ class MainActivity : FragmentActivity() {
                     request("signIn", Screen.WALLET, JSONObject().put("profileId", welcomeProfile))
                 }
                 Action("Cancelar", ActionStyle.Link) { view = Screen.WELCOME }
+            }
+            Screen.CREATE -> {
+                val valid = walletName.trim().let { it.length in 2..24 && it.first().isLetter() && it.all { c -> c.isLetter() || c in " '.-" } }
+                BasicTextField(
+                    value = walletName,
+                    onValueChange = { walletName = it.take(24) },
+                    singleLine = true,
+                    enabled = !busy,
+                    textStyle = TextStyle(color = Dark, fontSize = 18.sp),
+                    cursorBrush = SolidColor(Dark),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth().background(Paper, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 16.dp)
+                        .semantics { contentDescription = "Seu nome" },
+                    decorationBox = { inner ->
+                        Box { if (walletName.isEmpty()) Text("Ex.: Ana", color = Muted, fontSize = 18.sp); inner() }
+                    },
+                )
+                Spacer(Modifier.height(12.dp))
+                Action("Criar carteira e chave", ActionStyle.Light, enabled = valid) {
+                    welcomeProfile = "luiza"
+                    request("signIn", Screen.WALLET, JSONObject().put("profileId", "luiza").put("displayName", walletName.trim()),
+                        slow = "Criando sua carteira" to "Confirme com digital, rosto ou PIN para criar a chave da sua carteira.")
+                }
+                Action("Voltar", ActionStyle.Link) { view = Screen.WELCOME }
             }
             Screen.UNLOCK -> {
                 Action("Desbloquear com digital ou senha", ActionStyle.Light) { unlock() }
@@ -893,7 +939,7 @@ class MainActivity : FragmentActivity() {
         val guardian = wallet.profile.id == "guardian"
         val otherName = if (guardian) "Luiza Moya" else "Pessoa de confiança da Luiza"
         val demoActionsAvailable = wallet.chainMode == "simulation" || wallet.chainMode == "sepolia"
-        Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, Luiza")
+        Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, ${wallet.profile.displayName.substringBefore(" ")}")
         Spacer(Modifier.height(14.dp))
         SegmentedControl(
             listOf("luiza" to "Luiza Moya", "guardian" to "Pessoa de confiança"),

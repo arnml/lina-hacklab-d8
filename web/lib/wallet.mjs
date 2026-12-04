@@ -12,6 +12,31 @@ const PROFILES = Object.freeze({
   luiza: { id: "luiza", displayName: "Luiza Moya", walletLabel: "Carteira da Luiza", pixDestination: "Luiza Moya ••42" },
   guardian: { id: "guardian", displayName: "Pessoa de confiança", walletLabel: "Carteira da pessoa de confiança", pixDestination: "Pessoa de confiança ••18" },
 });
+const NAME_PATTERN = /^\p{L}[\p{L} '.-]{1,23}$/u;
+
+/** A name typed at wallet creation: 2 to 24 characters, letters first. Returns null when it is not acceptable. */
+export function cleanDisplayName(value) {
+  const name = String(value ?? "").trim().replace(/\s+/g, " ");
+  return NAME_PATTERN.test(name) ? name : null;
+}
+
+/** The first profile slot carries the name the person typed, when there is one; otherwise it is Luiza. */
+function namedProfile(identityId, name) {
+  if (identityId !== "luiza" || !name) return PROFILES[identityId];
+  return { ...PROFILES.luiza, displayName: name, walletLabel: `Carteira de ${name}`, pixDestination: `${name} ••42` };
+}
+
+export async function sessionDisplayName(sessionId) {
+  const [row] = await database()`SELECT display_name AS "name" FROM lina_demo_sessions WHERE session_id = ${sessionId}::uuid`;
+  return row?.name ?? null;
+}
+
+/** Names the wallet of a new person. Opens the session first so a first visit works. */
+export async function setDisplayName(sessionId, name) {
+  await openDemoSession(sessionId);
+  await database()`UPDATE lina_demo_sessions SET display_name = ${name} WHERE session_id = ${sessionId}::uuid`;
+}
+
 const invalidChainConfigurationError = () => {
   try {
     sepoliaEnabled();
@@ -61,7 +86,7 @@ export const resolveIdentity = identityForSession;
 
 async function demoIdentity(sessionId, requestedIdentity) {
   const identityId = await identityForSession(sessionId, requestedIdentity);
-  return { identityId, profile: PROFILES[identityId] };
+  return { identityId, profile: namedProfile(identityId, identityId === "luiza" ? await sessionDisplayName(sessionId) : null) };
 }
 
 async function acquireIssuerLock(sql) {
@@ -125,10 +150,11 @@ export async function getWallet(sessionId, requestedIdentity, { ensureSession = 
       FROM lina_demo_recovery_requests WHERE session_id = ${sessionId}::uuid AND (owner_identity = ${identityId} OR guardian_identity = ${identityId})
         AND ${chainMode === "simulation"}
       ORDER BY created_at DESC LIMIT 1`,
+    sql`SELECT display_name AS "name" FROM lina_demo_sessions WHERE session_id = ${sessionId}::uuid`,
   );
   const results = await sql.transaction(queries);
-  const [orders, redemptions, transfers, [spend], [recovery]] = results.slice(ensureSession ? 1 : 0);
-  const profile = PROFILES[identityId];
+  const [orders, redemptions, transfers, [spend], [recovery], [sessionRow]] = results.slice(ensureSession ? 1 : 0);
+  const profile = namedProfile(identityId, sessionRow?.name);
   const wallet = { signedIn: true, profile, chainMode, chainAddress: chainMode === "sepolia" ? profileWallet(sessionId, identityId) : null, passkeyMode: passkeyMode(), serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
   return wallet;
 }

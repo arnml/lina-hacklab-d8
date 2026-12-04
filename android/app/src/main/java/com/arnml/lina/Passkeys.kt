@@ -106,6 +106,16 @@ class Passkeys(private val activity: FragmentActivity, private val onSheet: (Boo
         return JSONObject().put("challengeId", current.getString("challengeId")).put("response", JSONObject(signed))
     }
 
+    /** At wallet creation: has the device create the passkey now, so the first purchase needs one confirmation only. */
+    fun enroll(api: LinaApi, token: String?) {
+        val target = JSONObject().put("action", "enroll").put("id", "").put("quantity", "").put("toIdentity", "")
+        val current = api.callJson(token, JSONObject().put("action", "passkeyChallenge").put("target", target))
+        if (current.optString("kind") != "register") return
+        val created = create(current.getJSONObject("options").toString())
+        api.callJson(token, JSONObject().put("action", "passkeyRegister")
+            .put("passkey", JSONObject().put("challengeId", current.getString("challengeId")).put("response", JSONObject(created))))
+    }
+
     private fun detail(type: String, message: CharSequence?) = (type.substringAfterLast(".") + (message?.let { ": $it" } ?: "")).take(160)
 
     private companion object {

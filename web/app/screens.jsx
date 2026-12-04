@@ -39,7 +39,7 @@ export function VoiceButton({ state = "idle", onClick }) {
   </button>;
 }
 
-export function Welcome({ busy, profileId, onContinue }) {
+export function Welcome({ busy, profileId, onContinue, onCreate }) {
   const [waveFrame, setWaveFrame] = useState(0);
   const [framesReady, setFramesReady] = useState(false);
   const name = profileId === "guardian" ? "pessoa de confiança" : "Luiza Moya";
@@ -65,8 +65,25 @@ export function Welcome({ busy, profileId, onContinue }) {
     <p>Sua conta está pronta para explorar a Lina.</p>
     <div className="profile-choice" role="group" aria-label="Entrar na conta demonstrativa">
       <Button variant="login-option" disabled={busy} onClick={() => onContinue(profileId)}>Entrar como {name}</Button>
+      {profileId !== "guardian" && onCreate && <Button variant="login-option create-option" disabled={busy} onClick={onCreate}>Criar minha carteira</Button>}
     </div>
   </>;
+}
+
+/** First step for a new person: a name, then the device creates the passkey that protects the wallet. */
+export function CreateWallet({ busy, error, name, onNameChange, onBack, onCreate }) {
+  const valid = /^\p{L}[\p{L} '.-]{1,23}$/u.test(name.trim());
+  return <form className="create-wallet" onSubmit={event => { event.preventDefault(); if (valid && !busy) onCreate(name.trim()); }}>
+    <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
+    <h1>Vamos criar sua carteira</h1>
+    <p>Como podemos te chamar? Depois, o celular vai pedir sua digital, rosto ou PIN para criar a chave da carteira. Não existem senhas nem doze palavras.</p>
+    <label htmlFor="wallet-name">Seu nome</label>
+    <input id="wallet-name" name="name" autoComplete="given-name" autoFocus maxLength={24} value={name} disabled={busy}
+      onChange={event => onNameChange(event.target.value)} placeholder="Ex.: Ana" />
+    {error && <p role="alert" className="create-error">{error}</p>}
+    <Button variant="login-option create-submit" type="submit" disabled={busy || !valid}>Criar carteira e chave</Button>
+    <Button variant="login-option create-option" disabled={busy} onClick={onBack}>Voltar</Button>
+  </form>;
 }
 
 export function WalletLoading({ profileId }) {
@@ -104,7 +121,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
   const inProgress = withState(ORDER_STATE.WAITING_PIX, ORDER_STATE.PIX_RECEIVED);
 
   return <>
-    <h1 className="wallet-greeting">Olá, {profile?.id === "guardian" ? "pessoa de confiança" : "Luiza"}</h1>
+    <h1 className="wallet-greeting">Olá, {profile?.id === "guardian" ? "pessoa de confiança" : (profile?.displayName ?? "Luiza").split(" ")[0]}</h1>
     <section className="balance"><span>Saldo de cotas</span><strong>{sharesLabel(balance)}</strong></section>
     {canUseDemoActions && <section className="daily-limit"><span>Limite diário: {sharesLabel(dailyLimit?.remaining ?? 5)} · renova à meia-noite de Brasília</span></section>}
     {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>Suas cotas ficam na Sepolia</strong><p>Compra, transferência e resgate são registrados na rede de teste; o Pix é simulado.{wallet.chainAddress && <> <a href={`https://sepolia.etherscan.io/address/${wallet.chainAddress}`} target="_blank" rel="noreferrer">Ver carteira on-chain</a></>}</p></section>}

@@ -84,4 +84,24 @@ if (simulation) {
   assert.equal((await call({ ...transferBody, passkey: transferProof })).status, 200);
   assert.equal((await call({ ...transferBody, quantity: 2, passkey: transferProof })).status, 401, "assinatura de 1 cota não vale para 2");
 }
+// 7. A new person names the wallet; the name reaches the profile and the passkey, and bad names are refused.
+{
+  let cookie;
+  const named = async body => {
+    const response = await fetch(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
+    cookie = response.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+    return { status: response.status, data: await response.json() };
+  };
+  for (const bad of ["", "A", "<script>", "1234", "x".repeat(40)]) assert.equal((await named({ action: "signIn", displayName: bad })).status, 400, `nome inválido: ${bad}`);
+  const welcome = await named({ action: "signIn", displayName: "  Ana   Souza " });
+  assert.equal(welcome.status, 200);
+  assert.equal(welcome.data.profile.displayName, "Ana Souza");
+  assert.equal(welcome.data.profile.pixDestination, "Ana Souza ••42");
+  const enroll = await named({ action: "passkeyChallenge", profileId: "luiza", target: targetFor({ action: "enroll" }) });
+  if (enroll.data.kind === "register") assert.equal(enroll.data.options.user.name, "Ana Souza", "a passkey leva o nome digitado");
+  const anaSigner = createSigner({ call: named, origin: url.origin, rpID: url.hostname });
+  const body = { action: "create", quantity: 1 };
+  assert.equal((await named({ ...body, passkey: await anaSigner.prove("luiza", targetFor(body)) })).status, 201, "compra assinada da carteira nova");
+  assert.equal((await named({ action: "signIn", profileId: "guardian" })).data.profile.displayName, "Pessoa de confiança");
+}
 console.log("Passkey: sem assinatura recusa; compra, transferência e resgate só com assinatura da operação exata; reuso, quantidade, operação, chave, origem e sessão errados recusados.");

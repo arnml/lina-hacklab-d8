@@ -38,6 +38,11 @@ export function actionHash({ action, identityId, id = "", quantity = "", toIdent
 const challengeBytes = (nonce, hash) => sha256(`${nonce}:${hash}`);
 const userIdFor = (sessionId, identityId) => new Uint8Array(sha256(`lina:passkey:${sessionId}:${identityId}`));
 
+async function sessionName(sql, sessionId) {
+  const [row] = await sql`SELECT display_name AS "name" FROM lina_demo_sessions WHERE session_id = ${sessionId}::uuid`;
+  return row?.name ?? null;
+}
+
 const failure = (error, status = 401) => ({ ok: false, status, error, code: "PASSKEY_REQUIRED" });
 
 async function storeChallenge(sql, { sessionId, identityId, purpose, hash }) {
@@ -61,7 +66,7 @@ export async function issueChallenge({ sessionId, identityId, payload, rp }) {
     const options = await generateRegistrationOptions({
       rpName: "Lina",
       rpID: rp.rpID,
-      userName: identityId === "guardian" ? "Pessoa de confiança" : "Luiza Moya",
+      userName: identityId === "guardian" ? "Pessoa de confiança" : (await sessionName(sql, sessionId)) ?? "Luiza Moya",
       userID: userIdFor(sessionId, identityId),
       challenge: challenge.bytes,
       attestationType: "none",

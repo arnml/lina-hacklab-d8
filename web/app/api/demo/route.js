@@ -3,14 +3,19 @@ import { NextResponse } from "next/server";
 import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
 import { clearSessionCookie, isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
 import { issueChallenge, passkeyMode, registerPasskey, relyingParty, verifyActionSignature } from "../../../lib/passkey.mjs";
-import { advanceOrder, advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, EMPTY_WALLET, getWallet, redeemShares, registerOrder, resolveIdentity, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
+import { advanceOrder, advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, cleanDisplayName, EMPTY_WALLET, getWallet, redeemShares, registerOrder, resolveIdentity, setDisplayName, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
 
 export const maxDuration = 60;
 
 const fail = (error, status) => NextResponse.json({ error }, { status });
 
-async function signIn(request, currentSessionId, requestedIdentity) {
+async function signIn(request, currentSessionId, requestedIdentity, displayName) {
   const sessionId = currentSessionId ?? randomUUID();
+  if (displayName !== undefined) {
+    const name = cleanDisplayName(displayName);
+    if (!name) return fail("Escreva um nome com 2 a 24 letras.", 400);
+    await setDisplayName(sessionId, name);
+  }
   const wallet = await getWallet(sessionId, requestedIdentity, { ensureSession: true });
   const response = NextResponse.json(isNativeClient(request) ? { ...wallet, sessionToken: sessionId } : wallet);
   setSessionCookie(response, request, sessionId);
@@ -27,9 +32,9 @@ export async function POST(request) {
   if (!body) return fail("Pedido inválido.", 400);
 
   const sessionId = sessionIdFrom(request);
-  const { action, orderId, redemptionId, transferId, recoveryId, quantity, profileId, toIdentity, deviceLabel, passkey } = body;
+  const { displayName, action, orderId, redemptionId, transferId, recoveryId, quantity, profileId, toIdentity, deviceLabel, passkey } = body;
 
-  if (action === "signIn") return signIn(request, sessionId, profileId);
+  if (action === "signIn") return signIn(request, sessionId, profileId, displayName);
   if (action === "signOut") {
     const response = NextResponse.json({ ok: true });
     clearSessionCookie(response);

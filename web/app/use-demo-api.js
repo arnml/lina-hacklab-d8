@@ -52,7 +52,21 @@ async function passkeyProof(body, profileId) {
   }
 }
 
-export const INITIAL_WALLET = { balance: 0, orders: [], redemptions: [] };
+/** At wallet creation: has the device create the passkey now, so the first purchase only needs one confirmation. */
+async function enrollPasskey(profileId) {
+  const challenge = await request(ENDPOINT, post({ action: "passkeyChallenge", target: { action: "enroll", id: "", quantity: "", toIdentity: "" } }, profileId), DEFAULT_TIMEOUT_MS);
+  if (challenge.kind !== "register") return;
+  if (typeof window === "undefined" || !window.PublicKeyCredential) throw new PasskeyError(UNSUPPORTED_ERROR);
+  try {
+    const response = await startRegistration({ optionsJSON: challenge.options });
+    await request(ENDPOINT, post({ action: "passkeyRegister", passkey: { challengeId: challenge.challengeId, response } }, profileId), DEFAULT_TIMEOUT_MS);
+  } catch (failure) {
+    if (failure instanceof ApiError) throw failure;
+    throw new PasskeyError(failure?.name === "NotAllowedError" || failure?.name === "AbortError" ? CANCELLED_ERROR : UNSUPPORTED_ERROR);
+  }
+}
+
+export const INITIAL_WALLET ={ balance: 0, orders: [], redemptions: [] };
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -129,6 +143,13 @@ export function useDemoApi(profileId) {
     setBusy(true);
     setError("");
     try {
+      // "createWallet" names the wallet and creates its passkey before the person sees it.
+      if (body?.action === "createWallet") {
+        const created = await request(ENDPOINT, post({ action: "signIn", displayName: body.displayName }, profileId), DEFAULT_TIMEOUT_MS);
+        await enrollPasskey(profileId);
+        if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("lina:wallet-updated", { detail: { profileId } }));
+        return created;
+      }
       const passkey = SIGNED_ACTIONS.has(body?.action) ? await passkeyProof(body, profileId) : null;
       const data = await withRetry(
         () => request(ENDPOINT, {

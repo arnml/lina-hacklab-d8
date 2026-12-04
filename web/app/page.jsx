@@ -5,13 +5,14 @@ import { MIN_QUANTITY, ORDER_STATE } from "../lib/orders.mjs";
 import voiceCatalog from "../lib/voice-catalog.json" with { type: "json" };
 import { PhonePreview } from "./phone-preview";
 import { fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
-import { ActionLoading, Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome } from "./screens";
+import { ActionLoading, Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome, CreateWallet } from "./screens";
 
 const VIEW = {
   LOADING: "loading",
   ACTION_LOADING: "action-loading",
   WELCOME: "welcome",
   IDENTITY: "identity",
+  CREATE: "create",
   WALLET: "wallet",
   OFFER: "offer",
   PIX: "pix",
@@ -30,7 +31,7 @@ const VIEW_BY_ORDER_STATE = {
   [ORDER_STATE.REGISTERED]: VIEW.RECEIPT,
 };
 
-const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY];
+const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY, VIEW.CREATE];
 const BACK_TARGETS = { [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
 const VOICE_ACTIONS = {
   wallet_help: "holdings",
@@ -71,10 +72,11 @@ function voiceContextFor(view, wallet, redemption) {
   })[view] || null;
 }
 
-function LinaPhone({ profileId, active }) {
+function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
   const [view, setView] = useState(VIEW.LOADING);
   const [loadingOperation, setLoadingOperation] = useState(null);
   const [wallet, setWallet] = useState(INITIAL_WALLET);
+  const [walletName, setWalletName] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [orderId, setOrderId] = useState(null);
   const [redeemQuantity, setRedeemQuantity] = useState(1);
@@ -93,15 +95,20 @@ function LinaPhone({ profileId, active }) {
   const cancelVoiceRef = useRef(false);
   const voiceContextRef = useRef(null);
   const welcomePlayedRef = useRef(false);
+  const createdRef = useRef(false);
   const { busy, error, send } = useDemoApi(profileId);
 
   const order = wallet.orders.find(item => item.id === orderId);
   const redemption = wallet.redemptions.find(item => item.id === redemptionId);
-  const transferReceiver = wallet.profile?.id === "guardian" ? "Luiza Moya" : "Pessoa de confiança";
+  const transferReceiver = wallet.profile?.id === "guardian" ? (ownerName || "Luiza Moya") : "Pessoa de confiança";
   const orderCode = order?.id.slice(0, 8).toUpperCase();
   const isWelcome = WELCOME_VIEWS.includes(view);
   const goTo = target => () => setView(target);
   voiceContextRef.current = { screen: voiceScreenFor(view), context: voiceContextFor(view, wallet, redemption) };
+
+  useEffect(() => {
+    if (profileId === "luiza" && wallet.profile?.displayName) onOwnerName?.(wallet.profile.displayName);
+  }, [profileId, wallet.profile?.displayName, onOwnerName]);
 
   useEffect(() => {
     fetchWallet(profileId).then(data => {
@@ -145,9 +152,18 @@ function LinaPhone({ profileId, active }) {
     if (active && view === VIEW.WALLET && wallet.profile && !welcomePlayedRef.current) {
       welcomePlayedRef.current = true;
       cancelVoiceRef.current = false;
-      playVoiceAnswer(voiceContextFor(view, wallet, redemption).startsWith("wallet_pending") ? "wallet_pending" : "wallet_help");
+      const created = createdRef.current;
+      createdRef.current = false;
+      playVoiceAnswer(created ? "wallet_created" : voiceContextFor(view, wallet, redemption).startsWith("wallet_pending") ? "wallet_pending" : "wallet_help");
     }
   }, [view, active, wallet, redemption]);
+
+  useEffect(() => {
+    if (active && view === VIEW.CREATE) {
+      cancelVoiceRef.current = false;
+      playVoiceAnswer("create_wallet");
+    }
+  }, [view, active]);
 
   /** Runs an order action on the server and, on success, shows `nextView`. */
   async function act(action, nextView, extra = {}) {
@@ -200,6 +216,16 @@ function LinaPhone({ profileId, active }) {
     setLoadingOperation(null);
     if (!data) setView(backView);
     return data;
+  }
+
+  async function createWallet(displayName) {
+    const data = await withLoading(["Criando sua carteira", "Confirme com digital, rosto ou PIN para criar a chave da sua carteira."], VIEW.CREATE,
+      () => send({ action: "createWallet", displayName }));
+    if (!data) return;
+    createdRef.current = true;
+    welcomePlayedRef.current = false;
+    setWallet(data);
+    setView(VIEW.WALLET);
   }
 
   async function authorizeRedeem() {
@@ -256,6 +282,8 @@ function LinaPhone({ profileId, active }) {
     const result = await send({ action: "signOut" });
     if (!result) return;
     setWallet(INITIAL_WALLET);
+    setWalletName("");
+    onOwnerName?.("");
     setOrderId(null);
     setRedemptionId(null);
     welcomePlayedRef.current = false;
@@ -424,7 +452,7 @@ function LinaPhone({ profileId, active }) {
   );
 
   return (
-    <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} onBack={backTarget && !busy ? goTo(backTarget) : null} voiceHighlightAction={voiceHighlightAction}>
+    <PhonePreview profileId={profileId} ownerName={ownerName} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} onBack={backTarget && !busy ? goTo(backTarget) : null} voiceHighlightAction={voiceHighlightAction}>
       {screenTitle && <header className="screen-label">
         <span className="screen-title">{screenTitle}</span>
         {!WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && view !== VIEW.ACTION_LOADING && <div className="heading-actions">
@@ -438,7 +466,8 @@ function LinaPhone({ profileId, active }) {
       {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
       {view === VIEW.LOADING && busy && <WalletLoading profileId={profileId} />}
       {view === VIEW.ACTION_LOADING && loadingOperation && <ActionLoading title={loadingOperation[0]} detail={loadingOperation[1]} />}
-      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} />}
+      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} profileId={profileId} onContinue={() => setView(VIEW.IDENTITY)} onCreate={() => setView(VIEW.CREATE)} />}
+      {view === VIEW.CREATE && <CreateWallet busy={busy} error={error} name={walletName} onNameChange={setWalletName} onBack={goTo(VIEW.WELCOME)} onCreate={createWallet} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
           onOpenRedemption={openRedemption} onStartRecovery={startRecovery}
@@ -469,17 +498,18 @@ function LinaPhone({ profileId, active }) {
 
 export default function Lina() {
   const [activeProfile, setActiveProfile] = useState("luiza");
+  const [ownerName, setOwnerName] = useState("");
   return <div className="preview">
     <div className="phone-tabs" role="tablist" aria-label="Aparelhos da demonstração">
-      <button type="button" role="tab" aria-controls="phone-luiza" aria-selected={activeProfile === "luiza"} onClick={() => setActiveProfile("luiza")}>Luiza Moya</button>
+      <button type="button" role="tab" aria-controls="phone-luiza" aria-selected={activeProfile === "luiza"} onClick={() => setActiveProfile("luiza")}>{ownerName || "Luiza Moya"}</button>
       <button type="button" role="tab" aria-controls="phone-guardian" aria-selected={activeProfile === "guardian"} onClick={() => setActiveProfile("guardian")}>Pessoa de confiança</button>
     </div>
     <div className="phone-stage">
       <section id="phone-luiza" role="tabpanel" aria-label="Aparelho da Luiza" className={`phone-unit${activeProfile === "luiza" ? " phone-active" : ""}`}>
-        <LinaPhone profileId="luiza" active={activeProfile === "luiza"} />
+        <LinaPhone profileId="luiza" active={activeProfile === "luiza"} ownerName={ownerName} onOwnerName={setOwnerName} />
       </section>
       <section id="phone-guardian" role="tabpanel" aria-label="Aparelho da pessoa de confiança" className={`phone-unit${activeProfile === "guardian" ? " phone-active" : ""}`}>
-        <LinaPhone profileId="guardian" active={activeProfile === "guardian"} />
+        <LinaPhone profileId="guardian" active={activeProfile === "guardian"} ownerName={ownerName} />
       </section>
     </div>
     <a className="android-download" href="https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk">

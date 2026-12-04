@@ -57,6 +57,7 @@ await sql`CREATE TABLE IF NOT EXISTS lina_demo_sessions (
   identity_id text NOT NULL CHECK (identity_id IN ('luiza', 'guardian')),
   created_at timestamptz NOT NULL DEFAULT now()
 )`;
+await sql`ALTER TABLE lina_demo_sessions ADD COLUMN IF NOT EXISTS display_name text`;
 await sql`CREATE TABLE IF NOT EXISTS lina_demo_transfers (
   id uuid PRIMARY KEY,
   session_id uuid NOT NULL,
