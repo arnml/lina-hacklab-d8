@@ -10,13 +10,14 @@ Marque na [Área de Times](https://www.hacklabglina.com/times). Validação e Re
 - [x] Nível Médio: emissão, transferência e queima funcionais na Sepolia (`verify.mjs`, `verify-chain.mjs`)
 - [x] Três falhas obrigatórias provadas (Pix sem confirmação, rede indisponível com retomada, confirmação duplicada)
 - [x] Cronometragem login → recibo: [TEMPO.md](TEMPO.md)
-- [x] Passkey confirmando compra, transferência e resgate (web provada; Android integrado, ainda não confirmado num aparelho)
+- [x] Passkey confirmando compra, transferência e resgate (web provada; Android criado e usado em aparelhos reais em 4/12)
+- [x] Criar a própria carteira (nome + passkey) na web e no Android, ao lado do perfil pronto da Luiza (Android: testar no aparelho)
 
 ## Falta você
 
 - [ ] Revisar e gravar o [PITCH.md](PITCH.md) (até 3 min) ou transformar em slides; publicar com link acessível
 - [ ] Revisar e completar [USO-DE-IA.md](USO-DE-IA.md) (itens ⚠) e incluir na entrega
-- [ ] Testar a passkey no seu Android real (o `Lina.apk` do release precisa ser a versão nova; confira o GitHub Actions)
+- [ ] Testar "Criar minha carteira" no seu Android real com o `Lina.apk` do release `6db2078` (ou mais novo)
 - [x] Selo "API E2E" do README atualizado
 - [ ] Conferir o link do release `Lina.apk` e que a demo carrega no celular
 - [ ] Enviar na plataforma e **conferir o selo "Projeto enviado"** antes das 23h59

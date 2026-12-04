@@ -12,7 +12,7 @@
 
 **[TELA: entrar como Luiza → escolher cotas → Pix → recibo; cronômetro visível]**
 
-"Ela entra com uma conta de demonstração já pronta, escolhe quantas cotas do Tesouro dos EUA quer e vê o valor em reais. Paga com Pix, que aqui é simulado. Repare nos três estados: *Pix aguardando*, *Pix recebido* e *cotas registradas*. Só depois que a rede de teste confirma, o saldo sobe e aparece o recibo, com o link da transação na Sepolia.
+"Quem quiser pode criar a própria carteira: escreve só o nome e o celular cria a passkey, sem senha nem frase secreta. Para a demonstração, a Luiza já entra com uma conta pronta. Ela escolhe quantas cotas do Tesouro dos EUA quer e vê o valor em reais. Paga com Pix, que aqui é simulado. Repare nos três estados: *Pix aguardando*, *Pix recebido* e *cotas registradas*. Só depois que a rede de teste confirma, o saldo sobe e aparece o recibo, com o link da transação na Sepolia.
 
 Do login ao recibo, a mediana nas nossas medições foi de cerca de 15 segundos na demo publicada, sem contar o toque da digital."
 
@@ -32,7 +32,7 @@ Do login ao recibo, a mediana nas nossas medições foi de cerca de 15 segundos 
 
 **[TELA: LIMITATIONS.md]**
 
-"Dizemos o que ainda não é real: a Lina ainda é custodial, quem envia as transações é o emissor, sem Safe nem ERC-4337; e a passkey no Android ainda precisa de um teste num aparelho com conta Google. O código é público, funciona na web e no Android, e a demo abre no navegador sem cadastro. Lina: do Pix à cota, sem a Luiza precisar saber o que é uma carteira."
+"Dizemos o que ainda não é real: a Lina ainda é custodial, quem envia as transações é o emissor, sem Safe nem ERC-4337; e a carteira vale só para a sessão, sem conta persistente. A passkey já funciona na web e no Android, testada em aparelhos reais. O código é público, funciona na web e no Android, e a demo abre no navegador sem cadastro. Lina: do Pix à cota, sem a Luiza precisar saber o que é uma carteira."
 
 ---
 
@@ -40,6 +40,7 @@ Do login ao recibo, a mediana nas nossas medições foi de cerca de 15 segundos 
 
 - [ ] Confirmar a mediana de tempo gravando de novo no dia (veja [TEMPO.md](TEMPO.md)).
 - [ ] Trocar "cerca de 15 segundos" pelo número que aparecer na gravação.
-- [ ] Gravar o resgate no Android real com passkey; se não der, mostre só a web e retire a frase sobre Android.
+- [ ] Gravar a criação da carteira e o resgate no Android real; se não der, mostre só a web e retire a frase sobre Android.
+- [ ] O roteiro cresceu cerca de 15 s (agora ~2m55): confira o tempo ao gravar e corte o bloco "Honestidade" se passar de 3 minutos.
 - [ ] Publicar o vídeo (ou slides) e colocar o link na área de Times.
 - [ ] Se passar de 3 minutos, corte o bloco "Honestidade" para uma frase.
