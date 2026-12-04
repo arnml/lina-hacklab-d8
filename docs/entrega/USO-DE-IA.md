@@ -7,7 +7,7 @@
   - o contrato `LinaShare` (emissão, queima e transferência com limite diário) e a lógica de idempotência e retomada;
   - a carteira por perfil, a transferência e o resgate on-chain no servidor;
   - a confirmação por passkey (WebAuthn) na web e no Android;
-  - os scripts de prova (`verify.mjs`, `verify-chain.mjs`, `verify-passkey.mjs`, `measure-time.mjs`), o `GLOSSARIO.md`, o `LIMITATIONS.md` e estes documentos.
+  - os scripts de prova (`verify.mjs`, `verify-chain.mjs`, `verify-passkey.mjs`, `verify-abandon.mjs`, `measure-time.mjs`), o `GLOSSARIO.md`, o `LIMITATIONS.md` e estes documentos.
 - Outras sessões de Claude também revisaram o código quando solicitado (fluxo de revisão com o `claude` CLI descrito no `AGENTS.md`).
 - **Modelos da OpenAI (Sol 6 e Sol 6.1)** auxiliaram na programação e na revisão do código.
 

@@ -20,7 +20,7 @@ Do login ao recibo, a mediana nas nossas medições foi de cerca de 15 segundos 
 
 **[TELA: Pix sem confirmar; rede indisponível e retomada; confirmação duplicada]**
 
-"O que a Luiza mais teme é pagar e ficar sem as cotas. Por isso provamos três falhas: Pix sem confirmação não emite nada; se a rede cai no meio, o mesmo pedido é retomado e ela não paga de novo; na tela de consulta do registro ela pode até fechar o app e voltar depois, porque o pedido fica salvo no servidor; e se a confirmação chega duas vezes, a cota é emitida uma única vez. Isso está em testes automatizados que qualquer pessoa pode rodar."
+"O que a Luiza mais teme é pagar e ficar sem as cotas. Por isso provamos estas falhas: Pix sem confirmação não emite nada; se a rede cai no meio, o mesmo pedido é retomado e ela não paga de novo; se ela fechar o app na consulta do registro e voltar depois, o pedido está salvo no servidor e continua o mesmo; e se a confirmação chega duas vezes, a cota é emitida uma única vez. Tudo isso está em testes automatizados que qualquer pessoa pode rodar."
 
 ## 1:35 – 2:15 · Resgate de verdade, com passkey
 

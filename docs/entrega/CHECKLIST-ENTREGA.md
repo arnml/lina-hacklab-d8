@@ -8,7 +8,7 @@ Marque na [Área de Times](https://www.hacklabglina.com/times). Validação e Re
 - [x] Código-fonte público: https://github.com/arnml/lina-hacklab-d8
 - [x] Documentação: `README.md`, `GLOSSARIO.md`, `LIMITATIONS.md`, ADR
 - [x] Nível Médio: emissão, transferência e queima funcionais na Sepolia (`verify.mjs`, `verify-chain.mjs`)
-- [x] Três falhas obrigatórias provadas (Pix sem confirmação, rede indisponível com retomada, confirmação duplicada)
+- [x] Três falhas obrigatórias provadas (Pix sem confirmação, rede indisponível com retomada, confirmação duplicada); fechar o app em “Consultando o registro” e voltar retoma o mesmo pedido (`verify-abandon.mjs`)
 - [x] Cronometragem login → recibo: [TEMPO.md](TEMPO.md)
 - [x] Passkey confirmando compra, transferência e resgate (web provada; Android criado e usado em aparelhos reais em 4/12)
 - [x] Criar a própria carteira (nome + passkey) na web e no Android, como única entrada; "Sair" bloqueia e a tela inicial oferece "Continuar como <nome>" (testar no aparelho com o APK mais recente)

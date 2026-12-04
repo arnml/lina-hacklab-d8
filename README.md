@@ -65,7 +65,7 @@
 
 ## Validação
 
-Em 4/12/2026, a API da demo Sepolia levou **14,5 s de mediana** do login ao recibo (10,3–21,1 s; 3 execuções; passkey de software, sem tempo do toque humano). Passaram o E2E (`npm run test:e2e`), a [prova na rede](web/scripts/verify-chain.mjs) e a [prova de passkey](web/scripts/verify-passkey.mjs). [Medição e reprodução](docs/entrega/TEMPO.md).
+Em 4/12/2026, a API da demo Sepolia levou **14,5 s de mediana** do login ao recibo (10,3–21,1 s; 3 execuções; passkey de software, sem tempo do toque humano). Passaram o E2E (`npm run test:e2e`, que inclui [o app fechado durante a consulta do registro](web/scripts/verify-abandon.mjs)), a [prova na rede](web/scripts/verify-chain.mjs) e a [prova de passkey](web/scripts/verify-passkey.mjs). [Medição e reprodução](docs/entrega/TEMPO.md).
 
 ## Uso de IA
 
