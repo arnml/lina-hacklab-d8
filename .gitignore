@@ -9,3 +9,4 @@ web/contracts/artifacts/
 android/.idea/
 android/.kotlin/
 android/local.properties
+.claude/
