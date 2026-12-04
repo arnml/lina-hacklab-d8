@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { loadEnvFile } from "node:process";
+import { createSigner, targetFor } from "./software-passkey.mjs";
 
 for (const file of [".env.local", ".env"]) if (existsSync(file)) loadEnvFile(file);
 
@@ -40,7 +41,16 @@ assert.ok(native.data.sessionToken);
 const nativeWallet = await request({ headers: { Authorization: `Bearer ${native.data.sessionToken}` } });
 assert.equal(nativeWallet.data.signedIn, true);
 
-const act = (action, extra) => request({ body: { action, ...extra }, cookie: web.cookie });
+const webUrl = new URL(BASE_URL);
+const signer = createSigner({ call: async body => request({ body, cookie: web.cookie }), origin: webUrl.origin, rpID: webUrl.hostname });
+// Purchases, transfers and redemptions carry the passkey signature of the device.
+let profile = "luiza";
+const act = async (action, extra) => {
+  const body = { action, ...extra };
+  if (action === "switchProfile") profile = extra.profileId;
+  if (["create", "transfer", "redeem"].includes(action) && web.data.passkeyMode !== "off") body.passkey = await signer.prove(profile, targetFor(body));
+  return request({ body, cookie: web.cookie });
+};
 
 // Create: waiting for Pix, no balance, and no registration before payment.
 const created = await act("create", { quantity: 2 });

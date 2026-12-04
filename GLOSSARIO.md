@@ -24,6 +24,14 @@ Todas as variáveis de ambiente do projeto, com o que fazem, onde são lidas e u
 | `DATABASE_URL_UNPOOLED` | Não | — | Conexão direta, preferida por `npm run db:migrate` (migrações). Se faltar, a migração usa `DATABASE_URL`. |
 | `OPENAI_API_KEY` | Não | — | Habilita as perguntas por voz: transcrição e escolha de uma resposta pré-gravada. Fica só no servidor. Sem ela, o microfone não funciona; o restante do app segue normal. **Segredo.** |
 
+## Passkey (confirmação de compra, transferência e resgate)
+
+| Variável | Onde | Padrão | Significado |
+|---|---|---|---|
+| `LINA_PASSKEY_MODE` | Servidor | `required` | `required`: compra, transferência e resgate só rodam com uma assinatura WebAuthn (digital, rosto ou PIN do aparelho) que cobre aquela operação exata. `off`: dispensa a assinatura (útil para testes sem aparelho). Qualquer outro valor é tratado como `required`. |
+| `LINA_WEBAUTHN_RP_ID` | Servidor | host da requisição | Domínio (relying party) ao qual as passkeys pertencem. Só defina se o host da API não for o domínio das passkeys. |
+| `LINA_ANDROID_CERT_SHA256` | Servidor | certificado do APK de demonstração | Impressão digital SHA-256 do certificado do APK aceita como origem `android:apk-key-hash:…`. Troque ao assinar o APK com outra chave e atualize `public/.well-known/assetlinks.json`. |
+
 ## Demonstração, testes e entrega
 
 | Variável | Onde | Padrão | Significado |

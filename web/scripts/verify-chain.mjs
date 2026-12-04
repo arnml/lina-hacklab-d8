@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { loadEnvFile } from "node:process";
 import { createPublicClient, http, parseUnits } from "viem";
 import { sepolia } from "viem/chains";
+import { createSigner, targetFor } from "./software-passkey.mjs";
 
 for (const file of [".env.local", ".env"]) if (existsSync(file)) loadEnvFile(file);
 assert.equal(process.env.LINA_CHAIN_MODE, "sepolia", "Rode com LINA_CHAIN_MODE=sepolia.");
@@ -22,7 +23,17 @@ const read = (functionName, args = []) => chain.readContract({
 const shares = value => parseUnits(String(value), 18);
 
 let cookie;
+let profile = "luiza";
+const SIGNED = new Set(["create", "transfer", "redeem"]);
+const base = new URL(ENDPOINT);
+// Purchases, transfers and redemptions carry the passkey signature of the current profile.
+const signer = createSigner({ call: body => rawCall(body), origin: base.origin, rpID: base.hostname });
 async function call(body) {
+  if (body && SIGNED.has(body.action) && !body.passkey && process.env.LINA_PASSKEY_MODE !== "off") body = { ...body, passkey: await signer.prove(profile, targetFor(body)) };
+  if (body?.action === "switchProfile") profile = body.profileId;
+  return rawCall(body);
+}
+async function rawCall(body) {
   const response = await fetch(ENDPOINT, { method: body ? "POST" : "GET", headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(cookie ? { Cookie: cookie } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
   cookie = response.headers.get("set-cookie")?.split(";")[0] ?? cookie;
   return { status: response.status, data: await response.json() };
