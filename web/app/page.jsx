@@ -405,14 +405,11 @@ function LinaPhone({ profileId, active }) {
   );
 
   return (
-    <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} voiceHighlightAction={voiceHighlightAction}>
+    <PhonePreview profileId={profileId} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} onBack={backTarget && !busy ? goTo(backTarget) : null} voiceHighlightAction={voiceHighlightAction}>
       {screenTitle && <header className="screen-label">
         <span className="screen-title">{screenTitle}</span>
         {!WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && view !== VIEW.ACTION_LOADING && <div className="heading-actions">
           {voice}
-          {backTarget && <Button variant="icon-button back" aria-label="Voltar" title="Voltar" onClick={goTo(backTarget)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7 7-7-7 7-7" /></svg>
-          </Button>}
           <Button variant="icon-button sign-out" aria-label="Sair da conta" title="Sair" disabled={busy} onClick={signOut}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
           </Button>
@@ -446,7 +443,7 @@ function LinaPhone({ profileId, active }) {
       {view === VIEW.REDEEMED && redemption && <RedemptionProgress redemption={redemption} chainMode={wallet.chainMode} busy={busy} onAdvance={advanceRedemption} onCancel={cancelCurrentRedemption} onViewWallet={goTo(VIEW.WALLET)} />}
       {view === VIEW.TRANSFER && <Transfer balance={wallet.balance} quantity={transferQuantity} receiver={transferReceiver} dailyLimit={wallet.dailyLimit} chainMode={wallet.chainMode} busy={busy}
         onQuantityChange={setTransferQuantity} onAuthorize={authorizeTransfer} />}
-      {view === VIEW.TRANSFERRED && <Transferred quantity={transferQuantity} receiver={transferReceiver} chainMode={wallet.chainMode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
+      {view === VIEW.TRANSFERRED && <Transferred quantity={transferQuantity} receiver={transferReceiver} chainMode={wallet.chainMode} txHash={wallet.transfers?.find(item => item.id === transferId)?.chainTxHash} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
     </PhonePreview>
   );
 }

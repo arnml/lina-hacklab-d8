@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
@@ -403,17 +404,22 @@ fun Spinner(color: Color, size: androidx.compose.ui.unit.Dp = 22.dp) {
     )
 }
 
-/** Shown while a slow request runs, so the wait reads as progress instead of a frozen screen. */
+/** Shown while a slow request runs: same centered spinner, title and detail as the web ActionLoading. */
 @Composable
 fun LoadingPanel(title: String, detail: String) {
-    Card(tinted = true) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Spinner(Green, 28.dp)
-            Column(Modifier.semantics { contentDescription = "$title. $detail" }) {
-                Text(title, color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(detail, color = Muted, fontSize = 14.sp, lineHeight = 20.sp)
-            }
-        }
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 240.dp).padding(24.dp).semantics { contentDescription = "$title. $detail" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(
+            modifier = Modifier.size(38.dp),
+            color = Green,
+            trackColor = Color(0xFFD7E9DF),
+            strokeWidth = 4.dp,
+        )
+        Text(title, color = Ink, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(detail, color = Muted, fontSize = 14.sp, lineHeight = 21.sp, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 260.dp))
     }
 }
 
@@ -460,10 +466,6 @@ fun PixCodeCard(code: String, value: String) {
             }
             Text(value, color = Green, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Pelo celular: abra o app do banco, escolha Pix e depois Pix copia e cola.", color = Muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
-            Text(
-                code, color = Dark, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth().background(CardTint, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
-            )
             ActionButton(if (copied) "Código copiado ✓" else "Copiar código Pix", enabled = true, style = ActionStyle.Outline) {
                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Pix copia e cola", code))

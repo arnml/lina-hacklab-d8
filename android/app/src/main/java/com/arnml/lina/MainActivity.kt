@@ -643,12 +643,12 @@ class MainActivity : FragmentActivity() {
             TopBar(titleFor(view)) {
                     VoiceButton(voiceState, onVoiceClick)
                     Spacer(Modifier.width(8.dp))
-                if (view != Screen.WALLET) {
-                    BackButton { view = Screen.WALLET }
-                    Spacer(Modifier.width(8.dp))
-                }
                     SignOutButton(enabled = !busy) { signOut() }
                 }
+            }
+            if (view == Screen.ACTION_LOADING) {
+                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) { content.body() }
+                return@Column
             }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
                 if (voiceNotice.isNotBlank()) {

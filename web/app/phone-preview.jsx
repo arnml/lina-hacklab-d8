@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /** A single independently stateful demo phone. */
-export function PhonePreview({ profileId, active, view, isWelcome, dialog, voiceHighlightAction, children }) {
+export function PhonePreview({ profileId, active, view, isWelcome, dialog, voiceHighlightAction, onBack, children }) {
   const screen = useRef(null);
 
   useEffect(() => {
@@ -22,7 +22,13 @@ export function PhonePreview({ profileId, active, view, isWelcome, dialog, voice
             <main ref={screen} inert={Boolean(dialog)} data-voice-highlight={voiceHighlightAction || undefined} className={`phone view-${view}${isWelcome ? " welcome" : ""}`}>
               {children}
             </main>
-            <div className="device-home" aria-hidden="true"><span /></div>
+            <nav className="device-nav" aria-label="Navegação do aparelho">
+              <button type="button" className="device-nav-back" aria-label="Voltar" title="Voltar" disabled={!onBack} onClick={onBack || undefined}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4.5v15L6 12z" /></svg>
+              </button>
+              <span className="device-nav-home" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" /></svg></span>
+              <span className="device-nav-recents" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" /></svg></span>
+            </nav>
             {dialog}
           </div>
         </div>
