@@ -6,6 +6,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { formatBrl } from "./format";
 import { SPRING } from "./motion-parts";
+import "./dificil.css";
 import { Button } from "./screens";
 
 function Row({ label, children }) {
@@ -124,7 +125,7 @@ export function SponsoredFeeCard({ ledger }) {
   return <section className="card notice">
     <h2>Taxa de rede paga pela Lina</h2>
     <p>Você não paga nada para registrar suas operações. A Lina cobre a taxa de rede.</p>
-    {last && <Row label="Última operação">{formatBrl(Number(last.costBrl))} (valor ilustrativo)</Row>}
+    {last && <Row label="Última operação">{Number(last.costBrl) < 0.01 ? "menos de R$ 0,01" : formatBrl(Number(last.costBrl))} (ilustrativo)</Row>}
     <Row label="Operações cobertas">{ledger.totals?.count ?? 0}</Row>
     {ledger.policy?.remainingToday !== null && ledger.policy?.remainingToday !== undefined && <Row label="Restantes hoje">{ledger.policy.remainingToday} de {ledger.policy.perDay}</Row>}
     {last?.txUrl && <p><a href={last.txUrl} target="_blank" rel="noreferrer">Conferir registro</a></p>}
@@ -159,7 +160,7 @@ export function DificilWalletPanel({ status, profileId, busy, onOpenRecovery, on
   if (!status?.chainVersion) return null;
   const recovery = status.recovery;
   const active = recovery && ["waiting_guardian", "waiting_delay", "waiting_device"].includes(recovery.state);
-  return <Reveal delay={0.1}>
+  return <Reveal delay={0.1}><div className="dificil-panel">
     {profileId === "guardian" && recovery?.state === "waiting_guardian" && <section className="card recovery-card">
       <h2>Pedido de recuperação</h2>
       <p>Luiza pediu para voltar a acessar a conta em um aparelho novo. Confira antes de aprovar.</p>
@@ -175,7 +176,7 @@ export function DificilWalletPanel({ status, profileId, busy, onOpenRecovery, on
       <Button variant="secondary" disabled={busy} onClick={onOpenAudit}>Atividade conferível</Button>
       {profileId === "luiza" && !active && status.account?.created && <Button variant="link" disabled={busy} onClick={onOpenRecovery}>Perdi meu celular</Button>}
     </div>
-  </Reveal>;
+  </div></Reveal>;
 }
 
 /**

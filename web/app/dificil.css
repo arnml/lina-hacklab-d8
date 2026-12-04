@@ -1,0 +1,15 @@
+/* Nível Difícil: trilha de auditoria, prazo de segurança, taxa de rede e conferência da custódia. */
+.audit-timeline { list-style: none; margin: 12px 0 0; padding: 0 0 0 14px; border-left: 2px solid #d3e1d9; display: grid; gap: 12px; }
+.audit-timeline li { position: relative; display: grid; gap: 2px; font-size: 13px; }
+.audit-timeline li::before { content: ""; position: absolute; left: -20px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: #1d5446; box-shadow: 0 0 0 3px #e9efeb; }
+.audit-timeline li strong { font-weight: 600; color: #172a29; }
+.audit-timeline li span { color: #5b6e69; font-size: 12px; }
+.audit-timeline li a { font-size: 12px; }
+.countdown { margin: 8px 0; font-size: 40px; font-weight: 700; letter-spacing: 1px; text-align: center; color: #1d5446; font-variant-numeric: tabular-nums; }
+.recovery-card label { display: grid; gap: 6px; margin: 10px 0; font-size: 13px; }
+.recovery-card input { padding: 10px 12px; border: 1px solid #d3e1d9; border-radius: 10px; font: inherit; }
+.recovery-card + button, .recovery-card ~ button { margin-top: 10px; width: 100%; }
+.dificil-panel { display: grid; gap: 10px; margin-top: 12px; }
+.dificil-panel .button-list { display: grid; gap: 8px; }
+.dificil-panel button.link { background: none; border: none; color: #5b6e69; text-decoration: underline; font-size: 13px; padding: 4px; }
+.chain-receipt ul { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 4px; font-size: 12px; }

@@ -48,7 +48,11 @@ let profile = "luiza";
 const act = async (action, extra) => {
   const body = { action, ...extra };
   if (action === "switchProfile") profile = extra.profileId;
-  if (["create", "transfer", "redeem"].includes(action) && web.data.passkeyMode !== "off") body.passkey = await signer.prove(profile, targetFor(body));
+  if (["create", "transfer", "redeem"].includes(action) && web.data.passkeyMode !== "off") {
+    body.passkey = await signer.prove(profile, targetFor(body));
+    // In the public registry a transfer/redemption is refused already when the challenge is built (e.g. no shares).
+    if (body.passkey === null && signer.lastRefusal) return signer.lastRefusal;
+  }
   return request({ body, cookie: web.cookie });
 };
 
