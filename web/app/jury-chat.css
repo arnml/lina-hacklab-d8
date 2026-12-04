@@ -1,0 +1,55 @@
+/* Floating "how it was built" chat for the judges. Desktop only, bottom-left, outside the phone frame. */
+.jury { position: fixed; left: 24px; bottom: 24px; z-index: 6; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; font-family: Roboto, sans-serif; }
+.jury button { font: inherit; cursor: pointer; }
+.jury-launcher { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 11px 18px 11px 11px; border: 1px solid #d3e1d9; border-radius: 18px; background: #fff; color: #174d42; text-align: left; box-shadow: 0 12px 32px #20383024, 0 3px 8px #20383014; transition: transform .18s ease, border-color .18s ease; }
+.jury-launcher:hover { border-color: #698478; background: #f5faf7; transform: translateY(-2px); }
+.jury-launcher:focus-visible, .jury-panel button:focus-visible, .jury-panel input:focus-visible, .jury-repo:focus-visible { outline: 3px solid #174d42; outline-offset: 2px; }
+.jury-open .jury-launcher { background: #174d42; border-color: #174d42; color: #fff; }
+.jury-open .jury-launcher small { color: #c6e6d6; }
+.jury-launcher-icon { position: relative; display: block; width: 46px; height: 46px; overflow: hidden; border-radius: 13px; background: #103d35; }
+.jury-launcher-icon::after { content: ""; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #5fd39a; box-shadow: 0 0 0 2px #103d35; animation: jury-ping 2.4s ease-in-out infinite; }
+.jury-launcher-icon img, .jury-avatar img { width: 100%; height: 150%; object-fit: cover; object-position: 50% 8%; }
+.jury-launcher-copy { display: grid; gap: 2px; }
+.jury-launcher-copy strong { font-size: 15px; line-height: 19px; }
+.jury-launcher-copy small { font-size: 13px; line-height: 17px; color: #4d5f62; }
+@keyframes jury-ping { 50% { transform: scale(1.35); opacity: .6; } }
+
+.jury-panel { display: flex; flex-direction: column; width: 360px; max-height: min(560px, calc(100dvh - 140px)); overflow: hidden; border: 1px solid #d3e1d9; border-radius: 22px; background: #fafaf7; color: #172a29; box-shadow: 0 24px 60px #2038303a, 0 4px 12px #2038301f; transform-origin: bottom left; animation: jury-in .26s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes jury-in { from { opacity: 0; transform: translateY(12px) scale(.96); } }
+.jury-head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 12px; background: #103d35; color: #f4faf7; }
+.jury-head div { display: grid; flex: 1; gap: 1px; }
+.jury-head strong { font-size: 15px; line-height: 19px; }
+.jury-head small { font-size: 12px; line-height: 16px; color: #c6e6d6; }
+.jury-avatar { display: block; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 11px; background: #174d42; }
+.jury-close { flex: none; width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; color: #c6e6d6; font-size: 22px; line-height: 1; }
+.jury-close:hover { background: #ffffff1a; }
+
+.jury-log { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 160px; overflow-y: auto; padding: 14px; }
+.jury-msg { max-width: 86%; margin: 0; padding: 9px 12px; border-radius: 15px; font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jury-bot { align-self: flex-start; border-bottom-left-radius: 5px; background: #eef5f0; color: #172a29; }
+.jury-user { align-self: flex-end; border-bottom-right-radius: 5px; background: #174d42; color: #fff; }
+.jury-error { background: #fff0ec; color: #8a2f20; }
+.jury-typing { display: inline-flex; gap: 4px; padding: 4px 0; }
+.jury-typing i { width: 6px; height: 6px; border-radius: 50%; background: #698478; animation: jury-dot 1s ease-in-out infinite; }
+.jury-typing i:nth-child(2) { animation-delay: .15s; }
+.jury-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes jury-dot { 50% { transform: translateY(-4px); opacity: .5; } }
+.jury-suggestions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; }
+.jury-suggestions button { padding: 7px 12px; border: 1px solid #b9d3c6; border-radius: 999px; background: #fff; color: #174d42; font-size: 13px; line-height: 17px; text-align: left; transition: background .15s ease; }
+.jury-suggestions button:hover { background: #e0f1e8; }
+
+.jury-form { display: flex; gap: 8px; padding: 10px 12px 4px; border-top: 1px solid #e1ebe5; }
+.jury-form input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border: 1px solid #d3e1d9; border-radius: 13px; background: #fff; color: #172a29; font: inherit; font-size: 14px; }
+.jury-form button { flex: none; width: 42px; height: 42px; border: 0; border-radius: 13px; background: #174d42; color: #fff; font-size: 18px; font-weight: 700; }
+.jury-form button:disabled { opacity: .4; cursor: default; }
+.jury-repo { display: block; margin: 10px 12px 4px; padding: 11px 14px; border-radius: 13px; background: #174d42; color: #fff; font-size: 14px; font-weight: 500; text-align: center; text-decoration: none; }
+.jury-count { display: flex; justify-content: space-between; gap: 8px; margin: 0; padding: 4px 14px 10px; color: #698478; font-size: 12px; }
+.jury-count span { margin-left: auto; }
+.jury-count a { color: #174d42; font-weight: 500; text-decoration: none; }
+.jury-count a:hover { text-decoration: underline; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jury-panel, .jury-launcher-icon::after, .jury-typing i { animation: none; }
+  .jury-launcher { transition: none; }
+}
+@media (max-width: 900px) { .jury { display: none; } }

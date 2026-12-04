@@ -6,6 +6,7 @@ import voiceCatalog from "../lib/voice-catalog.json" with { type: "json" };
 import { purchaseValue, redemptionValue, sharesLabel } from "./format";
 import { BankApp, bankBalance, BiometricSheet } from "./motion-parts";
 import { PhonePreview } from "./phone-preview";
+import { JuryChat } from "./jury-chat";
 import { enterDemoProfile, fetchAction, fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
 import { AuditTimeline, CustodyVerificationStep, DificilWalletPanel, RecoveryFlow, SponsoredFeeCard } from "./dificil-screens";
 import { ActionLoading, Button, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome, CreateWallet } from "./screens";
@@ -721,6 +722,7 @@ export default function Lina() {
         <LinaPhone profileId={profileId} active ownerName={ownerName} onOwnerName={setOwnerName} onProfileChange={setProfileId} />
       </section>
     </div>
+    <JuryChat />
     <a className="android-download" href="https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk">
       <span className="android-download-icon" aria-hidden="true">↓</span>
       <span className="android-download-copy"><strong>App para Android</strong><small>Baixar APK mais recente</small></span>
