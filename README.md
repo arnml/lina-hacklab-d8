@@ -38,6 +38,8 @@
 - Ao liberar o Pix, `redeemOrder` queima as cotas na Sepolia. O ID do resgate impede queima duplicada e permite retomar o pedido após falha de rede.
 - O Pix simulado é creditado **após a queima**; o comprovante liga à transação. Se faltar saldo on-chain, a reserva volta ao saldo disponível.
 
+[Diagramas de sequência da compra e do resgate](docs/FLUXOS.md).
+
 ## O que é real e o que é simulado
 
 - **Na Sepolia:** emissão ERC-20 ([transação de exemplo](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365)), transferência entre perfis (`transferOrder`) e queima no resgate (`redeemOrder`). O contrato limita transferências e resgates a **5 cotas por carteira por dia de Brasília**.
@@ -59,7 +61,7 @@
 
 - **Web:** Next.js, API e Postgres Neon; [setup e validação](web/README.md).
 - **Android:** Kotlin e Jetpack Compose, com a mesma API; [instalação e desenvolvimento](android/README.md).
-- **Referências:** [arquitetura](web/docs/adr/0001-smart-account-and-redemption-saga.md), [design e Figma](design/README.md) e [glossário de variáveis](GLOSSARIO.md).
+- **Referências:** [arquitetura](docs/adr/0001-smart-account-and-redemption-saga.md), [design e Figma](design/README.md) e [glossário de variáveis](GLOSSARIO.md).
 
 ## Validação
 
