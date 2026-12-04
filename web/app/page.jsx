@@ -192,16 +192,34 @@ function LinaPhone({ profileId, active }) {
     setRedemptionId(crypto.randomUUID());
   }
 
+  /** Shows the loading screen while a slow request runs; on failure the person goes back to `backView`. */
+  async function withLoading(copy, backView, body) {
+    setLoadingOperation(copy);
+    setView(VIEW.ACTION_LOADING);
+    const data = await body();
+    setLoadingOperation(null);
+    if (!data) setView(backView);
+    return data;
+  }
+
   async function authorizeRedeem() {
-    const data = await send({ action: "redeem", redemptionId, quantity: redeemQuantity });
+    const data = await withLoading(["Reservando suas cotas", "Estamos confirmando sua autorização e reservando as cotas do resgate."], VIEW.REDEEM,
+      () => send({ action: "redeem", redemptionId, quantity: redeemQuantity }));
     if (!data) return;
     setWallet(data);
     setView(VIEW.REDEEMED);
   }
 
   async function advanceRedemption() {
-    const data = await send({ action: "continueRedemption", redemptionId });
-    if (data) setWallet(data);
+    const burns = wallet.chainMode === "sepolia";
+    const copy = {
+      locked: ["Conferindo seu pedido", "Estamos verificando a quantidade, o valor e o destino do resgate."],
+      verified: burns ? ["Queimando suas cotas", "A rede de teste está registrando a queima. Isso pode levar até 1 minuto; você não precisa pedir de novo."] : ["Liberando o Pix simulado", "Estamos creditando o Pix simulado do resgate."],
+      burning: ["Queimando suas cotas", "A rede de teste está registrando a queima. Isso pode levar até 1 minuto; você não precisa pedir de novo."],
+      pix_credited: ["Finalizando suas cotas", "Estamos registrando o resgate e atualizando seu saldo."],
+    }[redemption?.state] ?? ["Aguarde", "Estamos atualizando o resgate."];
+    const data = await withLoading(copy, VIEW.REDEEMED, () => send({ action: "continueRedemption", redemptionId }));
+    if (data) { setWallet(data); setView(VIEW.REDEEMED); }
   }
 
   async function cancelCurrentRedemption() {
@@ -217,7 +235,8 @@ function LinaPhone({ profileId, active }) {
 
   async function authorizeTransfer() {
     const toIdentity = wallet.profile?.id === "guardian" ? "luiza" : "guardian";
-    const data = await send({ action: "transfer", transferId, quantity: transferQuantity, toIdentity });
+    const data = await withLoading(["Transferindo suas cotas", "A rede de teste está registrando a transferência. Isso pode levar até 1 minuto."], VIEW.TRANSFER,
+      () => send({ action: "transfer", transferId, quantity: transferQuantity, toIdentity }));
     if (!data) return;
     setWallet(data);
     setView(VIEW.TRANSFERRED);

@@ -268,9 +268,9 @@ class MainActivity : FragmentActivity() {
     }
 
     /** Runs [action] (or a plain wallet read when null) and shows [next] on success. */
-    private fun request(action: String?, next: Screen, extra: JSONObject = JSONObject()) {
+    private fun request(action: String?, next: Screen, extra: JSONObject = JSONObject(), slow: Pair<String, String>? = null) {
         val previousView = view
-        val loadingCopy = when (action) {
+        val loadingCopy = slow ?: when (action) {
             "create" -> "Gerando seu Pix" to "Estamos preparando o código Pix do seu pedido."
             "pay" -> "Confirmando seu Pix" to "Estamos atualizando o pagamento do pedido."
             "register" -> "Consultando o registro" to "A rede está confirmando suas cotas. Isso pode levar até 1 minuto; você não precisa pagar de novo."
@@ -1217,6 +1217,7 @@ class MainActivity : FragmentActivity() {
                         "transfer",
                         Screen.TRANSFERRED,
                         JSONObject().put("transferId", transferId).put("quantity", transferQuantity).put("toIdentity", receiverId),
+                        slow = "Transferindo suas cotas" to "A rede de teste está registrando a transferência. Isso pode levar até 1 minuto.",
                     )
                 }
                 Action("Voltar", ActionStyle.Outline) { view = Screen.WALLET }
@@ -1270,7 +1271,8 @@ class MainActivity : FragmentActivity() {
             },
             footer = {
                 Action("Confirmar resgate de ${shares(redeemQuantity)}", enabled = wallet.chainMode != "invalid" && redeemQuantity >= Pricing.MIN_QUANTITY && redeemQuantity <= wallet.balance && redeemQuantity <= wallet.dailyLimit.remaining, voiceAction = "authorize-redemption") {
-                    request("redeem", Screen.REDEEMED, JSONObject().put("redemptionId", redemptionId).put("quantity", redeemQuantity))
+                    request("redeem", Screen.REDEEMED, JSONObject().put("redemptionId", redemptionId).put("quantity", redeemQuantity),
+                        slow = "Reservando suas cotas" to "Estamos confirmando sua autorização e reservando as cotas do resgate.")
                 }
                 Action("Voltar", ActionStyle.Outline) { view = Screen.WALLET }
             },
@@ -1350,7 +1352,14 @@ class MainActivity : FragmentActivity() {
             footer = {
                 if (continueLabel != null && wallet.chainMode != "invalid") {
                     Action(continueLabel, voiceAction = "continue-redemption") {
-                        request("continueRedemption", Screen.REDEEMED, JSONObject().put("redemptionId", redemption.id))
+                        val burns = wallet.chainMode == "sepolia"
+                        val burnCopy = "Queimando suas cotas" to "A rede de teste está registrando a queima. Isso pode levar até 1 minuto; você não precisa pedir de novo."
+                        request("continueRedemption", Screen.REDEEMED, JSONObject().put("redemptionId", redemption.id), slow = when (redemption.state) {
+                            "locked" -> "Conferindo seu pedido" to "Estamos verificando a quantidade, o valor e o destino do resgate."
+                            "verified" -> if (burns) burnCopy else "Liberando o Pix simulado" to "Estamos creditando o Pix simulado do resgate."
+                            "burning" -> burnCopy
+                            else -> "Finalizando suas cotas" to "Estamos registrando o resgate e atualizando seu saldo."
+                        })
                     }
                 }
                 if (continueLabel != null) Action("Continuar depois", ActionStyle.Outline) { view = Screen.WALLET }
