@@ -15,7 +15,7 @@
 ## IA dentro do produto
 
 - **Perguntas por voz (opcional):** a API usa a OpenAI para transcrever a pergunta e **escolher uma resposta pré-gravada** de um catálogo fechado (`web/lib/voice-catalog.json`); a IA não gera respostas livres nem executa operações. O botão do microfone mostra o selo "IA". Sem `OPENAI_API_KEY`, a voz fica desligada e o app funciona normalmente.
-- ⚠ **Áudios do catálogo:** foram gerados com síntese de voz (`npm run voice:generate`). Confirme o serviço e o modelo usados. Dois textos foram editados depois e os arquivos de áudio **ainda não foram regenerados**: regere, ou diga isso aqui.
+- **Áudios do catálogo:** gerados com a API de voz da OpenAI (modelo `gpt-4o-mini-tts`, voz `shimmer`) por `npm run voice:generate`, a partir dos textos de `voice-catalog.json`. Os dois textos do resgate (`redeem_review`, `redeem_done`) foram regenerados em 4 de dezembro de 2026 para refletir a queima on-chain.
 - O Pix, o login e o contrato **não** dependem de IA.
 
 ## Imagens e design

@@ -17,6 +17,6 @@ Marque na [Área de Times](https://www.hacklabglina.com/times). Validação e Re
 - [ ] Revisar e gravar o [PITCH.md](PITCH.md) (até 3 min) ou transformar em slides; publicar com link acessível
 - [ ] Revisar e completar [USO-DE-IA.md](USO-DE-IA.md) (itens ⚠) e incluir na entrega
 - [ ] Testar a passkey no seu Android real (o `Lina.apk` do release precisa ser a versão nova; confira o GitHub Actions)
-- [ ] Atualizar o selo "API E2E" do README, que ainda cita a prova de 02-12-2026 em `simulation`
+- [x] Selo "API E2E" do README atualizado
 - [ ] Conferir o link do release `Lina.apk` e que a demo carrega no celular
 - [ ] Enviar na plataforma e **conferir o selo "Projeto enviado"** antes das 23h59
