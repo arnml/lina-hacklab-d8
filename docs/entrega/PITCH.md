@@ -12,7 +12,7 @@
 
 **[TELA: criar carteira → escolher cotas → Pix → recibo; cronômetro visível]**
 
-"Ela cria a carteira escrevendo só o nome; o celular cria a passkey, sem senha nem frase secreta. Depois escolhe quantas cotas do Tesouro dos EUA quer e vê o valor em reais. Paga com Pix, que aqui é simulado. Repare nos três estados: *Pix aguardando*, *Pix recebido* e *cotas registradas*. Só depois que a rede de teste confirma, o saldo sobe e aparece o recibo, com o link da transação na Sepolia.
+"A Lina recebe a Luiza falando: compre cotas com Pix em menos de 20 segundos. Ela cria a carteira escrevendo só o nome; o celular cria a passkey, sem senha nem frase secreta. Se voltar depois, é só tocar em Continuar. Depois escolhe quantas cotas do Tesouro dos EUA quer e vê o valor em reais. Paga com Pix, que aqui é simulado. Repare nos três estados: *Pix aguardando*, *Pix recebido* e *cotas registradas*. Só depois que a rede de teste confirma, o saldo sobe e aparece o recibo, com o link da transação na Sepolia.
 
 Do login ao recibo, a mediana nas nossas medições foi de cerca de 15 segundos na demo publicada, sem contar o toque da digital."
 
@@ -32,12 +32,13 @@ Do login ao recibo, a mediana nas nossas medições foi de cerca de 15 segundos 
 
 **[TELA: LIMITATIONS.md]**
 
-"Dizemos o que ainda não é real: a Lina ainda é custodial, quem envia as transações é o emissor, sem Safe nem ERC-4337; e a carteira vale só para a sessão, sem conta persistente. A passkey já funciona na web e no Android, testada em aparelhos reais. O código é público, funciona na web e no Android, e a demo abre no navegador sem cadastro. Lina: do Pix à cota, sem a Luiza precisar saber o que é uma carteira."
+"Dizemos o que ainda não é real: a Lina ainda é custodial, quem envia as transações é o emissor, sem Safe nem ERC-4337; e a carteira fica salva só no aparelho, sem conta persistente para entrar em outro. A passkey já funciona na web e no Android, testada em aparelhos reais. O código é público, funciona na web e no Android, e a demo abre no navegador sem cadastro. Lina: do Pix à cota, sem a Luiza precisar saber o que é uma carteira."
 
 ---
 
 ## Para revisar antes de gravar
 
+- [ ] A saudação diz "menos de 20 segundos"; a mediana medida foi 14,5 s sem o toque da digital. Confira ao gravar e, se passar, troque o áudio (`npm run voice:generate welcome_new`).
 - [ ] Confirmar a mediana de tempo gravando de novo no dia (veja [TEMPO.md](TEMPO.md)).
 - [ ] Trocar "cerca de 15 segundos" pelo número que aparecer na gravação.
 - [ ] Gravar a criação da carteira e o resgate no Android real; se não der, mostre só a web e retire a frase sobre Android.

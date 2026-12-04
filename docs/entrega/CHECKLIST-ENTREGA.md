@@ -11,7 +11,7 @@ Marque na [Área de Times](https://www.hacklabglina.com/times). Validação e Re
 - [x] Três falhas obrigatórias provadas (Pix sem confirmação, rede indisponível com retomada, confirmação duplicada)
 - [x] Cronometragem login → recibo: [TEMPO.md](TEMPO.md)
 - [x] Passkey confirmando compra, transferência e resgate (web provada; Android criado e usado em aparelhos reais em 4/12)
-- [x] Criar a própria carteira (nome + passkey) na web e no Android, ao lado do perfil pronto da Luiza (Android: testar no aparelho)
+- [x] Criar a própria carteira (nome + passkey) na web e no Android, como única entrada; "Sair" bloqueia e a tela inicial oferece "Continuar como <nome>" (testar no aparelho com o APK mais recente)
 
 ## Falta você
 

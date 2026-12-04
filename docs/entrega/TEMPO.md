@@ -27,4 +27,4 @@ $env:LINA_TEST_URL = "https://linahacklabd8.vercel.app"; $env:LINA_CHAIN_MODE = 
 node scripts/measure-time.mjs
 ```
 
-Para o vídeo, cronometre também com a tela do celular: comece ao tocar em "Entrar como Luiza Moya" e pare quando o recibo aparecer.
+Para o vídeo, cronometre também com a tela do celular: comece ao tocar em "Criar carteira e chave" (ou em "Continuar como <nome>") e pare quando o recibo aparecer.
