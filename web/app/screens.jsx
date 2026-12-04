@@ -6,6 +6,8 @@ import waveTwo from "../public/lina-wave/lina-wave-02.png";
 import waveThree from "../public/lina-wave/lina-wave-03.png";
 import { ORDER_STATE, MAX_QUANTITY, MIN_QUANTITY, SHARE_PRICE_USD, SHARE_REDEMPTION_VALUE_BRL, USD_BRL_RATE } from "../lib/orders.mjs";
 import { formatBrl, formatUsd, purchaseValue, redemptionValue, sharesLabel } from "./format";
+import { motion, useReducedMotion } from "motion/react";
+import { CountUp, PixStepper, SPRING } from "./motion-parts";
 
 const WAVE_FRAMES = [waveOne, waveTwo, waveThree];
 const WAVE_SEQUENCE = [0, 1, 2, 1];
@@ -43,7 +45,7 @@ export function VoiceButton({ state = "idle", onClick }) {
  * First screen. With no saved wallet it offers wallet creation; when this device already holds one it
  * offers to continue as that person, or to replace it with a new wallet.
  */
-export function Welcome({ busy, savedName, onCreate, onContinue }) {
+export function Welcome({ busy, savedName, error, onDemo, onCreate, onContinue }) {
   const [waveFrame, setWaveFrame] = useState(0);
   const [framesReady, setFramesReady] = useState(false);
   useEffect(() => {
@@ -66,20 +68,24 @@ export function Welcome({ busy, savedName, onCreate, onContinue }) {
     <div className="welcome-art"><Image className="mascot" src={WAVE_FRAMES[WAVE_SEQUENCE[waveFrame]]} alt="" priority /></div>
     <h1>{savedName ? `Olá, ${savedName}` : "Bem-vindo à Lina"}</h1>
     <p>{savedName ? "Sua carteira está salva neste aparelho." : "Compre cotas do Tesouro dos EUA com Pix, sem senha nem frase secreta."}</p>
+    {error && <p role="alert" className="welcome-error">{error}</p>}
     <div className="profile-choice" role="group" aria-label="Começar">
-      {savedName
-        ? <>
-          <Button variant="login-option" voiceAction="continue-wallet" disabled={busy} onClick={onContinue}>Continuar como {savedName}</Button>
-          <Button variant="login-option create-option" disabled={busy} onClick={onCreate}>Criar outra carteira</Button>
-        </>
-        : <Button variant="login-option" voiceAction="create-wallet" disabled={busy} onClick={onCreate}>Criar minha carteira</Button>}
+      {savedName && <Button variant="login-option" voiceAction="continue-wallet" disabled={busy} onClick={onContinue}>Continuar como {savedName}</Button>}
+      <Button variant={`login-option demo-option${savedName ? " create-option" : ""}`} disabled={busy} onClick={() => onDemo("luiza")}>
+        <span className="option-title">Entrar como Luiza</span>
+        <span className="option-note">Demonstração pronta · sem cadastro</span>
+      </Button>
+      <Button variant="login-option create-option" disabled={busy} onClick={() => onDemo("guardian")}>Entrar como pessoa de confiança</Button>
+      <Button variant="login-option text-option" voiceAction="create-wallet" disabled={busy} onClick={onCreate}>{savedName ? "Criar outra carteira" : "Criar minha carteira"}</Button>
     </div>
   </>;
 }
 
 /** First step for a new person: a name, then the device creates the passkey that protects the wallet. */
-export function CreateWallet({ busy, error, name, replacingName, onNameChange, onBack, onCreate }) {
+export function CreateWallet({ busy, error, name, replacingName, onNameChange, onBack, onCreate, onDemo }) {
   const valid = /^\p{L}[\p{L} '.-]{1,23}$/u.test(name.trim());
+  const [supported, setSupported] = useState(true);
+  useEffect(() => { setSupported(Boolean(window.PublicKeyCredential)); }, []);
   return <form className="create-wallet" onSubmit={event => { event.preventDefault(); if (valid && !busy) onCreate(name.trim()); }}>
     <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
     <h1>Vamos criar sua carteira</h1>
@@ -88,8 +94,10 @@ export function CreateWallet({ busy, error, name, replacingName, onNameChange, o
     <label htmlFor="wallet-name">Seu nome</label>
     <input id="wallet-name" name="name" autoComplete="given-name" autoFocus maxLength={24} value={name} disabled={busy}
       onChange={event => onNameChange(event.target.value)} placeholder="Ex.: Ana" />
+    {!supported && <p className="create-note" role="note">Este navegador não confirma com digital, rosto ou PIN. Para conhecer a Lina agora, use a demonstração pronta.</p>}
     {error && <p role="alert" className="create-error">{error}</p>}
-    <Button variant="login-option create-submit" type="submit" disabled={busy || !valid}>Criar carteira e chave</Button>
+    {(error || !supported) && onDemo && <Button variant="login-option create-option" disabled={busy} onClick={onDemo}>Entrar como Luiza (demonstração)</Button>}
+    <Button variant="login-option create-submit" type="submit" disabled={busy || !valid || !supported}>Criar carteira e chave</Button>
     <Button variant="login-option create-option" disabled={busy} onClick={onBack}>Voltar</Button>
   </form>;
 }
@@ -130,9 +138,10 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
 
   return <>
     <h1 className="wallet-greeting">Olá, {profile?.id === "guardian" ? "pessoa de confiança" : (profile?.displayName ?? "Luiza").split(" ")[0]}</h1>
-    <section className="balance"><span>Saldo de cotas</span><strong>{sharesLabel(balance)}</strong></section>
+    {wallet.demoProfile && <p className="demo-badge"><span aria-hidden="true" />Perfil de demonstração · dados fictícios</p>}
+    <section className="balance"><span>Saldo de cotas</span><strong><CountUp value={balance} profileKey={profile?.id} /></strong></section>
     {canUseDemoActions && <section className="daily-limit"><span>Limite diário: {sharesLabel(dailyLimit?.remaining ?? 5)} · renova à meia-noite de Brasília</span></section>}
-    {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>Suas cotas ficam na Sepolia</strong><dl className="wallet-facts"><div><dt>Rede</dt><dd>Ethereum Sepolia (teste)</dd></div><div><dt>Na rede</dt><dd>Compra, transferência e resgate</dd></div><div><dt>Simulado</dt><dd>Pix e login</dd></div></dl>{wallet.chainAddress && <p><a href={`https://sepolia.etherscan.io/address/${wallet.chainAddress}`} target="_blank" rel="noreferrer">Ver carteira on-chain</a></p>}</section>}
+    {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>Suas cotas ficam num registro público</strong><dl className="wallet-facts"><div><dt>Registro</dt><dd>Público, em ambiente de teste</dd></div><div><dt>No registro</dt><dd>Compra, transferência e resgate</dd></div><div><dt>Taxa de rede</dt><dd>Paga pela Lina</dd></div><div><dt>Simulado</dt><dd>Pix e login</dd></div></dl>{wallet.chainAddress && <p><a href={`https://sepolia.etherscan.io/address/${wallet.chainAddress}`} target="_blank" rel="noreferrer">Conferir registro da carteira</a></p>}</section>}
     {wallet.chainMode === "invalid" && <section className="card notice"><strong>Rede indisponível</strong><p>Corrija a configuração para comprar, resgatar, transferir ou recuperar a conta.</p></section>}
     {balance > 0 && <section className="wallet-content">
       <h2>Seus investimentos</h2>
@@ -205,7 +214,7 @@ function RecoveryDelay({ recovery, busy, onCancel, onComplete }) {
     </>;
 }
 
-export function Offer({ quantity, chainMode = "simulation", busy, onQuantityChange, onCreateOrder }) {
+export function Offer({ quantity, chainMode = "simulation", busy, demo, onQuantityChange, onCreateOrder }) {
   return <>
     <h1>Cotas Tesouro EUA</h1><p className="intro">Cada cota representa uma parte de uma carteira de títulos dos EUA.</p>
     <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>{purchaseValue(1)} por cota nesta cotação</p>
@@ -219,7 +228,9 @@ export function Offer({ quantity, chainMode = "simulation", busy, onQuantityChan
       <Detail label="Câmbio">US$ 1 = {formatBrl(USD_BRL_RATE)}</Detail>
       <Detail label="Preço por cota">{formatUsd(SHARE_PRICE_USD)}</Detail>
       <Detail label="Taxas">{formatBrl(0)}</Detail>
+      <Detail label="Taxa de rede">Paga pela Lina</Detail>
     </details>
+    {demo && <p className="simulation-label">Ao gerar o Pix, você confirma com a digital simulada da demonstração.</p>}
     {chainMode === "invalid" && <section className="card notice"><strong>Compra indisponível</strong><p>Corrija a configuração da rede para gerar um Pix.</p></section>}
     <footer>
       <div className="purchase-total">Total a pagar<strong>{purchaseValue(quantity)}</strong></div>
@@ -261,14 +272,15 @@ function PixCode({ code, value }) {
   </section>;
 }
 
-export function Pix({ order, orderCode, busy, onViewWallet, onPay }) {
+export function Pix({ order, orderCode, busy, onViewWallet, onOpenBank }) {
   return <>
     <h1>Pague com Pix</h1>
+    <PixStepper stage={0} />
     {order.pixCode && <PixCode code={order.pixCode} value={purchaseValue(order.quantity)} />}
     <Detail label="Pedido">{orderCode}</Detail>
     <Detail label="Situação">Aguardando pagamento</Detail>
     <footer>
-      <Button voiceAction="confirm-pix" disabled={busy} onClick={onPay}>Confirmar Pix de demonstração</Button>
+      <Button voiceAction="confirm-pix" disabled={busy} onClick={onOpenBank}>Pagar no app do banco</Button>
       <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Ver pedido na carteira</Button>
     </footer>
   </>;
@@ -276,9 +288,10 @@ export function Pix({ order, orderCode, busy, onViewWallet, onPay }) {
 
 export function Processing({ order, chainMode = "simulation", busy, onViewWallet, onCheckRegistration }) {
   return <>
-    <h1>Pix recebido</h1><p className="intro">{chainMode === "invalid" ? "Pedido salvo. O registro volta quando a rede estiver disponível." : "Consulte o registro para continuar este pedido."}</p>
-    <section className="card order-status" role="status" aria-live="polite">
-      <div><strong>Pagamento</strong><span>Confirmado</span></div>
+    <h1>Pix recebido</h1><p className="intro">{chainMode === "invalid" ? "Pedido salvo. O registro volta quando a rede estiver disponível." : "Seu pagamento chegou. Agora consulte o registro para receber as cotas."}</p>
+    <PixStepper stage={1} />
+    <section className="card order-status">
+      <div><strong>Pagamento</strong><span>Confirmado · {purchaseValue(order.quantity)}</span></div>
       <div><strong>Registro das cotas</strong><span>{chainMode === "invalid" ? "Indisponível" : "Aguardando consulta"}</span></div>
     </section>
     {chainMode !== "invalid" && <p>Se falhar, tente de novo. O pedido será retomado sem novo Pix.</p>}
@@ -291,17 +304,29 @@ export function Processing({ order, chainMode = "simulation", busy, onViewWallet
 
 export function Receipt({ order, orderCode, busy, onViewWallet }) {
   const transactionUrl = order.chainTxHash ? `https://sepolia.etherscan.io/tx/${order.chainTxHash}` : null;
+  const reduce = useReducedMotion();
   return <>
     <h1 className="heading-alone">Você recebeu {sharesLabel(order.quantity)}</h1>
-    <Detail label="Pedido">{orderCode}</Detail>
-    <Detail label="Você pagou">{purchaseValue(order.quantity)}</Detail>
-    <Detail label="Investimento">Cotas Tesouro EUA</Detail>
-    {transactionUrl && <p className="chain-receipt">Compra registrada na Sepolia. <a href={transactionUrl} target="_blank" rel="noreferrer">Ver transação</a></p>}
+    <PixStepper stage={2} />
+    <div className="receipt-slot">
+      <motion.section className="receipt-paper" aria-label="Recibo da compra"
+        initial={reduce ? false : { y: "-104%", opacity: 0.4 }} animate={{ y: 0, opacity: 1 }} transition={{ ...SPRING, stiffness: 90, damping: 17, delay: 0.35 }}>
+        <span className="receipt-check" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><motion.path d="M5 12.5l4.2 4.2L19 7" initial={reduce ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.9 }} /></svg>
+        </span>
+        <strong className="receipt-heading">Recibo da compra</strong>
+        <Detail label="Pedido">{orderCode}</Detail>
+        <Detail label="Você pagou">{purchaseValue(order.quantity)}</Detail>
+        <Detail label="Investimento">Cotas Tesouro EUA</Detail>
+        <Detail label="Taxa de rede">Paga pela Lina</Detail>
+        {transactionUrl && <p className="chain-receipt">Compra anotada no registro público. <a href={transactionUrl} target="_blank" rel="noreferrer">Conferir registro</a></p>}
+      </motion.section>
+    </div>
     <footer><Button disabled={busy} onClick={onViewWallet}>Ver minhas cotas</Button></footer>
   </>;
 }
 
-export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMode = "simulation", busy, onQuantityChange, onAuthorize }) {
+export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMode = "simulation", busy, demo, onQuantityChange, onAuthorize }) {
   return <>
     <h1>Revise seu resgate</h1><p className="intro">Confira cotas, valor estimado e destino Pix.</p>
     <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>Você tem {sharesLabel(balance)} · limite de hoje: {sharesLabel(dailyLimit?.remaining ?? 5)}</p>
@@ -318,14 +343,15 @@ export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMod
     {dailyLimit?.remaining === 0 && <p className="limit-exhausted">Limite diário atingido; renova à meia-noite.</p>}
     <Detail label="Prazo">Até 1 dia útil</Detail>
     <section className="card mint notice"><strong>Estimativa variável</strong><p>Câmbio e preço da cota podem mudar até o resgate.</p></section>
-    {chainMode === "sepolia" && <section className="card notice"><strong>Pix simulado, cotas queimadas de verdade</strong><p>O Pix não será enviado. As cotas resgatadas são queimadas na Sepolia e o comprovante traz a transação.</p></section>}
+    {chainMode === "sepolia" && <section className="card notice"><strong>Pix simulado, baixa das cotas real</strong><p>O Pix não será enviado. As cotas resgatadas recebem baixa no registro público e o comprovante traz o link para conferir.</p></section>}
     {chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     {chainMode === "simulation" && <p className="simulation-label">Demonstração: Pix não enviado.</p>}
+    {demo && <p className="simulation-label">Ao confirmar, a digital é simulada e a Lina assina por este perfil de demonstração.</p>}
     <footer><Button voiceAction="authorize-redemption" disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Confirmar resgate de {sharesLabel(quantity)}</Button></footer>
   </>;
 }
 
-export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = "simulation", busy, onQuantityChange, onAuthorize }) {
+export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = "simulation", busy, demo, onQuantityChange, onAuthorize }) {
   const remaining = Math.max(0, (dailyLimit?.remaining ?? 5) - quantity);
   return <>
     <h1>Revise a transferência</h1><p className="intro">Confira a quantidade e o destino antes de autorizar.</p>
@@ -339,8 +365,9 @@ export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = 
     <Detail label="Valor equivalente (estimado)">{redemptionValue(quantity)}</Detail>
     <Detail label="Carteira de destino">{receiver}</Detail>
     <Detail label="Limite restante depois">{sharesLabel(remaining)}</Detail>
-    {chainMode !== "invalid" && <section className="card mint notice"><strong>{chainMode === "sepolia" ? "Transferência na Sepolia" : "Transferência simulada"}</strong><p>{chainMode === "sepolia" ? "As cotas vão para a carteira on-chain de destino e o comprovante traz a transação. O contrato aplica o limite diário." : "A carteira de destino atualiza na hora. Nenhum ativo real é movimentado."}</p></section>}
+    {chainMode !== "invalid" && <section className="card mint notice"><strong>{chainMode === "sepolia" ? "Transferência no registro público" : "Transferência simulada"}</strong><p>{chainMode === "sepolia" ? "As cotas vão para a carteira de destino no registro público, com link para conferir. O limite diário também vale lá." : "A carteira de destino atualiza na hora. Nenhum ativo real é movimentado."}</p></section>}
     {chainMode === "invalid" && <section className="card notice"><strong>Transferência indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
+    {demo && <p className="simulation-label">Ao confirmar, a digital é simulada e a Lina assina por este perfil de demonstração.</p>}
     <footer><Button voiceAction="authorize-transfer" disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Transferir {sharesLabel(quantity)}</Button></footer>
   </>;
 }
@@ -348,22 +375,22 @@ export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = 
 export function Transferred({ quantity, receiver, chainMode = "simulation", txHash, busy, onViewWallet }) {
   const destination = receiver === "Pessoa de confiança" ? "a pessoa de confiança" : receiver;
   return <><h1>Transferência concluída</h1><p className="intro" role="status" aria-live="polite">{sharesLabel(quantity)} transferidas para a carteira de {destination}.</p>
-    <Detail label="Situação">{chainMode === "sepolia" ? "Registrada na Sepolia" : "Registrada na demonstração"}</Detail>
-    {chainMode === "sepolia" && txHash && <p className="chain-receipt">Transferência registrada na Sepolia. <a href={`https://sepolia.etherscan.io/tx/${txHash}`} target="_blank" rel="noreferrer">Ver transação</a></p>}
+    <Detail label="Situação">{chainMode === "sepolia" ? "Anotada no registro público" : "Registrada na demonstração"}</Detail>
+    {chainMode === "sepolia" && txHash && <p className="chain-receipt">Transferência anotada no registro público. <a href={`https://sepolia.etherscan.io/tx/${txHash}`} target="_blank" rel="noreferrer">Conferir registro</a></p>}
     <footer><Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button></footer></>;
 }
 
 const SAGA_COPY = Object.freeze({
   locked: ["Cotas reservadas", "Pedido aguardando conferência."],
   verified: ["Pedido conferido", "Quantidade, valor e destino validados."],
-  burning: ["Queimando cotas", "Registrando a queima na Sepolia. Consulte novamente para continuar o mesmo pedido."],
+  burning: ["Dando baixa nas cotas", "Anotando a baixa das cotas no registro público. Consulte novamente para continuar o mesmo pedido."],
   pix_credited: ["Pagamento registrado", "Pix registrado; cotas aguardam finalização."],
   finalized: ["Resgate concluído", "Cotas finalizadas; pagamento simulado registrado."],
   cancelled: ["Resgate cancelado", "Cotas devolvidas antes da liberação do Pix."],
   failed: ["Resgate não concluído", "Falha na operação; cotas devolvidas."],
 });
 
-export function RedemptionProgress({ redemption, chainMode = "simulation", busy, onAdvance, onCancel, onViewWallet }) {
+export function RedemptionProgress({ redemption, chainMode = "simulation", busy, onAdvance, onCancel, onViewWallet, onOpenBank }) {
   const [title, description] = SAGA_COPY[redemption.state] || ["Resgate em andamento", "Consulte novamente para continuar o mesmo pedido."];
   const stages = [
     { label: ["cancelled", "failed"].includes(redemption.state) ? "Cotas devolvidas" : "Cotas reservadas", done: true, current: false },
@@ -372,7 +399,8 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
     { label: "Cotas finalizadas", done: redemption.state === "finalized", current: redemption.state === "pix_credited" },
   ];
   const burnsOnChain = chainMode === "sepolia";
-  const next = { locked: "Conferir pedido", verified: burnsOnChain ? "Queimar cotas e liberar Pix simulado" : "Liberar Pix simulado", burning: "Continuar queima das cotas", pix_credited: "Finalizar cotas" }[redemption.state];
+  const next = { locked: "Conferir pedido", verified: burnsOnChain ? "Dar baixa nas cotas e liberar Pix simulado" : "Liberar Pix simulado", burning: "Continuar baixa das cotas", pix_credited: "Finalizar cotas" }[redemption.state];
+  const paidOut = ["pix_credited", "finalized"].includes(redemption.state);
   const burnUrl = redemption.burnTxHash ? `https://sepolia.etherscan.io/tx/${redemption.burnTxHash}` : null;
   const cancellable = ["locked", "verified"].includes(redemption.state);
   return <>
@@ -386,11 +414,12 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
     <Detail label="Valor estimado">{formatBrl((redemption.valueBrl ?? redemption.quantity * SHARE_REDEMPTION_VALUE_BRL * 100) / 100)}</Detail>
     <Detail label="Destino">{redemption.pixDestination || "Luiza Moya ••42"}</Detail>
     {chainMode === "sepolia"
-      ? <p className="simulation-label">Pix simulado e não enviado. As cotas são queimadas na Sepolia.{burnUrl && <> <a href={burnUrl} target="_blank" rel="noreferrer">Ver queima na Sepolia</a></>}</p>
+      ? <p className="simulation-label">Pix simulado e não enviado. As cotas recebem baixa no registro público.{burnUrl && <> <a href={burnUrl} target="_blank" rel="noreferrer">Conferir registro</a></>}</p>
       : <p className="simulation-label">Etapas simuladas.</p>}
     {next && chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     <footer>
       {next && <Button voiceAction="continue-redemption" disabled={busy || chainMode === "invalid"} onClick={onAdvance}>{next}</Button>}
+      {paidOut && onOpenBank && <Button variant="secondary" disabled={busy} onClick={onOpenBank}>Ver Pix no app do banco</Button>}
       {next && <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Continuar depois</Button>}
       {cancellable && chainMode !== "invalid" && <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancelar e devolver</Button>}
       {!next && <Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button>}

@@ -49,7 +49,7 @@ const invalidChainConfigurationError = () => {
 const simulationOnlyOperationError = () => {
   const invalidConfiguration = invalidChainConfigurationError();
   if (invalidConfiguration) return invalidConfiguration;
-  return sepoliaEnabled() ? { ok: false, status: 503, error: "Esta operação ainda não está disponível na Sepolia." } : null;
+  return sepoliaEnabled() ? { ok: false, status: 503, error: "Esta operação ainda não está disponível no registro público." } : null;
 };
 
 /** A Pix code is only offered while the order waits for payment. */
@@ -168,7 +168,7 @@ export async function createOrder(sessionId, quantity, requestedIdentity) {
   try { useSepolia = sepoliaEnabled(); } catch {
     return { ok: false, status: 503, error: "Configuração da rede inválida. Consulte o suporte." };
   }
-  if (useSepolia && identityId !== "luiza") return { ok: false, status: 503, error: "Compras na Sepolia estão disponíveis só para Luiza." };
+  if (useSepolia && identityId !== "luiza") return { ok: false, status: 503, error: "Nesta demonstração, as compras estão disponíveis só para Luiza." };
   const lockToken = useSepolia ? await acquireIssuerLock(sql) : null;
   if (useSepolia && !lockToken) return { ok: false, status: 503, error: "Outra compra está sendo registrada. Tente novamente." };
   try {
@@ -177,7 +177,7 @@ export async function createOrder(sessionId, quantity, requestedIdentity) {
       try { remainingSupply = await getSepoliaRemainingSupply(); } catch (error) {
         const detail = String(error?.shortMessage ?? error?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 200);
         console.error("Lina Sepolia supply check failed", { name: error?.name || "Error", detail });
-        return { ok: false, status: 503, error: "Não foi possível consultar a Sepolia. Tente novamente." };
+        return { ok: false, status: 503, error: "Não foi possível consultar o registro público. Tente novamente." };
       }
       const [reserved] = await sql`SELECT coalesce(sum(quantity), 0)::bigint AS quantity FROM lina_demo_orders
         WHERE (state = ${ORDER_STATE.PIX_RECEIVED}
@@ -375,11 +375,11 @@ async function burnRedemption(sql, sessionId, redemptionId, identityId, quantity
     if (error?.code === "CHAIN_INSUFFICIENT_SHARES" || error?.code === "CHAIN_DAILY_LIMIT") {
       await sql`UPDATE lina_demo_redemptions SET state = 'failed', updated_at = now()
         WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'burning' AND burn_tx_hash IS NULL`;
-      return { ok: false, status: 409, error: "A carteira on-chain não tem cotas ou limite para esta queima. Suas cotas voltaram para a carteira." };
+      return { ok: false, status: 409, error: "O registro público não tem cotas ou limite para esta baixa. Suas cotas voltaram para a carteira." };
     }
     const detail = String(error?.shortMessage ?? error?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 200);
     console.error("Lina Sepolia burn failed", { name: error?.name || "Error", code: typeof error?.code === "string" ? error.code.slice(0, 80) : "UNCLASSIFIED", detail });
-    return { ok: false, status: 503, error: "Queima em andamento ou pendente. Consulte este resgate novamente; ele continua o mesmo pedido." };
+    return { ok: false, status: 503, error: "Baixa das cotas em andamento ou pendente. Consulte este resgate novamente; ele continua o mesmo pedido." };
   } finally {
     await releaseIssuerLock(sql, lockToken);
   }
@@ -466,7 +466,7 @@ async function settleTransfer(sql, sessionId, transferId, identityId, toIdentity
     if (error?.code === "CHAIN_INSUFFICIENT_SHARES" || error?.code === "CHAIN_DAILY_LIMIT") {
       await sql`UPDATE lina_demo_transfers SET state = 'cancelled'
         WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'pending' AND chain_tx_hash IS NULL`;
-      return { ok: false, status: 409, error: "A carteira on-chain não tem cotas ou limite para esta transferência. Suas cotas continuam na carteira." };
+      return { ok: false, status: 409, error: "O registro público não tem cotas ou limite para esta transferência. Suas cotas continuam na carteira." };
     }
     const detail = String(error?.shortMessage ?? error?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 200);
     console.error("Lina Sepolia transfer failed", { name: error?.name || "Error", code: typeof error?.code === "string" ? error.code.slice(0, 80) : "UNCLASSIFIED", detail });
