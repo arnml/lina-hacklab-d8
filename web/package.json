@@ -11,7 +11,7 @@
     "voice:generate": "node scripts/generate-voice-audio.mjs",
     "chain:compile": "node scripts/compile-contract.mjs",
     "chain:deploy": "npm run chain:compile && node scripts/deploy-contract.mjs",
-    "test:e2e": "node scripts/verify.mjs"
+    "test:e2e": "node scripts/verify.mjs && node scripts/verify-abandon.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.14.13",
