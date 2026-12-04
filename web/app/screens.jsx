@@ -107,7 +107,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
     <h1 className="wallet-greeting">Olá, {profile?.id === "guardian" ? "pessoa de confiança" : "Luiza"}</h1>
     <section className="balance"><span>Saldo de cotas</span><strong>{sharesLabel(balance)}</strong></section>
     {canUseDemoActions && <section className="daily-limit"><span>Limite diário: {sharesLabel(dailyLimit?.remaining ?? 5)} · renova à meia-noite de Brasília</span></section>}
-    {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>{profile?.id === "luiza" ? "Compra registrada na Sepolia" : "Saídas simuladas"}</strong><p>Resgates e transferências não movem tokens nem enviam Pix.</p></section>}
+    {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>Suas cotas ficam na Sepolia</strong><p>Compra, transferência e resgate são registrados na rede de teste; o Pix é simulado.{wallet.chainAddress && <> <a href={`https://sepolia.etherscan.io/address/${wallet.chainAddress}`} target="_blank" rel="noreferrer">Ver carteira on-chain</a></>}</p></section>}
     {wallet.chainMode === "invalid" && <section className="card notice"><strong>Rede indisponível</strong><p>Corrija a configuração para comprar, resgatar, transferir ou recuperar a conta.</p></section>}
     {balance > 0 && <section className="wallet-content">
       <h2>Seus investimentos</h2>
@@ -314,17 +314,17 @@ export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = 
     <Detail label="Valor equivalente (estimado)">{redemptionValue(quantity)}</Detail>
     <Detail label="Carteira de destino">{receiver}</Detail>
     <Detail label="Limite restante depois">{sharesLabel(remaining)}</Detail>
-    {chainMode !== "invalid" && <section className="card mint notice"><strong>Transferência simulada</strong><p>A carteira de destino atualiza na hora. {chainMode === "sepolia" ? "Os tokens na Sepolia não mudam." : "Nenhum ativo real é movimentado."}</p></section>}
+    {chainMode !== "invalid" && <section className="card mint notice"><strong>{chainMode === "sepolia" ? "Transferência na Sepolia" : "Transferência simulada"}</strong><p>{chainMode === "sepolia" ? "As cotas vão para a carteira on-chain de destino e o comprovante traz a transação. O contrato aplica o limite diário." : "A carteira de destino atualiza na hora. Nenhum ativo real é movimentado."}</p></section>}
     {chainMode === "invalid" && <section className="card notice"><strong>Transferência indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     <footer><Button voiceAction="authorize-transfer" disabled={busy || chainMode === "invalid" || quantity < MIN_QUANTITY || quantity > balance || quantity > (dailyLimit?.remaining ?? 5)} onClick={onAuthorize}>Transferir {sharesLabel(quantity)}</Button></footer>
   </>;
 }
 
-export function Transferred({ quantity, receiver, chainMode = "simulation", busy, onViewWallet }) {
+export function Transferred({ quantity, receiver, chainMode = "simulation", txHash, busy, onViewWallet }) {
   const destination = receiver === "Pessoa de confiança" ? "a pessoa de confiança" : receiver;
   return <><h1>Transferência concluída</h1><p className="intro" role="status" aria-live="polite">{sharesLabel(quantity)} transferidas para a carteira de {destination}.</p>
-    <Detail label="Situação">Registrada na demonstração</Detail>
-    {chainMode === "sepolia" && <section className="card notice"><strong>Simulada</strong><p>O saldo da demonstração mudou; os tokens na Sepolia continuam na origem.</p></section>}
+    <Detail label="Situação">{chainMode === "sepolia" ? "Registrada na Sepolia" : "Registrada na demonstração"}</Detail>
+    {chainMode === "sepolia" && txHash && <p className="chain-receipt">Transferência registrada na Sepolia. <a href={`https://sepolia.etherscan.io/tx/${txHash}`} target="_blank" rel="noreferrer">Ver transação</a></p>}
     <footer><Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button></footer></>;
 }
 

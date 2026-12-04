@@ -16,7 +16,7 @@ Há dois perfis prontos para a demonstração: Luiza Moya e sua pessoa de confia
 
 - **Escolha:** Luiza informa quantas cotas quer comprar e a Lina cria um pedido, inicialmente aguardando o Pix.
 - **Pagamento:** ela confirma o Pix simulado; o pedido passa para “Pix recebido”. Sem essa confirmação, nenhuma emissão é solicitada.
-- **Emissão:** Luiza continua o mesmo pedido e a API envia a transação para a Sepolia, onde o contrato ERC-20 emite as cotas para a carteira demonstrativa.
+- **Emissão:** Luiza continua o mesmo pedido e a API envia a transação para a Sepolia, onde o contrato ERC-20 emite as cotas para a carteira on-chain da Luiza.
 - **Recibo e saldo:** após confirmar a transação, a Lina salva o hash, registra as cotas e mostra o recibo com link para conferência. O saldo só aumenta depois dessa confirmação.
 
 ```mermaid
@@ -38,7 +38,7 @@ sequenceDiagram
     Luiza->>App: Continua o mesmo pedido
     App->>API: Solicita registro das cotas
     API->>Chain: Envia transação com ETH de teste
-    Chain->>Token: Emite cotas para a carteira demo
+    Chain->>Token: Emite cotas para a carteira da Luiza
     Chain-->>API: Confirma recibo e evento
     API->>DB: Salva hash e registra as cotas
     API-->>App: Devolve recibo com link de conferência
@@ -68,7 +68,7 @@ sequenceDiagram
     App->>API: Continua o mesmo resgate
     API->>DB: Marca queima em andamento (burning)
     API->>Chain: Envia redeemOrder com ETH de teste
-    Chain->>Token: Queima as cotas da carteira demo
+    Chain->>Token: Queima as cotas da carteira do perfil
     Chain-->>API: Confirma recibo e evento
     API->>DB: Salva hash da queima
     API->>Pix: Credita o Pix simulado
@@ -79,7 +79,9 @@ sequenceDiagram
 
 - **Sepolia:** a compra de Luiza emite cotas ERC-20 de teste. [Conferir transação](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365).
 - **Sepolia (resgate):** a queima das cotas resgatadas é on-chain, com `redeemOrder`, idempotente por resgate e com link de conferência no comprovante.
-- **Simulação:** Pix de entrada e de saída, transferências entre perfis e recuperação (só no modo de simulação). Nenhum dinheiro real é movimentado. A carteira on-chain é única e compartilhada; os saldos por perfil ficam no Postgres.
+- **Sepolia (transferência):** transferir cotas para a pessoa de confiança move as cotas entre as duas carteiras on-chain com `transferOrder`, idempotente por transferência. O contrato aplica o limite diário de 5 cotas por carteira (dia de Brasília), somando transferências e resgates.
+- **Carteira por perfil:** cada perfil de cada sessão tem o seu próprio endereço na Sepolia, derivado de forma determinística e sem chave privada; só o emissor, dono do contrato, move as cotas, por meio das funções de pedido. O saldo on-chain bate com o saldo mostrado.
+- **Simulação:** Pix de entrada e de saída e recuperação (só no modo de simulação). Nenhum dinheiro real é movimentado.
 - **Variáveis:** o significado de cada variável de ambiente está no [glossário](GLOSSARIO.md).
 - **Android:** PIN do aparelho ou biometria desbloqueia a sessão salva, que volta a ficar bloqueada ao sair do app; ainda não é uma passkey para autorizar transações. O primeiro acesso com perfil demo continua sem autenticação.
 
@@ -89,7 +91,7 @@ sequenceDiagram
 |---|---|---|
 | **Fácil** | Demo sem cadastro, compra com Pix simulado, estados do pedido e recibo; revisão do resgate em português. | Fluxo navegável na web e no Android. |
 | **Médio** | Emissão das cotas como ERC-20 na rede de teste, com recibo conferível. | Compra da Luiza demonstrada na Sepolia; resgate com queima on-chain e comprovante conferível. |
-| **Difícil** | Transferência, limite diário e recuperação por pessoa de confiança aparecem como jornadas simuladas; a saga de resgate já queima as cotas on-chain. | Safe/passkeys, gás patrocinado, contas independentes e transferência on-chain ainda não estão implementados. |
+| **Difícil** | Transferência, limite diário e saga de resgate rodam on-chain, com carteira por perfil, limite imposto pelo contrato e emissor patrocinando o gás; a recuperação por pessoa de confiança segue simulada. | Safe/passkeys, ERC-4337/paymaster, contas independentes e recuperação on-chain ainda não estão implementados. |
 
 Além da compra com emissão verificável, a Lina apresenta jornadas de transferência, limite diário, recuperação por pessoa de confiança e resgate. Veja o que já funciona e os limites da demonstração em [Limitações](LIMITATIONS.md), com contexto no [catálogo oficial D-8, páginas 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22) e no [ADR da conta inteligente e saga de resgate](web/docs/adr/0001-smart-account-and-redemption-saga.md).
 

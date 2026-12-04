@@ -1,13 +1,13 @@
 # Limites da demonstração
 
-A Lina já demonstra uma compra de cotas ERC-20 na Ethereum Sepolia, com recibo verificável. O resgate queima as cotas na Sepolia e credita um Pix simulado depois da queima. As jornadas de transferência, limite diário e recuperação por pessoa de confiança mostram como a experiência pode evoluir; hoje, essas operações são simulações.
+A Lina já demonstra uma compra de cotas ERC-20 na Ethereum Sepolia, com recibo verificável. A transferência entre perfis e o resgate (queima) acontecem na Sepolia, com carteira on-chain por perfil e limite diário imposto pelo contrato; o Pix é simulado e creditado depois da queima. A recuperação por pessoa de confiança mostra como a experiência pode evoluir; hoje, é simulação.
 
 ## O que a demo não executa
 
 - **Dinheiro:** o Pix é simulado e não movimenta recursos reais.
-- **Transferências:** percorridas no modo Sepolia como operações simuladas no Postgres. Atualizam o saldo da demonstração, mas não transferem tokens.
-- **Resgates:** a emissão após a compra e a queima no resgate ocorrem on-chain, a partir da carteira única da demonstração, compartilhada entre as sessões; sem cotas nela, o resgate falha e as cotas voltam. O Pix é simulado. O limite conjunto é cinco cotas por perfil/dia, aplicado no servidor, e vale para transferências e resgates.
+- **Custódia:** cada perfil tem um endereço na Sepolia derivado por sessão, sem chave privada. Quem move as cotas é o emissor (dono do contrato), a pedido da API; o usuário não assina a operação. Isso não é autocustódia.
+- **Transferências e resgates:** a compra, a transferência e a queima ocorrem on-chain. O limite de cinco cotas por perfil/dia é imposto pelo contrato e também conferido pelo servidor, somando transferências e resgates. Sem cotas ou limite na carteira, a operação é recusada e as cotas permanecem ou voltam. O Pix é simulado.
 - **Recuperação:** o perfil da pessoa de confiança faz parte da demonstração; os perfis compartilham a sessão e não são contas autenticadas independentes.
-- **Conta inteligente:** Safe, passkeys para autorizar transações, patrocínio de gás e custódia on-chain por perfil no resgate ainda não estão implementados. A biometria Android desbloqueia a sessão salva no aparelho.
+- **Conta inteligente:** Safe, passkeys para autorizar transações e ERC-4337/paymaster ainda não estão implementados; o gás é pago pela chave do emissor (relayer). A biometria Android desbloqueia a sessão salva no aparelho.
 
 O escopo por nível está no [catálogo oficial D-8, páginas 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22). As decisões para uma conta inteligente e uma saga de resgate estão registradas no [ADR 0001](web/docs/adr/0001-smart-account-and-redemption-saga.md).

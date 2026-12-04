@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { database } from "./db.mjs";
 import { ORDER_STATE, SHARE_PRICE_BRL, SHARE_REDEMPTION_VALUE_BRL, TRANSITIONS } from "./orders.mjs";
 import { buildPixCode } from "./pix.mjs";
-import { burnRedemptionOnSepolia, getSepoliaRemainingSupply, issueOrderOnSepolia, sepoliaEnabled } from "./sepolia.mjs";
+import { burnRedemptionOnSepolia, getSepoliaRemainingSupply, issueOrderOnSepolia, profileWallet, sepoliaEnabled, transferOnSepolia } from "./sepolia.mjs";
 
 export const EMPTY_WALLET = Object.freeze({ signedIn: false, balance: 0, orders: [], redemptions: [], transfers: [] });
 
@@ -98,7 +98,7 @@ export async function getWallet(sessionId, requestedIdentity, { ensureSession = 
     sql`SELECT id, quantity, state, value_brl AS "valueBrl", pix_destination AS "pixDestination", credited_at AS "creditedAt", burn_tx_hash AS "burnTxHash", created_at AS "createdAt"
       FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
       ORDER BY created_at DESC, id`,
-    sql`SELECT id, from_identity AS "fromIdentity", to_identity AS "toIdentity", quantity, created_at AS "createdAt"
+    sql`SELECT id, from_identity AS "fromIdentity", to_identity AS "toIdentity", quantity, chain_tx_hash AS "chainTxHash", created_at AS "createdAt"
       FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND (from_identity = ${identityId} OR to_identity = ${identityId})
         AND state = 'completed'
       ORDER BY created_at DESC, id`,
@@ -111,7 +111,7 @@ export async function getWallet(sessionId, requestedIdentity, { ensureSession = 
         AND state = 'completed')
       - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
         AND state NOT IN ('cancelled', 'failed')) AS balance,
-      (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed'
+      (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state IN ('completed', 'pending')
         AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'))
       + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')
         AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo')) AS daily_spent`,
@@ -125,7 +125,7 @@ export async function getWallet(sessionId, requestedIdentity, { ensureSession = 
   const results = await sql.transaction(queries);
   const [orders, redemptions, transfers, [spend], [recovery]] = results.slice(ensureSession ? 1 : 0);
   const profile = PROFILES[identityId];
-  const wallet = { signedIn: true, profile, chainMode, serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
+  const wallet = { signedIn: true, profile, chainMode, chainAddress: chainMode === "sepolia" ? profileWallet(sessionId, identityId) : null, serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
   return wallet;
 }
 
@@ -222,6 +222,7 @@ export async function registerOrder(sessionId, orderId, requestedIdentity) {
       if (current?.state === ORDER_STATE.REGISTERED) return { ok: true, chainTxHash: current.chainTxHash };
       if (!current || current.state !== ORDER_STATE.PIX_RECEIVED) return { ok: false, status: 409, error: "Etapa ainda indisponível." };
       chainTxHash = await issueOrderOnSepolia(orderId, current.quantity, {
+        recipient: profileWallet(sessionId, identityId),
         existingHash: current.chainTxHash,
         submittedAt: current.chainTxSubmittedAt,
         recoveryCursor: current.chainRecoveryCursor,
@@ -283,9 +284,9 @@ export async function redeemShares(sessionId, redemptionId, quantity, requestedI
       WHERE (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
           AND state = 'registered' AND (${includeAllPurchases} OR chain_tx_hash IS NOT NULL))
           + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND to_identity = ${identityId} AND state = 'completed')
-          - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed')
+          - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state IN ('completed', 'pending'))
           - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')) >= ${quantity}::int
-        AND (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed'
+        AND (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state IN ('completed', 'pending')
               AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'))
           + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')
               AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'))
@@ -319,7 +320,7 @@ async function burnRedemption(sql, sessionId, redemptionId, identityId, quantity
     const [current] = await sql`SELECT state, burn_tx_hash AS "hash", burn_submitted_at AS "submittedAt", burn_recovery_cursor AS "cursor"
       FROM lina_demo_redemptions WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
     if (current?.state !== "burning") return { ok: false, status: 409, error: "O resgate mudou. Consulte novamente." };
-    await burnRedemptionOnSepolia(redemptionId, quantity, {
+    await burnRedemptionOnSepolia(redemptionId, quantity, profileWallet(sessionId, identityId), {
       existingHash: current.hash,
       submittedAt: current.submittedAt,
       recoveryCursor: current.cursor,
@@ -338,10 +339,10 @@ async function burnRedemption(sql, sessionId, redemptionId, identityId, quantity
     });
     return { ok: true };
   } catch (error) {
-    if (error?.code === "CHAIN_INSUFFICIENT_SHARES") {
+    if (error?.code === "CHAIN_INSUFFICIENT_SHARES" || error?.code === "CHAIN_DAILY_LIMIT") {
       await sql`UPDATE lina_demo_redemptions SET state = 'failed', updated_at = now()
         WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'burning' AND burn_tx_hash IS NULL`;
-      return { ok: false, status: 409, error: "A reserva da demonstração não tem cotas para esta queima. Suas cotas voltaram para a carteira." };
+      return { ok: false, status: 409, error: "A carteira on-chain não tem cotas ou limite para esta queima. Suas cotas voltaram para a carteira." };
     }
     const detail = String(error?.shortMessage ?? error?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 200);
     console.error("Lina Sepolia burn failed", { name: error?.name || "Error", code: typeof error?.code === "string" ? error.code.slice(0, 80) : "UNCLASSIFIED", detail });
@@ -402,33 +403,76 @@ export async function cancelRedemption(sessionId, redemptionId, requestedIdentit
   return { ok: false, status: 409, error: "Resgate em andamento ou Pix liberado. Continue o resgate para concluir." };
 }
 
+/** Moves a pending transfer on-chain, then completes it. A retry with the same id resumes the same transfer. */
+async function settleTransfer(sql, sessionId, transferId, identityId, toIdentity, quantity) {
+  const lockToken = await acquireIssuerLock(sql);
+  if (!lockToken) return { ok: false, status: 503, error: "Outra operação na rede está em andamento. Tente novamente." };
+  try {
+    const [row] = await sql`SELECT state, chain_tx_hash AS "hash", chain_tx_submitted_at AS "submittedAt", chain_recovery_cursor AS "cursor"
+      FROM lina_demo_transfers WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId}`;
+    if (row?.state === "completed") return { ok: true };
+    if (row?.state !== "pending") return { ok: false, status: 409, error: "Esta transferência não foi concluída. Volte à carteira e revise de novo." };
+    const hash = await transferOnSepolia(transferId, quantity, profileWallet(sessionId, identityId), profileWallet(sessionId, toIdentity), {
+      existingHash: row.hash,
+      submittedAt: row.submittedAt,
+      recoveryCursor: row.cursor,
+      onBroadcast: async value => {
+        await sql`UPDATE lina_demo_transfers SET chain_tx_hash = ${value}::text,
+            chain_tx_submitted_at = CASE WHEN ${value}::text IS NULL THEN NULL ELSE now() END
+          WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'pending'`;
+      },
+      onRecoveryCursor: async cursor => {
+        await sql`UPDATE lina_demo_transfers SET chain_recovery_cursor = ${cursor.toString()}::bigint
+          WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'pending'`;
+      },
+    });
+    await sql`UPDATE lina_demo_transfers SET state = 'completed', chain_tx_hash = ${hash}::text
+      WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'pending'`;
+    return { ok: true };
+  } catch (error) {
+    if (error?.code === "CHAIN_INSUFFICIENT_SHARES" || error?.code === "CHAIN_DAILY_LIMIT") {
+      await sql`UPDATE lina_demo_transfers SET state = 'cancelled'
+        WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'pending' AND chain_tx_hash IS NULL`;
+      return { ok: false, status: 409, error: "A carteira on-chain não tem cotas ou limite para esta transferência. Suas cotas continuam na carteira." };
+    }
+    const detail = String(error?.shortMessage ?? error?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 200);
+    console.error("Lina Sepolia transfer failed", { name: error?.name || "Error", code: typeof error?.code === "string" ? error.code.slice(0, 80) : "UNCLASSIFIED", detail });
+    return { ok: false, status: 503, error: "Transferência pendente. Toque de novo para continuar a mesma transferência." };
+  } finally {
+    await releaseIssuerLock(sql, lockToken);
+  }
+}
+
 export async function transferShares(sessionId, transferId, quantity, toIdentity, requestedIdentity) {
   const sql = database();
   const modeError = invalidChainConfigurationError();
   if (modeError) return modeError;
-  const includeAllPurchases = !sepoliaEnabled();
+  const useChain = sepoliaEnabled();
+  const includeAllPurchases = !useChain;
   const { identityId } = await demoIdentity(sessionId, requestedIdentity);
   if (!Object.hasOwn(PROFILES, toIdentity) || toIdentity === identityId) return { ok: false, status: 400, error: "Escolha a outra conta de demonstração." };
   const [, inserted] = await sql.transaction([
     sql`SELECT pg_advisory_xact_lock(hashtext(${sessionId}::text || ':' || ${identityId}))`,
-    sql`INSERT INTO lina_demo_transfers (id, session_id, from_identity, to_identity, quantity)
-      SELECT ${transferId}::uuid, ${sessionId}::uuid, ${identityId}, ${toIdentity}, ${quantity}::int
+    sql`INSERT INTO lina_demo_transfers (id, session_id, from_identity, to_identity, quantity, state)
+      SELECT ${transferId}::uuid, ${sessionId}::uuid, ${identityId}, ${toIdentity}, ${quantity}::int, ${useChain ? "pending" : "completed"}
       WHERE (SELECT coalesce(sum(quantity), 0) FROM lina_demo_orders WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId}
           AND state = 'registered' AND (${includeAllPurchases} OR chain_tx_hash IS NOT NULL))
           + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND to_identity = ${identityId} AND state = 'completed')
-          - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed')
+          - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state IN ('completed', 'pending'))
           - (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')) >= ${quantity}::int
-        AND (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'completed'
+        AND (SELECT coalesce(sum(quantity), 0) FROM lina_demo_transfers WHERE session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state IN ('completed', 'pending')
               AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'))
           + (SELECT coalesce(sum(quantity), 0) FROM lina_demo_redemptions WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state NOT IN ('cancelled', 'failed')
               AND created_at >= (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo'))
           + ${quantity}::int <= 5
       ON CONFLICT (id) DO NOTHING RETURNING id`,
   ]);
-  if (inserted.length) return { ok: true };
+  if (inserted.length) return useChain ? settleTransfer(sql, sessionId, transferId, identityId, toIdentity, quantity) : { ok: true };
   const [existing] = await sql`SELECT quantity, to_identity AS "toIdentity" FROM lina_demo_transfers
     WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId}`;
-  if (existing?.quantity === quantity && existing.toIdentity === toIdentity) return { ok: true };
+  if (existing?.quantity === quantity && existing.toIdentity === toIdentity) {
+    return useChain ? settleTransfer(sql, sessionId, transferId, identityId, toIdentity, quantity) : { ok: true };
+  }
   const wallet = await getWallet(sessionId, identityId);
   if (wallet.dailyLimit.remaining < quantity) return { ok: false, status: 429, error: "Limite diário de 5 cotas excedido. Renova à meia-noite de Brasília." };
   return { ok: false, status: 409, error: "Você não tem cotas suficientes para essa transferência." };

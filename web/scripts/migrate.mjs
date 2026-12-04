@@ -70,6 +70,13 @@ await sql`CREATE TABLE IF NOT EXISTS lina_demo_transfers (
 await sql`ALTER TABLE lina_demo_transfers ADD COLUMN IF NOT EXISTS session_id uuid`;
 await sql`UPDATE lina_demo_transfers SET session_id = gen_random_uuid() WHERE session_id IS NULL`;
 await sql`ALTER TABLE lina_demo_transfers ALTER COLUMN session_id SET NOT NULL`;
+// A Sepolia transfer is 'pending' until its on-chain transaction is confirmed. It already holds the
+// sender's balance and daily limit; the receiver is credited only when it becomes 'completed'.
+await sql`ALTER TABLE lina_demo_transfers DROP CONSTRAINT IF EXISTS lina_demo_transfers_state_check`;
+await sql`ALTER TABLE lina_demo_transfers ADD CONSTRAINT lina_demo_transfers_state_check CHECK (state IN ('pending', 'completed', 'cancelled'))`;
+await sql`ALTER TABLE lina_demo_transfers ADD COLUMN IF NOT EXISTS chain_tx_hash text`;
+await sql`ALTER TABLE lina_demo_transfers ADD COLUMN IF NOT EXISTS chain_tx_submitted_at timestamptz`;
+await sql`ALTER TABLE lina_demo_transfers ADD COLUMN IF NOT EXISTS chain_recovery_cursor bigint`;
 await sql`CREATE INDEX IF NOT EXISTS lina_demo_transfers_session_from_idx ON lina_demo_transfers (session_id, from_identity, created_at)`;
 await sql`CREATE INDEX IF NOT EXISTS lina_demo_transfers_session_to_idx ON lina_demo_transfers (session_id, to_identity, created_at)`;
 await sql`CREATE INDEX IF NOT EXISTS lina_demo_transfers_from_day_idx ON lina_demo_transfers (from_identity, created_at)`;

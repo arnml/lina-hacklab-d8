@@ -1,4 +1,4 @@
-import { createPublicClient, createWalletClient, encodeEventTopics, http, isAddress, keccak256, parseEther, parseUnits, stringToHex } from "viem";
+import { createPublicClient, createWalletClient, encodeEventTopics, getAddress, http, isAddress, keccak256, parseEther, parseEventLogs, parseUnits, stringToHex } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { sepolia } from "viem/chains";
 
@@ -10,6 +10,10 @@ const abi = [
   { type: "function", name: "redeemedOrders", stateMutability: "view", inputs: [{ name: "redemptionId", type: "bytes32" }], outputs: [{ type: "bool" }] },
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint256" }] },
   { type: "function", name: "redeemOrder", stateMutability: "nonpayable", inputs: [{ name: "redemptionId", type: "bytes32" }, { name: "holder", type: "address" }, { name: "quantity", type: "uint256" }], outputs: [] },
+  { type: "function", name: "transferredOrders", stateMutability: "view", inputs: [{ name: "transferId", type: "bytes32" }], outputs: [{ type: "bool" }] },
+  { type: "function", name: "dailyOutflowRemaining", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint256" }] },
+  { type: "function", name: "transferOrder", stateMutability: "nonpayable", inputs: [{ name: "transferId", type: "bytes32" }, { name: "from", type: "address" }, { name: "to", type: "address" }, { name: "quantity", type: "uint256" }], outputs: [] },
+  { type: "event", name: "OrderTransferred", anonymous: false, inputs: [{ name: "transferId", type: "bytes32", indexed: true }, { name: "from", type: "address", indexed: true }, { name: "to", type: "address", indexed: true }, { name: "quantity", type: "uint256", indexed: false }] },
   { type: "event", name: "OrderRedeemed", anonymous: false, inputs: [{ name: "redemptionId", type: "bytes32", indexed: true }, { name: "holder", type: "address", indexed: true }, { name: "quantity", type: "uint256", indexed: false }] },
   { type: "event", name: "OrderIssued", anonymous: false, inputs: [{ name: "orderId", type: "bytes32", indexed: true }, { name: "recipient", type: "address", indexed: true }, { name: "quantity", type: "uint256", indexed: false }] },
 ];
@@ -18,11 +22,11 @@ function config() {
   const rpcUrl = process.env.LINA_SEPOLIA_RPC_URL;
   const privateKey = process.env.LINA_ISSUER_PRIVATE_KEY;
   const contractAddress = process.env.LINA_SHARE_CONTRACT_ADDRESS;
-  const recipient = process.env.LINA_DEMO_WALLET_ADDRESS;
+  const recipient = process.env.LINA_DEMO_WALLET_ADDRESS ?? null;
   const deployBlock = process.env.LINA_CONTRACT_DEPLOY_BLOCK;
   const logBlockRange = BigInt(process.env.LINA_RPC_LOG_BLOCK_RANGE ?? "100");
-  if (!rpcUrl || !privateKey || !contractAddress || !recipient || !deployBlock || !/^\d+$/.test(deployBlock) || !isAddress(contractAddress) || !isAddress(recipient)) {
-    throw new Error("Emissão Sepolia indisponível: configure RPC, emissor, contrato, bloco de deploy e carteira demo.");
+  if (!rpcUrl || !privateKey || !contractAddress || !deployBlock || !/^\d+$/.test(deployBlock) || !isAddress(contractAddress)) {
+    throw new Error("Emissão Sepolia indisponível: configure RPC, emissor, contrato e bloco de deploy.");
   }
   if (logBlockRange < 1n || logBlockRange > 5_000n) throw new Error("LINA_RPC_LOG_BLOCK_RANGE deve estar entre 1 e 5000.");
   const account = privateKeyToAccount(privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`);
@@ -103,8 +107,9 @@ async function receiptForHash(client, hash, args) {
 }
 
 /** Mints once per order, saves the broadcast hash, and recovers after a lost response. */
-export async function issueOrderOnSepolia(orderId, quantity, { existingHash, submittedAt, recoveryCursor, onBroadcast, onRecoveryCursor }) {
+export async function issueOrderOnSepolia(orderId, quantity, { recipient, existingHash, submittedAt, recoveryCursor, onBroadcast, onRecoveryCursor }) {
   const client = config();
+  client.recipient = recipient;
   client.recoveryCursor = recoveryCursor === null || recoveryCursor === undefined ? client.fromBlock : BigInt(recoveryCursor);
   const chainId = await client.publicClient.getChainId();
   if (chainId !== sepolia.id) throw new Error(`RPC configurado para a rede ${chainId}, mas a emissão exige Sepolia.`);
@@ -126,7 +131,7 @@ export async function issueOrderOnSepolia(orderId, quantity, { existingHash, sub
         if (!transaction) {
           await onBroadcast(null);
           // The old transaction is absent from the provider and the contract did not record this order.
-          return issueOrderOnSepolia(orderId, quantity, { onBroadcast, onRecoveryCursor });
+          return issueOrderOnSepolia(orderId, quantity, { recipient, onBroadcast, onRecoveryCursor });
         }
       }
       throw error;
@@ -181,94 +186,74 @@ export async function issueOrderOnSepolia(orderId, quantity, { existingHash, sub
   }
 }
 
-const burnEvent = abi.find(item => item.type === "event" && item.name === "OrderRedeemed");
-
-function burnHashFromReceipt(receipt, { contractAddress, redemptionKey, holder, amount }) {
-  if (receipt.status !== "success") throw new Error("A transação de queima foi revertida.");
-  const topic = encodeEventTopics({ abi, eventName: "OrderRedeemed", args: { redemptionId: redemptionKey } })[0];
-  const entry = receipt.logs.find(log => log.address.toLowerCase() === contractAddress.toLowerCase() && log.topics[0] === topic
-    && log.topics[1]?.toLowerCase() === redemptionKey.toLowerCase()
-    && log.topics[2]?.toLowerCase() === `0x${holder.slice(2).toLowerCase().padStart(64, "0")}`
-    && BigInt(log.data) === amount);
-  if (!entry) throw new Error("O recibo não contém o evento de queima esperado.");
-  return receipt.transactionHash;
-}
-
-/** Scans a bounded window for the burn event of a redemption whose hash was lost. */
-async function findBurnLog(client, redemptionKey, holder, amount) {
-  const latest = await client.publicClient.getBlockNumber();
-  const safeHead = latest > 20n ? latest - 20n : latest;
-  let cursor = client.recoveryCursor > client.fromBlock ? client.recoveryCursor : client.fromBlock;
-  if (cursor > safeHead) cursor = client.fromBlock;
-  for (let page = 0; page < 12 && cursor <= safeHead; page++) {
-    const end = cursor + endOfRange(client.logBlockRange, safeHead, cursor) - 1n;
-    const logs = await client.publicClient.getLogs({ address: client.contractAddress, event: burnEvent, args: { redemptionId: redemptionKey }, fromBlock: cursor, toBlock: end });
-    const event = logs.find(log => log.args.holder?.toLowerCase() === holder.toLowerCase() && log.args.quantity === amount);
-    if (event) return { hash: event.transactionHash, nextCursor: cursor };
-    cursor = end + 1n;
-  }
-  return { hash: null, nextCursor: cursor > safeHead ? client.fromBlock : cursor };
-}
-
-async function recoverBurn(client, redemptionKey, holder, amount, onRecoveryCursor) {
-  const result = await findBurnLog(client, redemptionKey, holder, amount);
-  await onRecoveryCursor(result.nextCursor);
-  if (result.hash) {
-    const receipt = await client.publicClient.waitForTransactionReceipt({ hash: result.hash, confirmations: 1, timeout: 45_000 });
-    return burnHashFromReceipt(receipt, { contractAddress: client.contractAddress, redemptionKey, holder, amount });
-  }
-  throw Object.assign(new Error("A recuperação da queima on-chain continua em andamento."), { code: "CHAIN_RECOVERY_PENDING" });
-}
-
-/** Burns `quantity` shares from the demo wallet once per redemption; resumes after a lost response. */
-export async function burnRedemptionOnSepolia(redemptionId, quantity, { existingHash, submittedAt, recoveryCursor, onBroadcast, onRecoveryCursor }) {
+/**
+ * Runs one owner-only, idempotent contract operation (burn or transfer): saves the broadcast hash,
+ * resumes the same operation after a lost response, and checks the event before returning the hash.
+ * `spec.done` is the contract mapping that marks the ID as used.
+ */
+async function runIdempotentOperation(spec, { existingHash, submittedAt, recoveryCursor, onBroadcast, onRecoveryCursor }) {
   const client = config();
   client.recoveryCursor = recoveryCursor === null || recoveryCursor === undefined ? client.fromBlock : BigInt(recoveryCursor);
   const chainId = await client.publicClient.getChainId();
-  if (chainId !== sepolia.id) throw new Error(`RPC configurado para a rede ${chainId}, mas a queima exige Sepolia.`);
-  const redemptionKey = keccak256(stringToHex(`redemption:${redemptionId}`));
-  const amount = parseUnits(String(quantity), 18);
-  const holder = client.recipient;
-  const args = { contractAddress: client.contractAddress, redemptionKey, holder, amount };
-  const confirm = hash => client.publicClient.waitForTransactionReceipt({ hash, confirmations: 1, timeout: 45_000 }).then(receipt => burnHashFromReceipt(receipt, args));
-  const isBurned = () => client.publicClient.readContract({ address: client.contractAddress, abi, functionName: "redeemedOrders", args: [redemptionKey] });
+  if (chainId !== sepolia.id) throw new Error(`RPC configurado para a rede ${chainId}, mas esta operação exige Sepolia.`);
+  const key = keccak256(stringToHex(`${spec.namespace}:${spec.id}`));
+  const writeArgs = spec.writeArgs(key);
+  const eventAbi = abi.find(item => item.type === "event" && item.name === spec.eventName);
+  const isDone = () => client.publicClient.readContract({ address: client.contractAddress, abi, functionName: spec.done, args: [key] });
+  const matches = args => args[spec.idArg]?.toLowerCase() === key.toLowerCase() && spec.matches(args);
+  const hashFromReceipt = receipt => {
+    if (receipt.status !== "success") throw new Error("A transação foi revertida.");
+    const logs = parseEventLogs({ abi, eventName: spec.eventName, logs: receipt.logs.filter(log => log.address.toLowerCase() === client.contractAddress.toLowerCase()) });
+    if (!logs.some(log => matches(log.args))) throw new Error("O recibo não contém o evento esperado.");
+    return receipt.transactionHash;
+  };
+  const confirm = hash => client.publicClient.waitForTransactionReceipt({ hash, confirmations: 1, timeout: 45_000 }).then(hashFromReceipt);
+  const recover = async () => {
+    const latest = await client.publicClient.getBlockNumber();
+    const safeHead = latest > 20n ? latest - 20n : latest;
+    let cursor = client.recoveryCursor > client.fromBlock ? client.recoveryCursor : client.fromBlock;
+    if (cursor > safeHead) cursor = client.fromBlock;
+    let found = null;
+    for (let page = 0; page < 12 && cursor <= safeHead && !found; page++) {
+      const to = cursor + endOfRange(client.logBlockRange, safeHead, cursor) - 1n;
+      const logs = await client.publicClient.getLogs({ address: client.contractAddress, event: eventAbi, args: { [spec.idArg]: key }, fromBlock: cursor, toBlock: to });
+      found = logs.find(log => matches(log.args)) ?? null;
+      if (!found) cursor = to + 1n;
+    }
+    await onRecoveryCursor(found ? cursor : cursor > safeHead ? client.fromBlock : cursor);
+    if (found) return confirm(found.transactionHash);
+    throw Object.assign(new Error("A recuperação on-chain continua em andamento."), { code: "CHAIN_RECOVERY_PENDING" });
+  };
 
   if (existingHash) {
     try {
       return await confirm(existingHash);
     } catch (error) {
       const receipt = await client.publicClient.getTransactionReceipt({ hash: existingHash }).catch(() => null);
-      if (receipt?.status === "success") return burnHashFromReceipt(receipt, args);
-      let dropped = false;
-      if (receipt?.status === "reverted") dropped = true;
-      else if (!receipt && (!submittedAt || Date.now() - new Date(submittedAt).getTime() > 120_000)) {
+      if (receipt?.status === "success") return hashFromReceipt(receipt);
+      let dropped = receipt?.status === "reverted";
+      if (!receipt && (!submittedAt || Date.now() - new Date(submittedAt).getTime() > 120_000)) {
         dropped = !(await client.publicClient.getTransaction({ hash: existingHash }).catch(() => null));
       }
       if (dropped) await onBroadcast(null);
-      const burned = await isBurned().catch(() => false);
-      if (burned) return recoverBurn(client, redemptionKey, holder, amount, onRecoveryCursor);
-      if (dropped) return burnRedemptionOnSepolia(redemptionId, quantity, { onBroadcast, onRecoveryCursor });
+      if (await isDone().catch(() => false)) return recover();
+      if (dropped) return runIdempotentOperation(spec, { onBroadcast, onRecoveryCursor });
       throw error;
     }
   }
 
-  if (await isBurned()) return recoverBurn(client, redemptionKey, holder, amount, onRecoveryCursor);
+  if (await isDone()) return recover();
+  await spec.precheck(client);
 
-  const [ethBalance, shareBalance] = await Promise.all([
+  const [ethBalance, gas, fees] = await Promise.all([
     client.publicClient.getBalance({ address: client.account.address }),
-    client.publicClient.readContract({ address: client.contractAddress, abi, functionName: "balanceOf", args: [holder] }),
-  ]);
-  if (shareBalance < amount) {
-    throw Object.assign(new Error("A carteira da demonstração não tem cotas on-chain suficientes para esta queima."), { code: "CHAIN_INSUFFICIENT_SHARES" });
-  }
-  const [gas, fees] = await Promise.all([
-    client.publicClient.estimateContractGas({ address: client.contractAddress, abi, functionName: "redeemOrder", args: [redemptionKey, holder, amount], account: client.account }),
+    client.publicClient.estimateContractGas({ address: client.contractAddress, abi, functionName: spec.functionName, args: writeArgs, account: client.account }),
     client.publicClient.estimateFeesPerGas(),
   ]);
   const reserve = process.env.LINA_ISSUER_MIN_BALANCE_WEI ? BigInt(process.env.LINA_ISSUER_MIN_BALANCE_WEI) : parseEther("0.002");
   const maxFeePerGas = fees.maxFeePerGas ?? fees.gasPrice;
   if (!maxFeePerGas || ethBalance < reserve + gas * maxFeePerGas) {
-    throw new Error("O emissor está sem ETH de teste suficiente para pagar esta queima e manter a reserva.");
+    throw new Error("O emissor está sem ETH de teste suficiente para pagar esta operação e manter a reserva.");
   }
 
   if (recoveryCursor === null || recoveryCursor === undefined) {
@@ -278,18 +263,57 @@ export async function burnRedemptionOnSepolia(redemptionId, quantity, { existing
 
   let hash;
   try {
-    hash = await client.walletClient.writeContract({ address: client.contractAddress, abi, functionName: "redeemOrder", args: [redemptionKey, holder, amount] });
+    hash = await client.walletClient.writeContract({ address: client.contractAddress, abi, functionName: spec.functionName, args: writeArgs });
     await onBroadcast(hash);
     return await confirm(hash);
   } catch (error) {
     if (hash) {
       const receipt = await client.publicClient.getTransactionReceipt({ hash }).catch(() => null);
-      if (receipt?.status === "success") return burnHashFromReceipt(receipt, args);
+      if (receipt?.status === "success") return hashFromReceipt(receipt);
       if (receipt?.status === "reverted") await onBroadcast(null);
     }
-    if (await isBurned().catch(() => false)) return recoverBurn(client, redemptionKey, holder, amount, onRecoveryCursor);
+    if (await isDone().catch(() => false)) return recover();
     throw error;
   }
+}
+
+const insufficientShares = () => Object.assign(new Error("A carteira on-chain não tem cotas suficientes para esta operação."), { code: "CHAIN_INSUFFICIENT_SHARES" });
+const dailyLimitReached = () => Object.assign(new Error("Limite diário on-chain excedido."), { code: "CHAIN_DAILY_LIMIT" });
+const readFromChain = (client, functionName, args) => client.publicClient.readContract({ address: client.contractAddress, abi, functionName, args });
+
+async function requireBalanceAndLimit(client, account, amount) {
+  if (await readFromChain(client, "balanceOf", [account]) < amount) throw insufficientShares();
+  if (await readFromChain(client, "dailyOutflowRemaining", [account]) < amount) throw dailyLimitReached();
+}
+
+/** Burns `quantity` shares held by `holder`, once per redemption. */
+export function burnRedemptionOnSepolia(redemptionId, quantity, holder, callbacks) {
+  const amount = parseUnits(String(quantity), 18);
+  return runIdempotentOperation({
+    namespace: "redemption", id: redemptionId, functionName: "redeemOrder", done: "redeemedOrders",
+    eventName: "OrderRedeemed", idArg: "redemptionId",
+    writeArgs: key => [key, holder, amount],
+    matches: args => args.holder?.toLowerCase() === holder.toLowerCase() && args.quantity === amount,
+    precheck: client => requireBalanceAndLimit(client, holder, amount),
+  }, callbacks);
+}
+
+/** Moves `quantity` shares between two wallets, once per transfer. The contract enforces the sender's daily limit. */
+export function transferOnSepolia(transferId, quantity, from, to, callbacks) {
+  const amount = parseUnits(String(quantity), 18);
+  return runIdempotentOperation({
+    namespace: "transfer", id: transferId, functionName: "transferOrder", done: "transferredOrders",
+    eventName: "OrderTransferred", idArg: "transferId",
+    writeArgs: key => [key, from, to, amount],
+    matches: args => args.from?.toLowerCase() === from.toLowerCase() && args.to?.toLowerCase() === to.toLowerCase() && args.quantity === amount,
+    precheck: client => requireBalanceAndLimit(client, from, amount),
+  }, callbacks);
+}
+
+/** Every session and profile gets its own on-chain address. It is derived, has no private key,
+ *  and can only be moved by the issuer (the contract owner) through the order functions. */
+export function profileWallet(sessionId, identityId) {
+  return getAddress(`0x${keccak256(stringToHex(`lina:wallet:${sessionId}:${identityId}`)).slice(-40)}`);
 }
 
 export async function getSepoliaRemainingSupply() {
