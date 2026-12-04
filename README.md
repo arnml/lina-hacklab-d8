@@ -15,7 +15,7 @@
 ## O que a demo entrega
 
 - **Compra clara:** Pix aguardando → Pix recebido → cotas registradas, com saldo atualizado só após a emissão e recibo com link da transação.
-- **Falhas sem compra duplicada:** Pix não confirmado não emite; queda de rede retoma o pedido; confirmação repetida emite uma vez.
+- **Falhas sem compra duplicada:** Pix não confirmado não emite; queda de rede retoma o pedido; confirmação repetida emite uma vez. Em “Consultando o registro” dá para fechar o app e voltar depois: o pedido e o hash da transação ficam salvos no servidor, e consultar de novo retoma o mesmo pedido, sem novo Pix e sem nova emissão.
 - **Resgate conferível:** quantidade, estimativa e destino antes da autorização; queima na Sepolia antes do Pix simulado de saída.
 - **Transferência protegida:** cotas entre Luiza e sua pessoa de confiança, com limite contratual de 5 cotas por carteira por dia para transferências e resgates.
 - **Acesso simples:** toque em **Criar minha carteira**, escreva só o nome e o aparelho cria a passkey, sem senha nem frase secreta e sem cadastro. Ao voltar, **Continuar como seu nome** reabre a carteira salva no aparelho. Passkey por operação na web e no Android e ajuda por voz opcional.

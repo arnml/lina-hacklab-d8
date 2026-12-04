@@ -22,7 +22,7 @@ Importe o repositório e configure `web/` como **Root Directory**. Adicione `DAT
 ## Testar a jornada
 
 1. Em uma sessão nova, entre como Luiza Moya, escolha duas cotas do Tesouro dos EUA e gere o Pix. Volte à carteira para ver o pedido aguardando confirmação e abra o mesmo pedido para simular o pagamento.
-2. Com o Pix recebido, confira que o saldo ainda é zero. Consulte o registro para receber as cotas e abrir o recibo da compra. Se a rede cair antes da consulta, restabeleça a conexão e retome o mesmo pedido pela carteira.
+2. Com o Pix recebido, confira que o saldo ainda é zero. Consulte o registro para receber as cotas e abrir o recibo da compra. Se a rede cair antes da consulta, restabeleça a conexão e retome o mesmo pedido pela carteira. O mesmo vale se a pessoa fechar o app em “Consultando o registro” (espera de até 60 s): ao voltar, abra o pedido na carteira e toque em “Consultar registro”; a sessão precisa ainda estar válida. Verificado pela leitura do código; o fechamento no meio da consulta ainda não tem teste automatizado.
 3. Selecione **Resgatar cotas**. É possível resgatar de uma cota até o saldo disponível. Revise a quantidade, o valor estimado e o destino do Pix antes de autorizar. Em um resgate parcial, o restante permanece na carteira. O recibo da compra e o comprovante do resgate ficam disponíveis no histórico. Na demo pública Sepolia, o Pix do resgate é simulado, mas as cotas são queimadas de verdade: o passo “Liberar Pix” só credita o Pix depois da queima, e o comprovante mostra o link da transação.
 
 ## Emissão na Sepolia
