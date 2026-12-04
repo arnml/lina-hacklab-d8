@@ -127,6 +127,7 @@ private val VOICE_ACTIONS = mapOf(
     "transfer_review" to "authorize-transfer",
     "welcome_new" to "create-wallet",
     "welcome_back" to "continue-wallet",
+    "create_wallet" to "create-wallet-submit",
 )
 // Brilho só no trecho do áudio em que o botão é citado (ação, início e fim em ms). Sem entrada aqui, brilha durante todo o áudio.
 private val VOICE_CUES = mapOf(
@@ -612,8 +613,24 @@ class MainActivity : FragmentActivity() {
     private class PageContent(val body: @Composable () -> Unit, val footer: (@Composable () -> Unit)? = null)
 
     @Composable
-    private fun Action(label: String, style: ActionStyle = ActionStyle.Primary, enabled: Boolean = true, voiceAction: String? = null, pressFeedback: Boolean = true, onClick: () -> Unit) =
-        ActionButton(label, enabled = enabled, style = style, busy = busy, voiceHighlighted = enabled && !busy && voiceAction != null && voiceHighlightAction == voiceAction, pressFeedback = pressFeedback, onClick = onClick)
+    private fun Action(
+        label: String,
+        style: ActionStyle = ActionStyle.Primary,
+        enabled: Boolean = true,
+        voiceAction: String? = null,
+        pressFeedback: Boolean = true,
+        highlighted: Boolean = false,
+        onClick: () -> Unit,
+    ) = ActionButton(
+        label,
+        enabled = enabled,
+        style = style,
+        busy = busy,
+        voiceHighlighted = voiceAction != null && voiceHighlightAction == voiceAction,
+        highlighted = highlighted,
+        pressFeedback = pressFeedback,
+        onClick = onClick,
+    )
 
     @Composable
     private fun App() {
@@ -926,11 +943,11 @@ class MainActivity : FragmentActivity() {
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     Spacer(Modifier.height(8.dp))
                 }
-                Action("Criar carteira e chave", ActionStyle.Light, enabled = valid) {
+                Action("Criar carteira e chave", ActionStyle.Light, enabled = valid, voiceAction = "create-wallet-submit", highlighted = valid) {
                     request("signIn", Screen.WALLET, JSONObject().put("profileId", OWNER_PROFILE).put("displayName", walletName.trim()),
                         slow = "Criando sua carteira" to "Confirme com digital, rosto ou PIN para criar a chave da sua carteira.")
                 }
-                Action("Voltar", ActionStyle.Link, pressFeedback = false) { view = Screen.WELCOME }
+                Action("Voltar", ActionStyle.LightOutline, pressFeedback = false) { view = Screen.WELCOME }
             }
             Screen.UNLOCK -> {
                 Action("Desbloquear com digital ou senha", ActionStyle.Light) { unlock() }

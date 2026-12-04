@@ -27,13 +27,14 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,9 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,7 +70,7 @@ val CardTint = Color(0xFFE0F1E8)
 val CardBorder = Color(0xFFD3E1D9)
 val CircleGreen = Color(0xFF1A5348)
 
-enum class ActionStyle { Primary, Outline, Light, Link }
+enum class ActionStyle { Primary, Outline, Light, LightOutline, Link }
 
 @Composable
 fun Heading(value: String, light: Boolean = false) =
@@ -321,53 +325,84 @@ fun PressableButton(
 }
 
 @Composable
-fun ActionButton(label: String, enabled: Boolean, style: ActionStyle = ActionStyle.Primary, busy: Boolean = false, voiceHighlighted: Boolean = false, pressFeedback: Boolean = true, onClick: () -> Unit) {
+fun ActionButton(
+    label: String,
+    enabled: Boolean,
+    style: ActionStyle = ActionStyle.Primary,
+    busy: Boolean = false,
+    voiceHighlighted: Boolean = false,
+    highlighted: Boolean = false,
+    pressFeedback: Boolean = true,
+    onClick: () -> Unit,
+) {
     val (activeContainer, activeContent) = when (style) {
         ActionStyle.Light -> Mint to Dark
         ActionStyle.Outline -> Paper to Green
-        ActionStyle.Link -> Color.Transparent to Mint
+        ActionStyle.LightOutline, ActionStyle.Link -> Color.Transparent to Mint
         ActionStyle.Primary -> Green to Color.White
     }
+    val welcomeButton = style == ActionStyle.Light || style == ActionStyle.LightOutline
+    val radius = if (welcomeButton) 16.dp else 14.dp
+    val shape = RoundedCornerShape(radius)
     // Like the web app, a button keeps its look while a request runs; only unavailable buttons turn pale.
     val looksActive = enabled || busy
-    val container = if (looksActive) activeContainer else if (style == ActionStyle.Link) Color.Transparent else CardTint
-    val content = if (looksActive) activeContent else Muted
-    val highlight = if (voiceHighlighted && enabled && !busy) {
-        if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+    val container = if (looksActive || welcomeButton || style == ActionStyle.Link) activeContainer else CardTint
+    val content = if (looksActive || welcomeButton) activeContent else Muted
+    val highlight = if ((voiceHighlighted || highlighted) && enabled && !busy) {
+        val shineProgress = if (voiceHighlighted && android.animation.ValueAnimator.areAnimatorsEnabled()) {
             val transition = rememberInfiniteTransition(label = "voiceActionShine")
-            val progress by transition.animateFloat(
+            transition.animateFloat(
                 initialValue = -0.8f,
                 targetValue = 1.8f,
                 animationSpec = infiniteRepeatable(tween(1250, easing = LinearEasing)),
                 label = "voiceActionShineProgress",
             )
-            Modifier.drawWithContent {
-                drawContent()
-                val startX = size.width * progress
+        } else null
+        Modifier.drawBehind {
+            val radiusPx = radius.toPx()
+            val strokeWidth = if (shineProgress != null) 3.dp.toPx() else 2.dp.toPx()
+            val outset = strokeWidth / 2 + if (shineProgress != null) 0f else 2.dp.toPx()
+            drawRoundRect(
+                color = if (shineProgress != null) Mint.copy(alpha = 0.65f) else Mint,
+                topLeft = Offset(-outset, -outset),
+                size = Size(size.width + 2 * outset, size.height + 2 * outset),
+                cornerRadius = CornerRadius(radiusPx + outset),
+                style = Stroke(strokeWidth),
+            )
+            shineProgress?.let { progress ->
+                val startX = size.width * progress.value
                 drawRoundRect(
                     brush = Brush.linearGradient(
                         colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.34f), Color.Transparent),
                         start = Offset(startX, 0f),
                         end = Offset(startX + size.width * 0.6f, size.height),
                     ),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+                    cornerRadius = CornerRadius(radiusPx),
                 )
             }
-        } else {
-            Modifier.border(2.dp, Mint, RoundedCornerShape(14.dp))
         }
     } else Modifier
     PressableButton(
         onClick = onClick,
         enabled = enabled && !busy,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 54.dp)
-            .background(container, RoundedCornerShape(14.dp))
-            .then(if (style == ActionStyle.Outline) Modifier.border(1.5.dp, if (looksActive) Green.copy(alpha = .55f) else CardBorder, RoundedCornerShape(14.dp)) else Modifier)
+        modifier = Modifier.fillMaxWidth().padding(vertical = if (welcomeButton) 5.dp else 4.dp)
+            .heightIn(min = if (welcomeButton) 56.dp else 54.dp)
+            .alpha(if (welcomeButton && (!enabled || busy)) .55f else 1f)
+            .background(container, shape)
+            .then(when {
+                welcomeButton -> Modifier.border(1.dp, Mint, shape)
+                style == ActionStyle.Outline -> Modifier.border(1.5.dp, if (looksActive) Green.copy(alpha = .55f) else CardBorder, shape)
+                else -> Modifier
+            })
             .then(highlight),
-        shape = RoundedCornerShape(14.dp),
+        shape = shape,
         pressFeedback = pressFeedback,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = if (welcomeButton) Modifier.padding(horizontal = 16.dp, vertical = 12.dp) else Modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             if (busy && enabled && style == ActionStyle.Primary) Spinner(content, 18.dp)
             Text(label, color = content, fontSize = 16.sp, lineHeight = 19.sp, maxLines = 3, textAlign = TextAlign.Center, fontWeight = FontWeight.Bold)
         }
