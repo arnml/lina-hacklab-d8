@@ -457,7 +457,7 @@ fun QuantityButton(symbol: String, label: String, enabled: Boolean, onClick: () 
 
 /** QR for the demo Pix plus a copy button. The code is built to be unpayable (see web/lib/pix.mjs). */
 @Composable
-fun PixCodeCard(code: String, value: String) {
+fun PixCodeCard(code: String, value: String, onOpenBank: (() -> Unit)? = null) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var copied by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(copied) {
@@ -486,6 +486,9 @@ fun PixCodeCard(code: String, value: String) {
                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Pix copia e cola", code))
                 copied = true
+            }
+            if (onOpenBank != null) {
+                ActionButton("Abrir o Nubank com o código", enabled = true, style = ActionStyle.Outline, onClick = onOpenBank)
             }
         }
     }

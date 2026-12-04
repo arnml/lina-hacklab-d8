@@ -115,7 +115,8 @@ private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", 
 // Purchases, transfers and redemptions are confirmed with the device passkey before they reach the server.
 private val SIGNED_ACTIONS = setOf("create", "transfer", "redeem")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
-private val VOICE_IDS = setOf("wallet_help", "wallet_help_buy", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "create_wallet", "wallet_created", "welcome_new", "welcome_back", "action_required", "fallback", "voice_unavailable")
+private const val NUBANK_PACKAGE = "com.nu.production"
+private val VOICE_IDS =setOf("wallet_help", "wallet_help_buy", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "create_wallet", "wallet_created", "welcome_new", "welcome_back", "action_required", "fallback", "voice_unavailable")
 private val VOICE_ACTIONS = mapOf(
     "wallet_help" to "holdings",
     "wallet_buy_help" to "buy",
@@ -170,6 +171,9 @@ class MainActivity : FragmentActivity() {
     private var voicePlayer: MediaPlayer? = null
     private val voiceCueHandler = Handler(Looper.getMainLooper())
     private var isInForeground = true
+    /** True while the user is in the bank app after tapping "Abrir o Nubank"; keeps the session from locking. */
+    private var bankHandoff = false
+    private var returnedFromBank by mutableStateOf(false)
     private var unlockPromptShowing = false
     private var needsUnlockOnResume = false
     private var welcomePlayed = false
@@ -204,7 +208,7 @@ class MainActivity : FragmentActivity() {
         isInForeground = false
         cancelVoiceRecording()
         stopVoicePlayback()
-        if (!unlockPromptShowing && !passkeySheetOpen && tokenStore.exists() && token != null) {
+        if (!bankHandoff && !unlockPromptShowing && !passkeySheetOpen && tokenStore.exists() && token != null) {
             token = null
             view = Screen.UNLOCK
             needsUnlockOnResume = true
@@ -215,6 +219,10 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         isInForeground = true
+        if (bankHandoff) {
+            bankHandoff = false
+            returnedFromBank = true
+        }
         if (needsUnlockOnResume) {
             needsUnlockOnResume = false
             unlock()
@@ -241,6 +249,29 @@ class MainActivity : FragmentActivity() {
         }
         view = Screen.UNLOCK
         showDevicePrompt("Desbloquear Lina", "Continue na sessão salva neste aparelho", allowed, ::restoreSession)
+    }
+
+    /**
+     * Copies the demo Pix code and opens the Nubank app so the user can see a real bank's Pix flow.
+     * Nubank has no public deep link to a Pix screen and no return URL, so the user pastes the code
+     * and comes back with the system's app switcher. The code is unpayable by design (web/lib/pix.mjs),
+     * and returning never confirms the Pix: the user still taps "Confirmar Pix de demonstração".
+     */
+    private fun openNubank(code: String) {
+        error = ""
+        returnedFromBank = false
+        val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Pix copia e cola", code))
+        val launch = packageManager.getLaunchIntentForPackage(NUBANK_PACKAGE)
+        if (launch == null) {
+            error = "Nubank não encontrado neste aparelho. O código foi copiado: cole no app do seu banco ou use o botão de demonstração."
+            return
+        }
+        bankHandoff = true
+        runCatching { startActivity(launch) }.onFailure {
+            bankHandoff = false
+            error = "Não foi possível abrir o Nubank. O código foi copiado."
+        }
     }
 
     private fun confirmWalletCreation() {
@@ -1189,8 +1220,12 @@ class MainActivity : FragmentActivity() {
             Heading("Pague com Pix")
             order.pixCode?.let {
                 Spacer(Modifier.height(12.dp))
-                PixCodeCard(it, purchaseValue(order.quantity))
+                PixCodeCard(it, purchaseValue(order.quantity), onOpenBank = { openNubank(it) })
                 Spacer(Modifier.height(10.dp))
+                if (returnedFromBank) {
+                    Banner("Voltou do Nubank? Este Pix é de demonstração e o código não é pagável. Toque em “Confirmar Pix de demonstração” para continuar.")
+                    Spacer(Modifier.height(10.dp))
+                }
             }
             Detail("Pedido", order.code)
             Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
