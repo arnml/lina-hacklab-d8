@@ -16,7 +16,7 @@
 
 - Produzido com **Remotion**; o código das animações foi escrito com apoio de IA.
 - A narração foi gerada com **ElevenLabs** a partir da voz clonada do próprio fundador.
-- Imagens geradas por IA no vídeo ou nos slides: _[preencher: ferramenta e onde foram usadas, ou “nenhuma”]_.
+- Imagens geradas por IA no vídeo: as fotos da personagem fictícia Luiza foram geradas com a **OpenAI Images API** e trazem a legenda “Imagem gerada por IA · personagem fictícia”. A trilha combina efeitos do **ElevenLabs Sound Effects** com camadas sintetizadas. O processo completo está em [VIDEO.md](VIDEO.md).
 
 ## Imagens e design
 
