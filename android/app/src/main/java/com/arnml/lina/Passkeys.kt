@@ -41,7 +41,7 @@ class Passkeys(private val activity: FragmentActivity) {
                     else future.completeExceptionally(PasskeyException(UNSUPPORTED))
                 }
                 override fun onError(e: CreateCredentialException) {
-                    future.completeExceptionally(PasskeyException(if (e is CreateCredentialCancellationException) CANCELLED else UNSUPPORTED))
+                    future.completeExceptionally(PasskeyException(if (e is CreateCredentialCancellationException) CANCELLED else "$UNSUPPORTED (${detail(e.type, e.errorMessage)})"))
                 }
             },
         )
@@ -60,7 +60,7 @@ class Passkeys(private val activity: FragmentActivity) {
                     else future.completeExceptionally(PasskeyException(UNSUPPORTED))
                 }
                 override fun onError(e: GetCredentialException) {
-                    future.completeExceptionally(PasskeyException(if (e is GetCredentialCancellationException) CANCELLED else UNSUPPORTED))
+                    future.completeExceptionally(PasskeyException(if (e is GetCredentialCancellationException) CANCELLED else "$UNSUPPORTED (${detail(e.type, e.errorMessage)})"))
                 }
             },
         )
@@ -95,6 +95,8 @@ class Passkeys(private val activity: FragmentActivity) {
         val signed = get(current.getJSONObject("options").toString())
         return JSONObject().put("challengeId", current.getString("challengeId")).put("response", JSONObject(signed))
     }
+
+    private fun detail(type: String, message: CharSequence?) = (type.substringAfterLast(".") + (message?.let { ": $it" } ?: "")).take(160)
 
     private companion object {
         const val CANCELLED = "Confirmação cancelada. Toque de novo para continuar."
