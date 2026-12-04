@@ -21,8 +21,10 @@ export function PhonePreview({ profileId, ownerName, active, view, context = "li
   if (context === shownContext) frozen.current = { children, view, isWelcome };
   const shown = frozen.current;
 
+  const shownRef = useRef(shownContext);
+  shownRef.current = shownContext;
   useEffect(() => {
-    if (context === shownContext || !device.current) return undefined;
+    if (context === shownRef.current || !device.current) return undefined;
     let cancelled = false;
     const element = device.current;
     const toBank = context === "bank";
@@ -45,21 +47,28 @@ export function PhonePreview({ profileId, ownerName, active, view, context = "li
         await nextFrame();
         await animate(element, { rotateY: [-90 * turn, 0], scale: [0.9, 1], y: [-14, 0] }, { type: "spring", stiffness: 120, damping: 16, mass: 1 });
       }
-      if (!cancelled) setTurning(false);
+      setTurning(false);
     })();
     return () => { cancelled = true; };
-  }, [context, shownContext, reduce]);
+  }, [context, reduce]);
+
+  useEffect(() => {
+    const mark = () => { interacted.current = true; };
+    window.addEventListener("pointerdown", mark, { once: true });
+    window.addEventListener("keydown", mark, { once: true });
+    return () => { window.removeEventListener("pointerdown", mark); window.removeEventListener("keydown", mark); };
+  }, []);
 
   useEffect(() => {
     if (screen.current) screen.current.scrollTop = 0;
-    if (!interacted.current) { interacted.current = true; return undefined; }
-    // Move focus to the new screen's heading so keyboard and screen-reader users land on the change.
+    if (!interacted.current) return undefined;
+    // After the person acts, move focus to the new screen's heading so keyboard and screen-reader users land on the change.
     const timer = window.setTimeout(() => {
       const heading = screen.current?.querySelector("h1");
-      if (!heading) return;
+      const current = document.activeElement;
+      if (!heading || (current && current !== document.body && current.isConnected && !current.disabled && screen.current.contains(current))) return;
       if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
-      if (!screen.current.contains(document.activeElement) || document.activeElement === document.body || document.activeElement?.disabled) heading.focus({ preventScroll: true });
-      else if (document.activeElement && !document.activeElement.isConnected) heading.focus({ preventScroll: true });
+      heading.focus({ preventScroll: true });
     }, reduce ? 0 : 380);
     return () => window.clearTimeout(timer);
   }, [shown.view, shownContext, reduce]);

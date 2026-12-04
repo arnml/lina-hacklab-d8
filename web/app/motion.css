@@ -1,6 +1,7 @@
 /* Motion, demo profiles and the fictional bank app. Loaded after style.css. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .phone h1:focus { outline: none; }
+.welcome h1:focus-visible, .phone.bank h1:focus-visible { outline-color: #c6e6d6; }
 .phone h1:focus-visible { outline: 3px solid #174d42; outline-offset: 4px; border-radius: 6px; }
 .phone-scene { position: relative; display: flex; flex-direction: column; align-items: center; perspective: 1700px; perspective-origin: 50% 40%; }
 .phone-scene .device { transform-style: preserve-3d; backface-visibility: hidden; }
@@ -90,7 +91,7 @@
 .bank-name { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
 .bank-fiction { margin-left: auto; padding: 2px 8px; border: 1px solid #ffffff33; border-radius: 999px; color: #c9c4bd; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
 .bank-balance-card { display: grid; gap: 4px; margin-top: 12px; padding: 18px; border-radius: 20px; background: linear-gradient(140deg, #262c3d, #1d2230); border: 1px solid #ffffff14; }
-.bank-balance-card span { color: #c9c4bd; font-size: 14px; }
+.bank-balance-card > span { color: #c9c4bd; font-size: 14px; }
 .bank-balance-value { color: #fff; font-size: 30px; line-height: 38px; font-variant-numeric: tabular-nums; }
 .bank-balance-card small { color: #9f9a93; font-size: 13px; }
 .phone.bank .bank-title { margin: 24px 0 12px; color: #fff; font-size: 26px; line-height: 32px; }

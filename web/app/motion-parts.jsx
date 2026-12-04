@@ -1,7 +1,7 @@
 "use client";
 
 import { animate, AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { formatBrl, sharesLabel } from "./format";
 
 export const SPRING = { type: "spring", stiffness: 260, damping: 28, mass: 0.9 };
@@ -95,10 +95,13 @@ export function KineticCaption({ eyebrow, text }) {
       <motion.div key={text} initial="hidden" animate="shown" exit="gone">
         {eyebrow && <motion.span className="kinetic-eyebrow" variants={{ hidden: { opacity: 0, y: reduce ? 0 : 10 }, shown: { opacity: 1, y: 0 }, gone: { opacity: 0 } }} transition={{ duration: 0.3 }}>{eyebrow}</motion.span>}
         <p>
-          {text.split(" ").map((word, index) => <span className="kinetic-word" key={`${word}-${index}`}>
-            <motion.span variants={{ hidden: { y: reduce ? 0 : "110%", opacity: reduce ? 0 : 1 }, shown: { y: 0, opacity: 1 }, gone: { y: reduce ? 0 : "-110%", opacity: reduce ? 0 : 1 } }}
-              transition={{ ...SPRING, delay: reduce ? 0 : 0.05 + index * 0.06 }}>{word}</motion.span>{" "}
-          </span>)}
+          {text.split(" ").map((word, index) => <Fragment key={`${word}-${index}`}>
+            {index > 0 && " "}
+            <span className="kinetic-word">
+              <motion.span variants={{ hidden: { y: reduce ? 0 : "110%", opacity: reduce ? 0 : 1 }, shown: { y: 0, opacity: 1 }, gone: { y: reduce ? 0 : "-110%", opacity: reduce ? 0 : 1 } }}
+                transition={{ ...SPRING, delay: reduce ? 0 : 0.05 + index * 0.06 }}>{word}</motion.span>
+            </span>
+          </Fragment>)}
         </p>
       </motion.div>
     </AnimatePresence>
