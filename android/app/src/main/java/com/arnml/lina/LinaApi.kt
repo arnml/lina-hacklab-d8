@@ -1,6 +1,5 @@
 package com.arnml.lina
 
-import android.os.SystemClock
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -144,16 +143,6 @@ class LinaApi(baseUrl: String) {
                 remaining = it.optInt("remaining", 5),
             )
         } ?: DailyLimit()
-        val recoveryJson = data.optJSONObject("recovery")
-        val recovery = recoveryJson?.let {
-            Recovery(
-                id = it.optString("id"),
-                deviceLabel = it.optString("deviceLabel", "Aparelho novo"),
-                state = it.optString("state"),
-                executeAt = it.optString("executeAt").takeIf(String::isNotEmpty),
-                expiresAt = it.optString("expiresAt").takeIf(String::isNotEmpty),
-            )
-        }
         return ApiResponse(
             wallet = Wallet(
                 balance = data.optInt("balance", 0),
@@ -162,10 +151,7 @@ class LinaApi(baseUrl: String) {
                 transfers = transfers,
                 profile = profile,
                 dailyLimit = dailyLimit,
-                recovery = recovery,
                 chainMode = data.optString("chainMode", "invalid"),
-                serverNowMs = data.optLong("serverNow", 0L),
-                receivedElapsedRealtimeMs = SystemClock.elapsedRealtime(),
             ),
             signedIn = data.optBoolean("signedIn"),
             orderId = data.optString("orderId").takeIf { it.isNotEmpty() },

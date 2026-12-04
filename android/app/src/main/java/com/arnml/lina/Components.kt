@@ -286,28 +286,6 @@ fun VoiceButton(state: String, onClick: () -> Unit) {
     }
 }
 
-/** Pill with one option per profile, like the switch on the web demo. */
-@Composable
-fun SegmentedControl(options: List<Pair<String, String>>, selected: String, enabled: Boolean, onSelect: (String) -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        Modifier.fillMaxWidth().background(CardTint, shape).border(1.dp, CardBorder, shape).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        options.forEach { (id, label) ->
-            val on = id == selected
-            PressableButton(
-                onClick = { if (!on) onSelect(id) },
-                enabled = enabled && !on,
-                modifier = Modifier.weight(1f).heightIn(min = 44.dp).background(if (on) Green else Color.Transparent, RoundedCornerShape(11.dp)),
-                shape = RoundedCornerShape(11.dp),
-            ) {
-                Text(label, color = if (on) Color.White else Green, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            }
-        }
-    }
-}
-
 @Composable
 fun PressableButton(
     onClick: () -> Unit,

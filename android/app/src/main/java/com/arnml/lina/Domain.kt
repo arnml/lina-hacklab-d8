@@ -61,14 +61,6 @@ data class ShareTransfer(
     val chainTxHash: String? = null,
 )
 
-data class Recovery(
-    val id: String,
-    val deviceLabel: String,
-    val state: String,
-    val executeAt: String? = null,
-    val expiresAt: String? = null,
-)
-
 data class Wallet(
     val balance: Int = 0,
     val orders: List<Order> = emptyList(),
@@ -76,10 +68,7 @@ data class Wallet(
     val transfers: List<ShareTransfer> = emptyList(),
     val profile: Profile = Profile(),
     val dailyLimit: DailyLimit = DailyLimit(),
-    val recovery: Recovery? = null,
     val chainMode: String = "simulation",
-    val serverNowMs: Long = 0L,
-    val receivedElapsedRealtimeMs: Long = 0L,
 ) {
     val registered get() = orders.filter { it.state == OrderState.REGISTERED }
     val inProgress get() = orders.filter { it.state == OrderState.WAITING_PIX || it.state == OrderState.PIX_RECEIVED }
@@ -96,15 +85,6 @@ fun redemptionStatus(state: String) = when (state) {
     "cancelled" -> "Cancelado"
     "failed" -> "Não concluído; cotas devolvidas"
     else -> "Em andamento"
-}
-
-fun recoveryStatus(state: String) = when (state) {
-    "completed" -> "concluída"
-    "cancelled" -> "cancelada"
-    "expired" -> "expirada"
-    "waiting_guardian" -> "aguardando aprovação"
-    "waiting_delay" -> "em período de segurança"
-    else -> "em andamento"
 }
 
 fun shares(quantity: Int) = "$quantity ${if (quantity == 1) "cota" else "cotas"}"

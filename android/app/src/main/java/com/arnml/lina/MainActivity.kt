@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -57,7 +58,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,7 +87,6 @@ import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import org.json.JSONObject
 import java.util.UUID
-import java.time.Instant
 import java.io.IOException
 import java.io.File
 
@@ -376,7 +375,7 @@ class MainActivity : FragmentActivity() {
     private fun voiceContextFor(screen: Screen): String {
         if (screen == Screen.WALLET) {
             val pending = wallet.inProgress.isNotEmpty()
-            val canBuy = wallet.chainMode != "invalid" && !(wallet.profile.id == "guardian" && wallet.chainMode == "sepolia")
+            val canBuy = wallet.chainMode != "invalid"
             val canManage = wallet.balance > 0 && wallet.dailyLimit.remaining > 0 && wallet.chainMode in setOf("simulation", "sepolia")
             return when {
                 pending && canManage -> "wallet_pending_holdings"
@@ -574,15 +573,6 @@ class MainActivity : FragmentActivity() {
         transferId = UUID.randomUUID().toString()
     }
 
-    private fun switchProfile() {
-        val target = if (wallet.profile.id == "luiza") "guardian" else "luiza"
-        request("switchProfile", Screen.WALLET, JSONObject().put("profileId", target))
-    }
-
-    private fun recoveryAction(action: String) {
-        wallet.recovery?.let { request(action, Screen.WALLET, JSONObject().put("recoveryId", it.id)) }
-    }
-
     /** A new quantity is a new authorization, so it gets a new redemption id. */
     private fun changeRedeemQuantity(value: Int) {
         redeemQuantity = value
@@ -732,7 +722,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun pageFor(screen: Screen, order: Order?, redemption: Redemption?, onVoiceClick: () -> Unit): PageContent = when (screen) {
-        Screen.LOADING -> PageContent({ WalletLoadingScreen(OWNER_PROFILE) })
+        Screen.LOADING -> PageContent({ WalletLoadingScreen() })
         Screen.ACTION_LOADING -> PageContent({ LoadingPanel(loadingTitle, loadingDetail) })
         Screen.WALLET -> walletPage(onVoiceClick)
         Screen.OFFER -> offerPage()
@@ -774,7 +764,7 @@ class MainActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun WalletLoadingScreen(profileId: String) {
+    private fun WalletLoadingScreen() {
         val shimmer = rememberInfiniteTransition(label = "walletSkeletonShimmer")
         val phase by shimmer.animateFloat(
             initialValue = 0f,
@@ -798,9 +788,9 @@ class MainActivity : FragmentActivity() {
             end = Offset(-220f + phase * 840f, 0f),
         )
         Column(Modifier.fillMaxWidth().semantics { contentDescription = "Carregando carteira" }) {
-            Heading(if (profileId == "guardian") "Olá, pessoa de confiança" else "Olá, Luiza")
+            Heading("Olá, Luiza")
             Spacer(Modifier.height(24.dp))
-            Column(Modifier.fillMaxWidth().height(132.dp).background(Green, RoundedCornerShape(18.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().height(160.dp).background(Green, RoundedCornerShape(18.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Saldo de cotas", color = Mint)
                 Box(Modifier.fillMaxWidth(.46f).height(40.dp).background(balancePlaceholder, RoundedCornerShape(8.dp)))
             }
@@ -951,8 +941,7 @@ class MainActivity : FragmentActivity() {
 
     private fun walletPage(onVoiceClick: () -> Unit): PageContent {
         val inProgress = wallet.inProgress
-        val guardian = wallet.profile.id == "guardian"
-        val canInvest = wallet.chainMode != "invalid" && (!guardian || wallet.chainMode == "simulation")
+        val canInvest = wallet.chainMode != "invalid"
         return PageContent(
             body = { WalletScreen(onVoiceClick) },
             footer = {
@@ -960,7 +949,6 @@ class MainActivity : FragmentActivity() {
                     when {
                         inProgress.isNotEmpty() -> "Acompanhar pedido"
                         canInvest -> "Investir"
-                        wallet.chainMode == "sepolia" -> "Compra disponível no perfil de Luiza"
                         else -> "Compra indisponível"
                     },
                     enabled = canInvest || inProgress.isNotEmpty(),
@@ -973,19 +961,12 @@ class MainActivity : FragmentActivity() {
     @Composable
     private fun WalletScreen(onVoiceClick: () -> Unit) {
         var showActivity by remember { mutableStateOf(false) }
-        var showRecovery by remember { mutableStateOf(false) }
         val registered = wallet.registered
         val inProgress = wallet.inProgress
-        val guardian = wallet.profile.id == "guardian"
-        val otherName = if (guardian) "Luiza Moya" else "Pessoa de confiança da Luiza"
+        val otherName = "Pessoa de confiança da Luiza"
         val demoActionsAvailable = wallet.chainMode == "simulation" || wallet.chainMode == "sepolia"
-        Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, ${wallet.profile.displayName.substringBefore(" ")}")
-        Spacer(Modifier.height(14.dp))
-        SegmentedControl(
-            listOf("luiza" to "Luiza Moya", "guardian" to "Pessoa de confiança"),
-            wallet.profile.id, enabled = !busy,
-        ) { switchProfile() }
-        Spacer(Modifier.height(14.dp))
+        Heading("Olá, ${wallet.profile.displayName.substringBefore(" ")}")
+        Spacer(Modifier.height(24.dp))
         val balanceShape = RoundedCornerShape(18.dp)
         val balanceHighlight = if (voiceHighlightAction == "holdings") {
             if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
@@ -1010,7 +991,7 @@ class MainActivity : FragmentActivity() {
                 }
             } else Modifier.border(2.dp, Mint, balanceShape)
         } else Modifier
-        Column(Modifier.fillMaxWidth().background(Green, balanceShape).then(balanceHighlight).padding(horizontal = 20.dp, vertical = 18.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 160.dp).background(Green, balanceShape).then(balanceHighlight).padding(horizontal = 20.dp, vertical = 18.dp)) {
             Text("Saldo de cotas", color = Mint, fontSize = 14.sp)
             Text(shares(wallet.balance), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         }
@@ -1033,7 +1014,7 @@ class MainActivity : FragmentActivity() {
                 Text("Cotas Tesouro EUA", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Detail("Valor na compra", purchaseValue(wallet.balance))
                 Detail("Valor atual estimado", redemptionValue(wallet.balance), divider = false)
-                Action(if (guardian) "Transferir para Luiza" else "Transferir para pessoa de confiança", ActionStyle.Outline,
+                Action("Transferir para pessoa de confiança", ActionStyle.Outline,
                     enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable, voiceAction = "transfer") { reviewTransfer() }
                 Action("Resgatar cotas", ActionStyle.Outline,
                     enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable, voiceAction = "redeem") { reviewRedeem() }
@@ -1041,15 +1022,10 @@ class MainActivity : FragmentActivity() {
         }
         if (wallet.balance == 0 && registered.isEmpty() && inProgress.isEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.fillMaxWidth().height(130.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(100.dp).background(CardTint, RoundedCornerShape(50.dp)))
-                    Image(painterResource(R.drawable.lina_wave_01), null, Modifier.width(86.dp).height(126.dp))
-                }
-                Spacer(Modifier.height(8.dp))
+            Column(Modifier.fillMaxWidth()) {
                 Subheading("Você ainda não tem cotas")
                 Spacer(Modifier.height(4.dp))
-                Text("Compre cotas do Tesouro dos EUA para começar.", color = Muted, fontSize = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text("Compre cotas do Tesouro dos EUA para começar.", color = Muted, fontSize = 15.sp)
             }
         }
         inProgress.forEach { item ->
@@ -1078,7 +1054,7 @@ class MainActivity : FragmentActivity() {
                     Spacer(Modifier.height(8.dp))
                     Subheading("Transferências")
                     wallet.transfers.forEach { item ->
-                        val received = item.toIdentity == wallet.profile.id
+                        val received = item.toIdentity == OWNER_PROFILE
                         Card(tinted = true) {
                             Text(if (received) "Recebidas de $otherName" else "Enviadas para $otherName", color = Ink, fontWeight = FontWeight.Bold)
                             Note("${shares(item.quantity)} · ${if (item.chainTxHash != null) "registradas na Sepolia" else "registradas na demonstração"}")
@@ -1092,88 +1068,6 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-        if (wallet.chainMode == "simulation") {
-            val activeRecovery = wallet.recovery?.state == "waiting_guardian" || wallet.recovery?.state == "waiting_delay"
-            if (activeRecovery) RecoveryPanel(guardian)
-            else if (!guardian || wallet.recovery != null) {
-                LinkButton(if (showRecovery) "Ocultar recuperação de conta" else "Recuperação de conta") { showRecovery = !showRecovery }
-                if (showRecovery) RecoveryPanel(guardian)
-            }
-        }
-    }
-
-    @Composable
-    private fun RecoveryPanel(guardian: Boolean) {
-        val recovery = wallet.recovery
-        if (guardian && recovery == null) return
-        Spacer(Modifier.height(24.dp))
-        Subheading(if (guardian) "Pedido de recuperação" else "Perdeu acesso ao aparelho?")
-        Spacer(Modifier.height(8.dp))
-        Text("Recuperação demonstrativa. Nenhuma passkey ou carteira on-chain será alterada.", color = Muted)
-        when (recovery?.state) {
-            null, "completed", "cancelled", "expired" -> {
-                if (guardian) {
-                    Text("Não há pedido de recuperação aguardando aprovação.", color = Muted)
-                } else {
-                    Text("A pessoa de confiança pode aprovar a recuperação simulada desta sessão.", color = Muted)
-                    Action("Iniciar recuperação", ActionStyle.Outline) {
-                        request("startRecovery", Screen.WALLET, JSONObject().put("deviceLabel", "Aparelho Android"))
-                    }
-                    if (recovery != null) {
-                        Text("Recuperação ${recoveryStatus(recovery.state)}.", color = Muted)
-                        Text("Etapa simulada; nenhuma passkey real foi trocada.", color = Muted)
-                    }
-                }
-            }
-            "waiting_guardian" -> {
-                if (guardian) {
-                    Text("Luiza pediu acesso em outro aparelho: ${recovery.deviceLabel}.", color = Muted)
-                    Action("Aprovar recuperação simulada") { recoveryAction("approveRecovery") }
-                } else {
-                    Text("Aguardando a aprovação simulada da pessoa de confiança para ${recovery.deviceLabel}.", color = Muted)
-                }
-            }
-            "waiting_delay" -> {
-                if (guardian) {
-                    Text("Recuperação aprovada na simulação. A janela de segurança está ativa; Luiza ainda pode cancelar.", color = Muted)
-                } else {
-                    RecoveryDelay(recovery)
-                }
-            }
-            else -> Text("Estado da recuperação: ${recoveryStatus(recovery.state)}.", color = Muted)
-        }
-    }
-
-    @Composable
-    private fun RecoveryDelay(recovery: Recovery) {
-        var elapsedNow by remember(recovery.executeAt) { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-        LaunchedEffect(recovery.executeAt) {
-            while (true) {
-                elapsedNow = SystemClock.elapsedRealtime()
-                delay(1000)
-            }
-        }
-        val serverNow = wallet.serverNowMs.takeIf { it > 0L }
-        val receivedAt = wallet.receivedElapsedRealtimeMs.takeIf { it > 0L }
-        val remaining = runCatching {
-            val executeAt = recovery.executeAt?.let { Instant.parse(it).toEpochMilli() } ?: error("Missing recovery deadline")
-            val serverTime = serverNow ?: error("Missing server time")
-            val monotonicTime = receivedAt ?: error("Missing monotonic clock")
-            val estimatedServerNow = serverTime + (elapsedNow - monotonicTime)
-            ((executeAt - estimatedServerNow + 3000L) / 1000).coerceAtLeast(0)
-        }.getOrNull()
-        Text("A pessoa de confiança aprovou a recuperação para ${recovery.deviceLabel}.", color = Muted)
-        Text(
-            when {
-                remaining == null -> "Não foi possível confirmar o horário. Atualize o status antes de concluir."
-                remaining > 0L -> "Disponível para concluir em ${remaining / 60}:${(remaining % 60).toString().padStart(2, '0')}"
-                else -> "A janela de segurança terminou."
-            },
-            color = Muted,
-        )
-        Action("Atualizar status", ActionStyle.Outline) { request(null, Screen.WALLET) }
-        Action("Cancelar recuperação", ActionStyle.Outline) { recoveryAction("cancelRecovery") }
-        Action("Concluir recuperação", enabled = remaining == 0L) { recoveryAction("completeRecovery") }
     }
 
 
@@ -1278,8 +1172,8 @@ class MainActivity : FragmentActivity() {
     // ---- Transfer ----------------------------------------------------------
 
     private fun transferPage(): PageContent {
-        val receiverId = if (wallet.profile.id == "luiza") "guardian" else "luiza"
-        val receiver = if (receiverId == "guardian") "Pessoa de confiança" else "Luiza Moya"
+        val receiverId = "guardian"
+        val receiver = "Pessoa de confiança"
         val maxQuantity = minOf(wallet.balance, wallet.dailyLimit.remaining)
         return PageContent(
             body = {
@@ -1314,10 +1208,9 @@ class MainActivity : FragmentActivity() {
 
     private fun transferredPage() = PageContent(
         body = {
-            val destination = if (wallet.profile.id == "luiza") "da pessoa de confiança" else "de Luiza Moya"
             val sent = if (transferQuantity == 1) "transferida" else "transferidas"
             Heading("Transferência concluída")
-            Intro("${shares(transferQuantity)} $sent para a carteira $destination.")
+            Intro("${shares(transferQuantity)} $sent para a carteira da pessoa de confiança.")
             Detail("Situação", if (wallet.chainMode == "sepolia") "Registrada na Sepolia" else "Registrada na demonstração", divider = false)
             val hash = if (wallet.chainMode == "sepolia") wallet.transfers.find { it.id == transferId }?.chainTxHash else null
             if (hash != null) {
