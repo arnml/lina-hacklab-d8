@@ -3,7 +3,7 @@
 [![Build web](https://github.com/arnml/lina-hacklab-d8/actions/workflows/web-build.yml/badge.svg?branch=main)](https://github.com/arnml/lina-hacklab-d8/actions/workflows/web-build.yml)
 [![Build Android](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml/badge.svg?branch=main)](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml)
 [![Sepolia](https://img.shields.io/badge/Sepolia-emiss%C3%A3o%20demonstrada-627eea)](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365)
-[![API E2E](https://img.shields.io/badge/API%20E2E-passou%20%28simulation%29%20%7C%2002--12--2026-168b75)](web/README.md#validacao)
+[![API E2E](https://img.shields.io/badge/API%20E2E-passou%20%28Sepolia%29%20%7C%2004--12--2026-168b75)](web/README.md#validacao)
 [![Stack](https://img.shields.io/badge/stack-Next.js%20%7C%20Kotlin%20%7C%20Postgres%20%7C%20Sepolia-174d42)](web/README.md)
 
 A Lina responde ao desafio **“Do Pix à cota em 60 segundos”** com uma compra simples, emissão de cotas verificável na Ethereum Sepolia e um **resgate que queima as cotas de verdade** na rede de teste.
@@ -83,7 +83,8 @@ sequenceDiagram
 - **Carteira por perfil:** cada perfil de cada sessão tem o seu próprio endereço na Sepolia, derivado de forma determinística e sem chave privada; só o emissor, dono do contrato, move as cotas, por meio das funções de pedido. O saldo on-chain bate com o saldo mostrado.
 - **Simulação:** Pix de entrada e de saída e recuperação (só no modo de simulação). Nenhum dinheiro real é movimentado.
 - **Variáveis:** o significado de cada variável de ambiente está no [glossário](GLOSSARIO.md).
-- **Android:** PIN do aparelho ou biometria desbloqueia a sessão salva, que volta a ficar bloqueada ao sair do app; ainda não é uma passkey para autorizar transações. O primeiro acesso com perfil demo continua sem autenticação.
+- **Passkey:** compra, transferência e resgate só avançam com uma assinatura WebAuthn do aparelho (digital, rosto ou PIN) sobre aquela operação exata; a assinatura não vale para outra quantidade, outra operação ou outra sessão, e não se repete numa compra. O servidor guarda só a chave pública. Isso vale na web e no Android (Credential Manager, com `assetlinks.json` publicado). A transação on-chain ainda é enviada pelo emissor.
+- **Android:** PIN do aparelho ou biometria também desbloqueia a sessão salva, que volta a ficar bloqueada ao sair do app. A passkey no Android compila e conversa com o servidor, mas só foi confirmada de ponta a ponta na web; num aparelho sem conta Google o sistema só oferece criar a passkey em outro aparelho. O primeiro acesso com perfil demo continua sem autenticação.
 
 ## Cobertura do D-8 por nível
 
@@ -104,9 +105,11 @@ Além da compra com emissão verificável, a Lina apresenta jornadas de transfer
 
 ## Validação
 
-Em 2 de dezembro de 2026, o fluxo HTTP automatizado passou em **11,54 s** no modo de simulação. Esse tempo mede a API automatizada, não uma cronometragem manual da interface. A emissão Sepolia tem um [recibo verificável no Etherscan](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365).
+Em 4 de dezembro de 2026, contra a demo publicada em modo Sepolia, do login ao recibo a API levou **14,5 s de mediana (mínimo 10,3 s, máximo 21,1 s)** em 3 execuções, com uma passkey de software; o toque humano na digital não entra. Detalhes e como repetir em [docs/entrega/TEMPO.md](docs/entrega/TEMPO.md). O E2E completo (`npm run test:e2e`), a prova na rede (`scripts/verify-chain.mjs`) e a prova de passkey (`scripts/verify-passkey.mjs`) passaram nesse dia. A emissão Sepolia tem um [recibo verificável no Etherscan](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365).
 
 ## Uso de IA
+
+Declaração completa (rascunho em revisão): [docs/entrega/USO-DE-IA.md](docs/entrega/USO-DE-IA.md). Pitch: [docs/entrega/PITCH.md](docs/entrega/PITCH.md).
 
 - Claude Sonnet 5.5 auxiliou na implementação e manutenção do código, conforme os créditos de coautoria no histórico.
 - OpenAI Codex auxiliou na revisão de código, nos testes da demonstração e na documentação.

@@ -48,6 +48,7 @@ Os dados de compra, saldo e resgate ficam isolados por sessão do navegador. Alt
 
 ## Validação
 
+- Em 4 de dezembro de 2026: `verify.mjs` (E2E em Sepolia, com passkey de software), `verify-chain.mjs` (transferência única com confirmação duplicada e queima) e `verify-passkey.mjs` (assinatura obrigatória e recusas) passaram; tempos em [../docs/entrega/TEMPO.md](../docs/entrega/TEMPO.md).
 - Execução E2E local em 2 de dezembro de 2026: **aprovada em 11,54 s** no modo `simulation`, contra o Postgres Neon. Esse tempo mede a sequência HTTP automatizada do login ao recibo; não é uma cronometragem manual da interface.
 - O E2E verificou que Pix sem confirmação não registra cotas, que o mesmo pedido continua disponível ao recarregar a carteira, que confirmações concorrentes registram uma única compra no banco, além de resgate parcial, idempotência e concorrência de saldo. A indisponibilidade controlada de RPC ainda não faz parte deste script.
 - Em 2 de dezembro de 2026, o Playwright percorreu uma compra na demo pública em modo Sepolia: Pix simulado, emissão ERC-20, recibo e transação verificável no [Etherscan](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365). O badge Sepolia aponta para essa evidência.
