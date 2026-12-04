@@ -22,7 +22,10 @@ const MAX_RETRY_AFTER_S = 8;
 // Purchases, transfers and redemptions need the person to confirm with the device (fingerprint, face or PIN).
 const SIGNED_ACTIONS = new Set(["create", "transfer", "redeem"]);
 const CANCELLED_ERROR = "Confirmação cancelada. Toque de novo para continuar.";
-const UNSUPPORTED_ERROR = "Este aparelho não permite confirmar com digital, rosto ou PIN.";
+const UNSUPPORTED_ERROR = "Este navegador não confirma com digital, rosto ou PIN. Para conhecer a Lina, saia e toque em “Entrar como Luiza” (demonstração).";
+// The simulated fingerprint lasts long enough to be seen, even when the server answers faster.
+const DEMO_BIOMETRIC_MS = 1300;
+const DEMO_BIOMETRIC_DONE_MS = 520;
 
 class PasskeyError extends Error {}
 
@@ -50,6 +53,33 @@ async function passkeyProof(body, profileId) {
     if (failure instanceof ApiError) throw failure;
     throw new PasskeyError(failure?.name === "NotAllowedError" || failure?.name === "AbortError" ? CANCELLED_ERROR : UNSUPPORTED_ERROR);
   }
+}
+
+/**
+ * Ready-made demo profiles: the server signs with the profile's server-held key and returns a WebAuthn proof,
+ * while the screen plays a short simulated fingerprint. The operation still carries a verified signature.
+ */
+async function demoProof(body, profileId, onBiometric) {
+  const target = { action: body.action, id: body.transferId ?? body.redemptionId ?? "", quantity: body.quantity ?? "", toIdentity: body.toIdentity ?? "" };
+  onBiometric?.("scanning");
+  try {
+    const [answer] = await Promise.all([
+      request(ENDPOINT, post({ action: "demoSign", target }, profileId), DEFAULT_TIMEOUT_MS),
+      wait(DEMO_BIOMETRIC_MS),
+    ]);
+    if (answer.kind === "off") return null;
+    onBiometric?.("done");
+    await wait(DEMO_BIOMETRIC_DONE_MS);
+    return answer.proof;
+  } finally {
+    onBiometric?.(null);
+  }
+}
+
+/** Opens a ready-made demo profile. `fresh` drops the current session first (it belonged to a created wallet). */
+export async function enterDemoProfile(identity, { fresh = false } = {}) {
+  if (fresh) await request(ENDPOINT, post({ action: "signOut" }, identity), DEFAULT_TIMEOUT_MS);
+  return request(ENDPOINT, post({ action: "signIn" }, identity), DEFAULT_TIMEOUT_MS);
 }
 
 /** At wallet creation: has the device create the passkey now, so the first purchase only needs one confirmation. */
@@ -135,11 +165,11 @@ export async function fetchWallet(profileId) {
  * Wraps the demo API's POST actions with shared `busy` and `error` state.
  * `send` resolves to the updated wallet payload, or null when the request failed.
  */
-export function useDemoApi(profileId) {
+export function useDemoApi(profileId, { onBiometric } = {}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const send = useCallback(async body => {
+  const send = useCallback(async (body, { demo = false } = {}) => {
     setBusy(true);
     setError("");
     try {
@@ -151,7 +181,8 @@ export function useDemoApi(profileId) {
         await enrollPasskey(profileId);
         return created;
       }
-      const passkey = SIGNED_ACTIONS.has(body?.action) ? await passkeyProof(body, profileId) : null;
+      const passkey = !SIGNED_ACTIONS.has(body?.action) ? null
+        : demo ? await demoProof(body, profileId, onBiometric) : await passkeyProof(body, profileId);
       const data = await withRetry(
         () => request(ENDPOINT, {
           method: "POST",
@@ -171,7 +202,7 @@ export function useDemoApi(profileId) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [profileId, onBiometric]);
 
   return { busy, error, send };
 }

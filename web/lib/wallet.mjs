@@ -155,7 +155,8 @@ export async function getWallet(sessionId, requestedIdentity, { ensureSession = 
   const results = await sql.transaction(queries);
   const [orders, redemptions, transfers, [spend], [recovery], [sessionRow]] = results.slice(ensureSession ? 1 : 0);
   const profile = namedProfile(identityId, sessionRow?.name);
-  const wallet = { signedIn: true, profile, chainMode, chainAddress: chainMode === "sepolia" ? profileWallet(sessionId, identityId) : null, passkeyMode: passkeyMode(), serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
+  // A session without a typed name is a ready-made demo profile: the server may confirm its operations (lib/demo-signer.mjs).
+  const wallet = { signedIn: true, profile, demoProfile: !sessionRow?.name, chainMode, chainAddress: chainMode === "sepolia" ? profileWallet(sessionId, identityId) : null, passkeyMode: passkeyMode(), serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
   return wallet;
 }
 
