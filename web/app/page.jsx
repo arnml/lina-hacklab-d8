@@ -3,8 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { MIN_QUANTITY, ORDER_STATE } from "../lib/orders.mjs";
 import voiceCatalog from "../lib/voice-catalog.json" with { type: "json" };
+import { purchaseValue, redemptionValue, sharesLabel } from "./format";
+import { BankApp, bankBalance, BiometricSheet } from "./motion-parts";
 import { PhonePreview } from "./phone-preview";
-import { fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
+import { enterDemoProfile, fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
 import { ActionLoading, Button, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome, CreateWallet } from "./screens";
 
 const VIEW = {
@@ -21,7 +23,45 @@ const VIEW = {
   REDEEMED: "redeemed",
   TRANSFER: "transfer",
   TRANSFERRED: "transferred",
+  BANK_PAY: "bank-pay",
+  BANK_PAYOUT: "bank-payout",
 };
+const BANK_VIEWS = [VIEW.BANK_PAY, VIEW.BANK_PAYOUT];
+const PROFILE_KEY = "lina:profile";
+
+/** Big caption beside the phone on desktop: where the person is in the journey. */
+function captionFor(view, redemption) {
+  return ({
+    [VIEW.WELCOME]: { eyebrow: "Lina · demonstração", text: "Do Pix à cota em 60 segundos." },
+    [VIEW.CREATE]: { eyebrow: "Sua carteira", text: "Sem senha. Sem frase secreta." },
+    [VIEW.WALLET]: { eyebrow: "Carteira", text: "Tudo o que é seu, num só lugar." },
+    [VIEW.OFFER]: { eyebrow: "Passo 1", text: "Escolha suas cotas." },
+    [VIEW.PIX]: { eyebrow: "Passo 2", text: "Pague com Pix, como sempre." },
+    [VIEW.BANK_PAY]: { eyebrow: "Passo 2 · no banco", text: "Confirme o Pix no app do banco." },
+    [VIEW.PROCESSING]: { eyebrow: "Passo 3", text: "Pix recebido. Agora, o registro." },
+    [VIEW.RECEIPT]: { eyebrow: "Pronto", text: "Cotas registradas. Recibo na mão." },
+    [VIEW.REDEEM]: { eyebrow: "Resgate", text: "Confira tudo antes de autorizar." },
+    [VIEW.REDEEMED]: { eyebrow: "Resgate", text: redemption?.state === "finalized" ? "Resgate concluído." : "Cada etapa, à vista." },
+    [VIEW.BANK_PAYOUT]: { eyebrow: "No banco", text: "O Pix do resgate chegou." },
+    [VIEW.TRANSFER]: { eyebrow: "Transferência", text: "Para quem você confia." },
+    [VIEW.TRANSFERRED]: { eyebrow: "Transferência", text: "Cotas entregues." },
+  })[view] || null;
+}
+
+/** Short status read by screen readers when the screen changes. */
+function announceFor(view, redemption) {
+  return ({
+    [VIEW.WALLET]: "Carteira aberta.",
+    [VIEW.OFFER]: "Escolha a quantidade de cotas.",
+    [VIEW.PIX]: "Pix aguardando pagamento.",
+    [VIEW.BANK_PAY]: "App do banco fictício aberto. Confira o Pix para a Lina.",
+    [VIEW.PROCESSING]: "Pix recebido. Registro das cotas pendente.",
+    [VIEW.RECEIPT]: "Cotas registradas. Recibo da compra.",
+    [VIEW.REDEEM]: "Revise o resgate.",
+    [VIEW.REDEEMED]: `Resgate: ${redemption?.state === "finalized" ? "concluído" : "em andamento"}.`,
+    [VIEW.BANK_PAYOUT]: "App do banco fictício aberto. Pix do resgate recebido.",
+  })[view] || "";
+}
 
 /** Screen that best represents an order in each state. */
 const VIEW_BY_ORDER_STATE = {
@@ -83,7 +123,7 @@ function voiceContextFor(view, wallet, redemption) {
   })[view] || null;
 }
 
-function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
+function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange }) {
   const [view, setView] = useState(VIEW.LOADING);
   const [loadingOperation, setLoadingOperation] = useState(null);
   const [wallet, setWallet] = useState(INITIAL_WALLET);
@@ -108,7 +148,20 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
   const voiceContextRef = useRef(null);
   const welcomePlayedRef = useRef(false);
   const createdRef = useRef(false);
-  const { busy, error, send } = useDemoApi(profileId);
+  const [biometric, setBiometric] = useState(null);
+  const [bioSummary, setBioSummary] = useState(null);
+  const [bankBefore, setBankBefore] = useState(undefined);
+  const [entering, setEntering] = useState(false);
+  const [entryError, setEntryError] = useState("");
+  const { busy: apiBusy, error, send } = useDemoApi(profileId, { onBiometric: setBiometric });
+  const busy = apiBusy || entering;
+  const demo = Boolean(wallet.demoProfile);
+
+  /** Sends a signed operation. Demo profiles show `summary` on the simulated fingerprint sheet while the server signs. */
+  function sendSigned(body, summary) {
+    setBioSummary(summary);
+    return send(body, { demo });
+  }
 
   const order = wallet.orders.find(item => item.id === orderId);
   const redemption = wallet.redemptions.find(item => item.id === redemptionId);
@@ -177,13 +230,16 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
     const operation = {
       create: ["Gerando seu Pix", "Estamos preparando o código Pix do seu pedido."],
       pay: ["Confirmando seu Pix", "Estamos atualizando o pagamento do pedido."],
-      register: ["Consultando o registro", "A rede está confirmando suas cotas. Isso pode levar até 1 minuto; você não precisa pagar de novo."],
+      register: ["Consultando o registro", "O registro público está confirmando suas cotas. Isso pode levar até 1 minuto; você não precisa pagar de novo."],
     }[action];
     if (operation) {
       setLoadingOperation(operation);
       setView(VIEW.ACTION_LOADING);
     }
-    const data = await send({ action, orderId, ...extra });
+    const body = { action, orderId, ...extra };
+    const data = action === "create"
+      ? await sendSigned(body, [["Operação", "Compra de cotas"], ["Quantidade", sharesLabel(extra.quantity)], ["Valor", purchaseValue(extra.quantity)], ["Pagamento", "Pix"]])
+      : await send(body);
     if (!data) {
       if (operation) setView(action === "create" ? VIEW.OFFER : action === "pay" ? VIEW.PIX : VIEW.PROCESSING);
       setLoadingOperation(null);
@@ -193,6 +249,40 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
     setWallet(data);
     if (data.orderId) setOrderId(data.orderId);
     setView(nextView);
+  }
+
+  /** The Pix is confirmed inside the fictional bank app; it calls the same simulated Pix confirmation as before. */
+  async function payInBank() {
+    const data = await send({ action: "pay", orderId });
+    if (!data) return;
+    setWallet(data);
+    setView(VIEW.PROCESSING);
+  }
+
+  function openBank(target) {
+    setBankBefore(target === VIEW.BANK_PAYOUT ? bankBalance({ ...wallet, redemptions: wallet.redemptions.filter(item => item.id !== redemptionId) }) : undefined);
+    setView(target);
+  }
+
+  /** Opens a ready-made demo profile. A created wallet on this device is left for a fresh demo session. */
+  async function enterDemo(identity) {
+    setEntering(true);
+    setEntryError("");
+    try {
+      const data = await enterDemoProfile(identity, { fresh: Boolean(wallet.signedIn && !wallet.demoProfile) });
+      localStorage.setItem(PROFILE_KEY, identity);
+      unlock();
+      welcomePlayedRef.current = false;
+      setOrderId(null);
+      setRedemptionId(null);
+      setWallet(data);
+      onProfileChange?.(identity);
+      setView(VIEW.WALLET);
+    } catch (failure) {
+      setEntryError(failure?.message || "Não foi possível abrir a demonstração. Tente de novo.");
+    } finally {
+      setEntering(false);
+    }
   }
 
   function openOrder(item) {
@@ -236,7 +326,8 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
 
   async function authorizeRedeem() {
     const data = await withLoading(["Reservando suas cotas", "Estamos confirmando sua autorização e reservando as cotas do resgate."], VIEW.REDEEM,
-      () => send({ action: "redeem", redemptionId, quantity: redeemQuantity }));
+      () => sendSigned({ action: "redeem", redemptionId, quantity: redeemQuantity },
+        [["Operação", "Resgate de cotas"], ["Quantidade", sharesLabel(redeemQuantity)], ["Valor estimado", redemptionValue(redeemQuantity)], ["Destino do Pix", wallet.profile?.pixDestination ?? "Conta demonstrativa"]]));
     if (!data) return;
     setWallet(data);
     setView(VIEW.REDEEMED);
@@ -244,14 +335,24 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
 
   async function advanceRedemption() {
     const burns = wallet.chainMode === "sepolia";
+    const writeOff = ["Dando baixa nas cotas", "O registro público está anotando a baixa das cotas. Isso pode levar até 1 minuto; você não precisa pedir de novo."];
     const copy = {
       locked: ["Conferindo seu pedido", "Estamos verificando a quantidade, o valor e o destino do resgate."],
-      verified: burns ? ["Queimando suas cotas", "A rede de teste está registrando a queima. Isso pode levar até 1 minuto; você não precisa pedir de novo."] : ["Liberando o Pix simulado", "Estamos creditando o Pix simulado do resgate."],
-      burning: ["Queimando suas cotas", "A rede de teste está registrando a queima. Isso pode levar até 1 minuto; você não precisa pedir de novo."],
+      verified: burns ? writeOff : ["Liberando o Pix simulado", "Estamos creditando o Pix simulado do resgate."],
+      burning: writeOff,
       pix_credited: ["Finalizando suas cotas", "Estamos registrando o resgate e atualizando seu saldo."],
     }[redemption?.state] ?? ["Aguarde", "Estamos atualizando o resgate."];
+    const before = redemption?.state;
+    const balanceBefore = bankBalance(wallet);
     const data = await withLoading(copy, VIEW.REDEEMED, () => send({ action: "continueRedemption", redemptionId }));
-    if (data) { setWallet(data); setView(VIEW.REDEEMED); }
+    if (!data) return;
+    setWallet(data);
+    const after = data.redemptions?.find(item => item.id === redemptionId)?.state;
+    // The payout Pix just arrived: turn the phone to the bank app to show it landing.
+    if (before !== "pix_credited" && after === "pix_credited") {
+      setBankBefore(balanceBefore);
+      setView(VIEW.BANK_PAYOUT);
+    } else setView(VIEW.REDEEMED);
   }
 
   async function cancelCurrentRedemption() {
@@ -267,8 +368,9 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
 
   async function authorizeTransfer() {
     const toIdentity = wallet.profile?.id === "guardian" ? "luiza" : "guardian";
-    const data = await withLoading(["Transferindo suas cotas", "A rede de teste está registrando a transferência. Isso pode levar até 1 minuto."], VIEW.TRANSFER,
-      () => send({ action: "transfer", transferId, quantity: transferQuantity, toIdentity }));
+    const data = await withLoading(["Transferindo suas cotas", "O registro público está anotando a transferência. Isso pode levar até 1 minuto."], VIEW.TRANSFER,
+      () => sendSigned({ action: "transfer", transferId, quantity: transferQuantity, toIdentity },
+        [["Operação", "Transferência de cotas"], ["Quantidade", sharesLabel(transferQuantity)], ["Valor estimado", redemptionValue(transferQuantity)], ["Destino", transferReceiver]]));
     if (!data) return;
     setWallet(data);
     setView(VIEW.TRANSFERRED);
@@ -478,11 +580,17 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
     [VIEW.ACTION_LOADING]: loadingOperation?.[0] || "Aguarde",
   }[view];
   const backTarget = BACK_TARGETS[view];
+  const inBank = BANK_VIEWS.includes(view);
   const voice = !WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && <VoiceButton state={voiceState} onClick={startVoiceQuestion} />;
+  const payerName = wallet.profile?.id === "guardian" ? "Pessoa de confiança" : (wallet.profile?.displayName ?? "Luiza Moya");
+  const redemptionAmount = redemption ? (redemption.valueBrl ?? 0) / 100 : 0;
 
   return (
-    <PhonePreview profileId={profileId} ownerName={ownerName} active={active} view={view} isWelcome={isWelcome} onBack={backTarget && !busy ? goTo(backTarget) : null} voiceHighlightAction={voiceHighlightAction}>
-      {screenTitle && <header className="screen-label">
+    <PhonePreview profileId={profileId} ownerName={ownerName} active={active} view={view} context={inBank ? "bank" : "lina"} isWelcome={isWelcome}
+      onBack={backTarget && !busy ? goTo(backTarget) : null} voiceHighlightAction={voiceHighlightAction}
+      caption={captionFor(view, redemption)} announce={announceFor(view, redemption)}
+      overlay={<BiometricSheet state={biometric} summary={bioSummary} />}>
+      {screenTitle && !inBank && <header className="screen-label">
         <span className="screen-title">{screenTitle}</span>
         {!WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && view !== VIEW.ACTION_LOADING && <div className="heading-actions">
           {voice}
@@ -491,12 +599,12 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
           </Button>
         </div>}
       </header>}
-      {voiceNotice && <div className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</div>}
-      {error && <p role="alert" className="screen-alert">{error}</p>}
+      {voiceNotice && !inBank && <div className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</div>}
+      {error && !inBank && view !== VIEW.CREATE && <p role="alert" className="screen-alert">{error}</p>}
       {view === VIEW.LOADING && busy && <WalletLoading profileId={profileId} />}
       {view === VIEW.ACTION_LOADING && loadingOperation && <ActionLoading title={loadingOperation[0]} detail={loadingOperation[1]} />}
-      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} savedName={savedName} onCreate={() => setView(VIEW.CREATE)} onContinue={continueSavedWallet} />}
-      {view === VIEW.CREATE && <CreateWallet busy={busy} error={error} name={walletName} replacingName={savedName} onNameChange={setWalletName} onBack={goTo(VIEW.WELCOME)} onCreate={createWallet} />}
+      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} savedName={savedName} error={entryError} onDemo={enterDemo} onCreate={() => setView(VIEW.CREATE)} onContinue={continueSavedWallet} />}
+      {view === VIEW.CREATE && <CreateWallet busy={busy} error={error} name={walletName} replacingName={savedName} onNameChange={setWalletName} onBack={goTo(VIEW.WELCOME)} onCreate={createWallet} onDemo={() => enterDemo("luiza")} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
           onOpenRedemption={openRedemption} onStartRecovery={startRecovery}
@@ -504,10 +612,14 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
           onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={lock} voice={null} />
       )}
       {view === VIEW.OFFER && (
-        <Offer quantity={quantity} chainMode={wallet.chainMode} busy={busy} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />
+        <Offer quantity={quantity} chainMode={wallet.chainMode} busy={busy} demo={demo} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />
       )}
       {view === VIEW.PIX && order && (
-        <Pix order={order} orderCode={orderCode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} onPay={() => act("pay", VIEW.PROCESSING)} />
+        <Pix order={order} orderCode={orderCode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} onOpenBank={() => openBank(VIEW.BANK_PAY)} />
+      )}
+      {view === VIEW.BANK_PAY && order && (
+        <BankApp mode="pay" amount={order.quantity * 50} orderCode={orderCode} balance={bankBalance(wallet)} payer={payerName} busy={busy} error={error}
+          onConfirm={payInBank} onBack={goTo(VIEW.PIX)} />
       )}
       {view === VIEW.PROCESSING && order && (
         <Processing order={order} chainMode={wallet.chainMode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} onCheckRegistration={() => act("register", VIEW.RECEIPT)} />
@@ -515,10 +627,13 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
       {view === VIEW.RECEIPT && order && <Receipt order={order} orderCode={orderCode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
       {view === VIEW.REDEEM && (
         <Redeem balance={wallet.balance} quantity={redeemQuantity} dailyLimit={wallet.dailyLimit} pixDestination={wallet.profile?.pixDestination ?? "Conta demonstrativa"} chainMode={wallet.chainMode}
-          busy={busy} onQuantityChange={changeRedeemQuantity} onAuthorize={authorizeRedeem} />
+          busy={busy} demo={demo} onQuantityChange={changeRedeemQuantity} onAuthorize={authorizeRedeem} />
       )}
-      {view === VIEW.REDEEMED && redemption && <RedemptionProgress redemption={redemption} chainMode={wallet.chainMode} busy={busy} onAdvance={advanceRedemption} onCancel={cancelCurrentRedemption} onViewWallet={goTo(VIEW.WALLET)} />}
-      {view === VIEW.TRANSFER && <Transfer balance={wallet.balance} quantity={transferQuantity} receiver={transferReceiver} dailyLimit={wallet.dailyLimit} chainMode={wallet.chainMode} busy={busy}
+      {view === VIEW.REDEEMED && redemption && <RedemptionProgress redemption={redemption} chainMode={wallet.chainMode} busy={busy} onAdvance={advanceRedemption} onCancel={cancelCurrentRedemption} onViewWallet={goTo(VIEW.WALLET)} onOpenBank={() => openBank(VIEW.BANK_PAYOUT)} />}
+      {view === VIEW.BANK_PAYOUT && redemption && (
+        <BankApp mode="payout" amount={redemptionAmount} balance={bankBalance(wallet)} balanceBefore={bankBefore} payer={payerName} onBack={goTo(VIEW.REDEEMED)} />
+      )}
+      {view === VIEW.TRANSFER && <Transfer balance={wallet.balance} quantity={transferQuantity} receiver={transferReceiver} dailyLimit={wallet.dailyLimit} chainMode={wallet.chainMode} busy={busy} demo={demo}
         onQuantityChange={setTransferQuantity} onAuthorize={authorizeTransfer} />}
       {view === VIEW.TRANSFERRED && <Transferred quantity={transferQuantity} receiver={transferReceiver} chainMode={wallet.chainMode} txHash={wallet.transfers?.find(item => item.id === transferId)?.chainTxHash} busy={busy} onViewWallet={goTo(VIEW.WALLET)} />}
     </PhonePreview>
@@ -527,10 +642,15 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
 
 export default function Lina() {
   const [ownerName, setOwnerName] = useState("");
+  const [profileId, setProfileId] = useState("luiza");
+  useEffect(() => {
+    const saved = localStorage.getItem(PROFILE_KEY);
+    if (saved === "guardian") setProfileId(saved);
+  }, []);
   return <div className="preview">
     <div className="phone-stage">
       <section id="phone-luiza" aria-label="Aparelho" className="phone-unit phone-active">
-        <LinaPhone profileId="luiza" active ownerName={ownerName} onOwnerName={setOwnerName} />
+        <LinaPhone profileId={profileId} active ownerName={ownerName} onOwnerName={setOwnerName} onProfileChange={setProfileId} />
       </section>
     </div>
     <a className="android-download" href="https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk">

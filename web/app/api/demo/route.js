@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
 import { clearSessionCookie, isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
-import { issueChallenge, passkeyMode, registerPasskey, relyingParty, verifyActionSignature } from "../../../lib/passkey.mjs";
+import { enrollDemoPasskey, issueChallenge, passkeyMode, signDemoChallenge, registerPasskey, relyingParty, verifyActionSignature } from "../../../lib/passkey.mjs";
 import { advanceOrder, advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, cleanDisplayName, EMPTY_WALLET, getWallet, redeemShares, registerOrder, resolveIdentity, setDisplayName, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
 
 export const maxDuration = 60;
@@ -61,6 +61,23 @@ export async function POST(request) {
     return NextResponse.json(await issueChallenge({ sessionId, identityId, rp, payload: {
       action: String(target.action ?? ""), id: String(target.id ?? ""), quantity: target.quantity ?? "", toIdentity: String(target.toIdentity ?? ""),
     } }));
+  }
+  // Ready-made demo profiles: the server enrolls and signs with the profile's server-held key (lib/demo-signer.mjs).
+  // The client gets back an ordinary WebAuthn proof and sends it with the operation, which verifies it like any passkey.
+  if (action === "demoSign") {
+    if (passkeyMode() === "off") return NextResponse.json({ kind: "off" });
+    const identityId = await resolveIdentity(sessionId, profileId);
+    const rp = relyingParty(request);
+    const enrolled = await enrollDemoPasskey({ sessionId, identityId, rp });
+    if (!enrolled.ok) return NextResponse.json({ error: enrolled.error, code: enrolled.code }, { status: enrolled.status });
+    const target = body.target ?? {};
+    const challenge = await issueChallenge({ sessionId, identityId, rp, payload: {
+      action: String(target.action ?? ""), id: String(target.id ?? ""), quantity: target.quantity ?? "", toIdentity: String(target.toIdentity ?? ""),
+    } });
+    if (challenge.kind !== "sign") return fail("Não foi possível preparar a confirmação. Tente de novo.", 409);
+    const result = await signDemoChallenge({ sessionId, identityId, challengeId: challenge.challengeId, rp });
+    if (!result.ok) return NextResponse.json({ error: result.error, code: result.code }, { status: result.status });
+    return NextResponse.json({ kind: "demo", proof: result.proof });
   }
   const signed = async (payload, repeatable) => {
     const identityId = await resolveIdentity(sessionId, profileId);

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse } from "@simplewebauthn/server";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { database } from "./db.mjs";
+import { createDemoRegistration, demoCredentialId, signDemoAssertion } from "./demo-signer.mjs";
 
 // A passkey signs the exact operation: the WebAuthn challenge is sha256(nonce + hash of the operation),
 // where the server rebuilds that hash from the request it is about to execute. The API never sees a
@@ -167,4 +168,49 @@ export async function verifyActionSignature({ sessionId, identityId, payload, pr
   if (!claimed) return failure("A confirmação já foi usada. Tente de novo.");
   await sql`UPDATE lina_demo_passkeys SET counter = ${verification.authenticationInfo.newCounter} WHERE credential_id = ${credential.id}`;
   return { ok: true };
+}
+
+// ---- Demo profiles -------------------------------------------------------------------------------------
+// A ready-made demo session (no wallet name typed) lets the server sign for its profiles with a server-held
+// software key (lib/demo-signer.mjs). Enrollment and assertions still go through registerPasskey and
+// verifyActionSignature above, exactly like a phone's passkey.
+
+const demoProfileKey = (sessionId, identityId) => `${sessionId}:${identityId}`;
+
+/** Demo signing is only for ready-made demo sessions; a wallet created with a name needs a real passkey. */
+async function isDemoSession(sql, sessionId) {
+  const [row] = await sql`SELECT display_name AS "name" FROM lina_demo_sessions WHERE session_id = ${sessionId}::uuid`;
+  return Boolean(row) && !row.name;
+}
+
+const demoFailure = () => ({ ok: false, status: 403, error: "Confirmação de demonstração disponível só nos perfis prontos.", code: "DEMO_SIGNER_UNAVAILABLE" });
+
+/** Registers this profile's demo key when the profile has no credential yet. */
+export async function enrollDemoPasskey({ sessionId, identityId, rp }) {
+  const sql = database();
+  if (!await isDemoSession(sql, sessionId)) return demoFailure();
+  const [existing] = await sql`SELECT credential_id AS "id" FROM lina_demo_passkeys
+    WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} ORDER BY created_at DESC LIMIT 1`;
+  if (existing) return { ok: true };
+  const challenge = await storeChallenge(sql, { sessionId, identityId, purpose: "register", hash: "register" });
+  const response = createDemoRegistration({
+    profileKey: demoProfileKey(sessionId, identityId), challenge: isoBase64URL.fromBuffer(challenge.bytes), origin: rp.origins[0], rpId: rp.rpID,
+  });
+  return registerPasskey({ sessionId, identityId, proof: { challengeId: challenge.id, response }, rp });
+}
+
+/** Signs an issued, unused "sign" challenge with the profile's demo key and returns the proof for the operation. */
+export async function signDemoChallenge({ sessionId, identityId, challengeId, rp }) {
+  const sql = database();
+  if (!await isDemoSession(sql, sessionId)) return demoFailure();
+  const challenge = challengeId ? await claimChallenge(sql, { challengeId, sessionId, identityId, purpose: "sign" }) : null;
+  if (!challenge || challenge.usedAt || challenge.expired) return failure("A confirmação expirou. Tente de novo.");
+  const profileKey = demoProfileKey(sessionId, identityId);
+  const [credential] = await sql`SELECT credential_id AS "id" FROM lina_demo_passkeys
+    WHERE session_id = ${sessionId}::uuid AND identity_id = ${identityId} ORDER BY created_at DESC LIMIT 1`;
+  if (credential?.id !== demoCredentialId(profileKey)) return demoFailure();
+  const { response } = signDemoAssertion({
+    profileKey, challenge: isoBase64URL.fromBuffer(challengeBytes(challenge.nonce, challenge.hash)), origin: rp.origins[0], rpId: rp.rpID,
+  });
+  return { ok: true, proof: { challengeId, response } };
 }
