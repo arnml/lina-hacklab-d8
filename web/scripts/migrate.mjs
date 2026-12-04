@@ -153,4 +153,167 @@ await sql`CREATE TABLE IF NOT EXISTS lina_demo_passkey_challenges (
   created_at timestamptz NOT NULL DEFAULT now()
 )`;
 await sql`CREATE INDEX IF NOT EXISTS lina_demo_passkey_challenges_session_idx ON lina_demo_passkey_challenges (session_id, created_at)`;
+
+// ---- Nível Difícil (contratos v2): conta inteligente, relayer, recuperação, custódia e auditoria. Só adições.
+// A recovered profile revokes its old credential; a server-held demo key may replace the default demo key.
+await sql`ALTER TABLE lina_demo_passkeys ADD COLUMN IF NOT EXISTS revoked_at timestamptz`;
+await sql`ALTER TABLE lina_demo_passkeys ADD COLUMN IF NOT EXISTS demo_profile_key text`;
+// One LinaAccount per session and profile: address, CREATE2 salt and the keys (passkey, demo or server-held).
+await sql`CREATE TABLE IF NOT EXISTS lina_chain_accounts (
+  session_id uuid NOT NULL,
+  identity_id text NOT NULL,
+  address text NOT NULL,
+  user_salt text NOT NULL,
+  state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending', 'created')),
+  owner_kind text NOT NULL CHECK (owner_kind IN ('passkey', 'demo', 'server')),
+  owner_label text,
+  owner_credential_id text,
+  owner_cose text NOT NULL,
+  owner_qx text NOT NULL,
+  owner_qy text NOT NULL,
+  guardian_identity text,
+  guardian_kind text NOT NULL CHECK (guardian_kind IN ('passkey', 'demo', 'server')),
+  guardian_label text,
+  guardian_credential_id text,
+  guardian_cose text NOT NULL,
+  guardian_qx text NOT NULL,
+  guardian_qy text NOT NULL,
+  recovery_delay integer NOT NULL,
+  create_tx_hash text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (session_id, identity_id)
+)`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS lina_chain_accounts_address_idx ON lina_chain_accounts (lower(address))`;
+// Every transaction the issuer relays, signed before broadcast so its hash is known even if the response is lost.
+await sql`CREATE TABLE IF NOT EXISTS lina_chain_relays (
+  op_key text PRIMARY KEY,
+  session_id uuid,
+  identity_id text,
+  operation text NOT NULL,
+  category text NOT NULL CHECK (category IN ('user', 'issuer')),
+  account text,
+  target text NOT NULL,
+  tx_hash text NOT NULL,
+  raw_tx text,
+  nonce bigint NOT NULL,
+  state text NOT NULL CHECK (state IN ('signed', 'broadcast', 'mined', 'reverted', 'dropped')),
+  block_number bigint,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS lina_chain_relays_account_idx ON lina_chain_relays (lower(account), state)`;
+await sql`CREATE INDEX IF NOT EXISTS lina_chain_relays_profile_idx ON lina_chain_relays (session_id, identity_id, created_at)`;
+// Sponsored gas ledger ("Taxa de rede paga pela Lina").
+await sql`CREATE TABLE IF NOT EXISTS gas_sponsorship (
+  id bigserial PRIMARY KEY,
+  session_id uuid,
+  identity_id text,
+  operation text NOT NULL,
+  category text NOT NULL,
+  op_key text NOT NULL,
+  tx_hash text NOT NULL UNIQUE,
+  block_number bigint NOT NULL,
+  gas_used numeric NOT NULL,
+  effective_gas_price_wei numeric NOT NULL,
+  cost_wei numeric NOT NULL,
+  cost_brl numeric(18, 8) NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS gas_sponsorship_profile_idx ON gas_sponsorship (session_id, identity_id, created_at)`;
+// On-chain challenges (execute / recover / cancel) bound to one operation key and a readable summary.
+await sql`CREATE TABLE IF NOT EXISTS lina_chain_challenges (
+  id uuid PRIMARY KEY,
+  session_id uuid NOT NULL,
+  identity_id text NOT NULL,
+  op_key text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('execute', 'recover', 'cancel')),
+  challenge text NOT NULL,
+  signer text NOT NULL,
+  context text NOT NULL,
+  summary text,
+  signature_hash text,
+  used_at timestamptz,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS lina_chain_challenges_session_idx ON lina_chain_challenges (session_id, created_at)`;
+// The verified WebAuthnAuth for an operation, kept until the relayer sends it (e.g. the redemption burn).
+await sql`CREATE TABLE IF NOT EXISTS lina_chain_authorizations (
+  op_key text PRIMARY KEY,
+  session_id uuid NOT NULL,
+  identity_id text NOT NULL,
+  kind text NOT NULL,
+  account text NOT NULL,
+  nonce numeric NOT NULL,
+  target text,
+  data text,
+  challenge text NOT NULL,
+  auth jsonb NOT NULL,
+  challenge_id uuid NOT NULL,
+  state text NOT NULL CHECK (state IN ('authorized', 'relayed', 'stale', 'failed')),
+  created_at timestamptz NOT NULL DEFAULT now()
+)`;
+// Guardian recovery on the account (resumable state machine).
+await sql`CREATE TABLE IF NOT EXISTS lina_chain_recoveries (
+  id uuid PRIMARY KEY,
+  session_id uuid NOT NULL,
+  owner_identity text NOT NULL,
+  guardian_identity text NOT NULL,
+  account text NOT NULL,
+  device_label text NOT NULL,
+  state text NOT NULL CHECK (state IN ('waiting_device', 'waiting_guardian', 'waiting_delay', 'completed', 'cancelled', 'expired')),
+  new_kind text,
+  new_label text,
+  new_credential_id text,
+  new_cose text,
+  new_transports text,
+  new_qx text,
+  new_qy text,
+  register_challenge text,
+  start_tx_hash text,
+  cancel_tx_hash text,
+  finalize_tx_hash text,
+  ready_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+)`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS lina_chain_recoveries_active_idx ON lina_chain_recoveries (session_id, owner_identity)
+  WHERE state IN ('waiting_device', 'waiting_guardian', 'waiting_delay')`;
+// Custody bridge: one payout per redemption, released only after the Redeemed event was verified.
+await sql`CREATE TABLE IF NOT EXISTS custody_payouts (
+  redemption_id uuid PRIMARY KEY,
+  session_id uuid NOT NULL,
+  identity_id text NOT NULL,
+  redemption_key text NOT NULL,
+  account text NOT NULL,
+  tx_hash text NOT NULL,
+  block_number bigint NOT NULL,
+  amount_wei numeric NOT NULL,
+  nav_e6 numeric NOT NULL,
+  value_brl_cents integer NOT NULL,
+  verification text NOT NULL,
+  released_at timestamptz NOT NULL DEFAULT now()
+)`;
+// Append-only, hash-chained audit trail (lib/audit.mjs).
+await sql`CREATE TABLE IF NOT EXISTS audit_events (
+  id bigserial PRIMARY KEY,
+  session_id uuid,
+  identity_id text,
+  subject_type text NOT NULL,
+  subject_id text NOT NULL,
+  event_type text NOT NULL,
+  payload text NOT NULL,
+  prev_hash text,
+  hash text NOT NULL,
+  dedupe_key text,
+  created_at timestamptz NOT NULL DEFAULT now()
+)`;
+await sql`CREATE UNIQUE INDEX IF NOT EXISTS audit_events_dedupe_idx ON audit_events (dedupe_key) WHERE dedupe_key IS NOT NULL`;
+await sql`CREATE INDEX IF NOT EXISTS audit_events_subject_idx ON audit_events (session_id, subject_id, id)`;
+// Append-only: refuse UPDATE and DELETE on the audit trail.
+await sql`CREATE OR REPLACE FUNCTION audit_events_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'audit_events é somente inclusão'; END $$`;
+await sql`DROP TRIGGER IF EXISTS audit_events_no_change ON audit_events`;
+await sql`CREATE TRIGGER audit_events_no_change BEFORE UPDATE OR DELETE ON audit_events FOR EACH ROW EXECUTE FUNCTION audit_events_append_only()`;
 console.log("Neon: tabelas, índices e trava do emissor Lina confirmados.");

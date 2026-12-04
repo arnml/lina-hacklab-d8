@@ -4,6 +4,10 @@ import { ORDER_STATE, SHARE_PRICE_BRL, SHARE_REDEMPTION_VALUE_BRL, TRANSITIONS }
 import { passkeyMode } from "./passkey.mjs";
 import { buildPixCode } from "./pix.mjs";
 import { burnRedemptionOnSepolia, getSepoliaRemainingSupply, issueOrderOnSepolia, profileWallet, sepoliaEnabled, transferOnSepolia } from "./sepolia.mjs";
+// Nível Difícil (contratos v2): conta inteligente por perfil, relayer patrocinado e custódia verificada.
+import { accountAddressOf, chainFailure, mintOrderV2, redeemV2, transferV2 } from "./account.mjs";
+import { chainV2Enabled, safeDetail } from "./chain-v2.mjs";
+import { verifyAndRelease } from "./custody.mjs";
 
 export const EMPTY_WALLET = Object.freeze({ signedIn: false, balance: 0, orders: [], redemptions: [], transfers: [] });
 
@@ -156,7 +160,7 @@ export async function getWallet(sessionId, requestedIdentity, { ensureSession = 
   const [orders, redemptions, transfers, [spend], [recovery], [sessionRow]] = results.slice(ensureSession ? 1 : 0);
   const profile = namedProfile(identityId, sessionRow?.name);
   // A session without a typed name is a ready-made demo profile: the server may confirm its operations (lib/demo-signer.mjs).
-  const wallet = { signedIn: true, profile, demoProfile: !sessionRow?.name, chainMode, chainAddress: chainMode === "sepolia" ? profileWallet(sessionId, identityId) : null, passkeyMode: passkeyMode(), serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
+  const wallet = { signedIn: true, profile, demoProfile: !sessionRow?.name, chainMode, chainAddress: chainMode === "sepolia" ? (chainV2Enabled() ? await accountAddressOf(sessionId, identityId) : profileWallet(sessionId, identityId)) : null, chainVersion: chainMode === "sepolia" ? (chainV2Enabled() ? "v2" : "v1") : null, passkeyMode: passkeyMode(), serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
   return wallet;
 }
 
@@ -169,10 +173,11 @@ export async function createOrder(sessionId, quantity, requestedIdentity) {
     return { ok: false, status: 503, error: "Configuração da rede inválida. Consulte o suporte." };
   }
   if (useSepolia && identityId !== "luiza") return { ok: false, status: 503, error: "Nesta demonstração, as compras estão disponíveis só para Luiza." };
-  const lockToken = useSepolia ? await acquireIssuerLock(sql) : null;
-  if (useSepolia && !lockToken) return { ok: false, status: 503, error: "Outra compra está sendo registrada. Tente novamente." };
+  const v1Supply = useSepolia && !chainV2Enabled(); // v2 has no global cap: no supply check, no issuer lock here
+  const lockToken = v1Supply ? await acquireIssuerLock(sql) : null;
+  if (v1Supply && !lockToken) return { ok: false, status: 503, error: "Outra compra está sendo registrada. Tente novamente." };
   try {
-    if (useSepolia) {
+    if (v1Supply) {
       let remainingSupply;
       try { remainingSupply = await getSepoliaRemainingSupply(); } catch (error) {
         const detail = String(error?.shortMessage ?? error?.message ?? "").replace(/https?:\/\/\S+/g, "[url]").slice(0, 200);
@@ -245,7 +250,16 @@ export async function registerOrder(sessionId, orderId, requestedIdentity) {
   try { useSepolia = sepoliaEnabled(); } catch {
     return { ok: false, status: 503, error: "Configuração da rede inválida. Consulte o suporte." };
   }
-  if (useSepolia) {
+  if (useSepolia && chainV2Enabled()) {
+    // v2: the relayer serializes issuer sends itself; the mint goes to the profile's LinaAccount (created on first use).
+    try {
+      chainTxHash = await mintOrderV2({ sessionId, identityId, orderId, quantity: order.quantity });
+    } catch (error) {
+      console.error("Lina v2 registration failed", { code: error?.code ?? "UNCLASSIFIED", detail: safeDetail(error) });
+      const status = error?.status === 429 ? 429 : 503;
+      return { ok: false, status, error: status === 429 ? error.message : "Registro pendente. Consulte este pedido novamente; não pague de novo." };
+    }
+  } else if (useSepolia) {
     const lockToken = await acquireIssuerLock(sql);
     if (!lockToken) return { ok: false, status: 503, error: "Outra compra está sendo registrada. Consulte este pedido novamente." };
     try {
@@ -345,6 +359,7 @@ export async function redeemShares(sessionId, redemptionId, quantity, requestedI
  * A wallet without enough on-chain shares fails the redemption and returns the shares.
  */
 async function burnRedemption(sql, sessionId, redemptionId, identityId, quantity) {
+  if (chainV2Enabled()) return burnRedemptionV2(sql, sessionId, redemptionId, identityId, quantity);
   const lockToken = await acquireIssuerLock(sql);
   if (!lockToken) return { ok: false, status: 503, error: "Outra operação na rede está em andamento. Tente novamente." };
   try {
@@ -438,6 +453,7 @@ export async function cancelRedemption(sessionId, redemptionId, requestedIdentit
 
 /** Moves a pending transfer on-chain, then completes it. A retry with the same id resumes the same transfer. */
 async function settleTransfer(sql, sessionId, transferId, identityId, toIdentity, quantity) {
+  if (chainV2Enabled()) return settleTransferV2(sql, sessionId, transferId, identityId, toIdentity, quantity);
   const lockToken = await acquireIssuerLock(sql);
   if (!lockToken) return { ok: false, status: 503, error: "Outra operação na rede está em andamento. Tente novamente." };
   try {
@@ -567,4 +583,63 @@ export async function completeRecovery(sessionId, recoveryId, requestedIdentity)
       AND execute_at <= now() AND expires_at > now() RETURNING id`;
   if (completed) return { ok: true };
   return { ok: false, status: 409, error: "Aguarde o prazo de segurança ou confira o estado do pedido." };
+}
+
+// ---- Nível Difícil (v2) ---------------------------------------------------------------------------------
+// The sender's LinaAccount executes the operation signed by its passkey (see lib/account.mjs); the issuer only relays
+// and pays the network fee. A redemption's Pix is credited only after lib/custody.mjs verified the Redeemed event.
+
+async function burnRedemptionV2(sql, sessionId, redemptionId, identityId, quantity) {
+  await sql`UPDATE lina_demo_redemptions SET state = 'burning', updated_at = now()
+    WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'verified'`;
+  const [current] = await sql`SELECT state, burn_tx_hash AS "hash" FROM lina_demo_redemptions
+    WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
+  if (current?.state !== "burning") return { ok: false, status: 409, error: "O resgate mudou. Consulte novamente." };
+  let hash = current.hash;
+  if (!hash) {
+    try {
+      hash = await redeemV2({ sessionId, identityId, redemptionId, quantity });
+    } catch (error) {
+      const failure = chainFailure(error);
+      if (failure.final) {
+        await sql`UPDATE lina_demo_redemptions SET state = 'failed', updated_at = now()
+          WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId} AND state = 'burning' AND burn_tx_hash IS NULL`;
+        return { ...failure, error: `${failure.error} Suas cotas continuam na carteira.` };
+      }
+      console.error("Lina v2 redemption failed", { code: failure.code, detail: safeDetail(error) });
+      return { ok: false, status: 503, error: "Baixa das cotas em andamento ou pendente. Consulte este resgate novamente; ele continua o mesmo pedido.", code: failure.code };
+    }
+    await sql`UPDATE lina_demo_redemptions SET burn_tx_hash = ${hash}::text, burn_submitted_at = now(), updated_at = now()
+      WHERE id = ${redemptionId}::uuid AND session_id = ${sessionId}::uuid AND identity_id = ${identityId}`;
+  }
+  // Custody bridge: read the Redeemed event independently; no Pix before it matches this redemption.
+  try {
+    const custody = await verifyAndRelease({ sessionId, identityId, redemptionId, quantity, txHash: hash });
+    if (!custody.ok) return { ok: false, status: custody.status, error: custody.error, code: custody.pending ? "CUSTODY_PENDING" : "CUSTODY_REJECTED" };
+  } catch (error) {
+    console.error("Lina custody verification failed", { detail: safeDetail(error) });
+    return { ok: false, status: 503, error: "Conferindo o registro público. O Pix é liberado em instantes; consulte novamente.", code: "CUSTODY_PENDING" };
+  }
+  return { ok: true };
+}
+
+async function settleTransferV2(sql, sessionId, transferId, identityId, toIdentity, quantity) {
+  const [row] = await sql`SELECT state FROM lina_demo_transfers WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId}`;
+  if (row?.state === "completed") return { ok: true };
+  if (row?.state !== "pending") return { ok: false, status: 409, error: "Esta transferência não foi concluída. Volte à carteira e revise de novo." };
+  try {
+    const hash = await transferV2({ sessionId, identityId, transferId, quantity, toIdentity });
+    await sql`UPDATE lina_demo_transfers SET state = 'completed', chain_tx_hash = ${hash}::text, chain_tx_submitted_at = coalesce(chain_tx_submitted_at, now())
+      WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'pending'`;
+    return { ok: true };
+  } catch (error) {
+    const failure = chainFailure(error);
+    if (failure.final) {
+      await sql`UPDATE lina_demo_transfers SET state = 'cancelled'
+        WHERE id = ${transferId}::uuid AND session_id = ${sessionId}::uuid AND from_identity = ${identityId} AND state = 'pending'`;
+      return { ...failure, error: `${failure.error} Suas cotas continuam na carteira.` };
+    }
+    console.error("Lina v2 transfer failed", { code: failure.code, detail: safeDetail(error) });
+    return { ok: false, status: 503, error: "Transferência pendente. Toque de novo para continuar a mesma transferência.", code: failure.code };
+  }
 }
