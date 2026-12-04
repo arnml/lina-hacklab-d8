@@ -33,6 +33,9 @@ let warned = false;
 function secret() {
   const value = process.env.LINA_DEMO_SIGNER_SECRET;
   if (value && value.length >= 16) return value;
+  // Without a dedicated secret, derive one from the issuer key that the server already keeps private.
+  const issuerKey = process.env.LINA_ISSUER_PRIVATE_KEY;
+  if (issuerKey && issuerKey.length >= 32) return createHmac("sha256", issuerKey).update("lina:demo-signer-secret:v1").digest("hex");
   if (!warned && process.env.NODE_ENV === "production") {
     warned = true;
     console.warn("LINA_DEMO_SIGNER_SECRET is not set; demo profiles use the development signing secret.");

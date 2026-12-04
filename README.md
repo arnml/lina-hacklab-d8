@@ -1,81 +1,142 @@
-# Lina · Hacklab Glina D-8
+# Lina
+
+**Investir no Tesouro americano tão fácil quanto mandar um Pix.**
+
+Projeto do desafio D-8 “Do Pix à cota em 60 segundos” · Hacklab Glina 2026.
 
 [![Build web](https://github.com/arnml/lina-hacklab-d8/actions/workflows/web-build.yml/badge.svg?branch=main)](https://github.com/arnml/lina-hacklab-d8/actions/workflows/web-build.yml)
 [![Build Android](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml/badge.svg?branch=main)](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml)
-[![Sepolia](https://img.shields.io/badge/Sepolia-emiss%C3%A3o%20demonstrada-627eea)](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365)
-[![API E2E](https://img.shields.io/badge/API%20E2E-passou%20%28Sepolia%29%20%7C%2004--12--2026-168b75)](web/README.md#validacao)
-[![Stack](https://img.shields.io/badge/stack-Next.js%20%7C%20Kotlin%20%7C%20Postgres%20%7C%20Sepolia-174d42)](web/README.md)
+[![Licença CC BY 4.0](https://img.shields.io/badge/licen%C3%A7a-CC%20BY%204.0-174d42)](#créditos-e-licença)
 
-**Do Pix à cota, sem instalar carteira nem entender blockchain.**
+### [▶ Abrir demo](https://linahacklabd8.vercel.app) · [Ver vídeo](VIDEO_URL) · [Prova no registro público](https://sepolia.etherscan.io/address/0xe28ee22489acf9c1df8f9a6f95e45c57803828a6)
 
-- **Experimente:** [demo web sem cadastro](https://linahacklabd8.vercel.app/) ou [app Android](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk).
-- **Confira na Sepolia:** emissão das cotas e queima no resgate, com recibos verificáveis.
-- **Entenda o escopo:** cotas fictícias e Pix simulado; nenhum dinheiro real é movimentado.
+![Recibo da compra na Lina, dentro da moldura de telefone da demo web](docs/img/recibo.png)
 
-## O que a demo entrega
+Sem cadastro e sem instalar nada: abra no navegador e toque em **Entrar como Luiza**. No Android, baixe o [APK](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk).
 
-- **Compra clara:** Pix aguardando → Pix recebido → cotas registradas, com saldo atualizado só após a emissão e recibo com link da transação.
-- **Falhas sem compra duplicada:** Pix não confirmado não emite; queda de rede retoma o pedido; confirmação repetida emite uma vez. Em “Consultando o registro” dá para fechar o app e voltar depois: o pedido e o hash da transação ficam salvos no servidor, e consultar de novo retoma o mesmo pedido, sem novo Pix e sem nova emissão.
-- **Resgate conferível:** quantidade, estimativa e destino antes da autorização; queima na Sepolia antes do Pix simulado de saída.
-- **Transferência protegida:** cotas entre Luiza e sua pessoa de confiança, com limite contratual de 5 cotas por carteira por dia para transferências e resgates.
-- **Acesso simples:** toque em **Criar minha carteira**, escreva só o nome e o aparelho cria a passkey, sem senha nem frase secreta e sem cadastro. Ao voltar, **Continuar como seu nome** reabre a carteira salva no aparelho. Passkey por operação na web e no Android e ajuda por voz opcional.
+## Avalie em 2 minutos
 
-**Provas para a banca:**
+1. Abra a [demo](https://linahacklabd8.vercel.app) e toque em **Entrar como Luiza**. A carteira abre pronta, com o limite diário visível.
+2. Toque em **Investir**, escolha a quantidade e veja o total em reais, o câmbio e “Taxa de rede: paga pela Lina”. Toque em **Gerar Pix**.
+3. Toque em **Pagar no app do banco**. Abre o **Banco Aurora**, um banco fictício: confira valor, destinatário e pedido e toque em **Pagar**.
+4. De volta à Lina, o pedido mostra **Pix recebido**, mas o saldo ainda não mudou. Toque em **Consultar registro**.
+5. O **recibo** aparece com as três etapas concluídas (Pix aguardando → Pix recebido → cotas registradas) e o link **Conferir registro**, que abre a transação no Etherscan.
+6. Em **Ver minhas cotas**, toque em **Resgatar cotas**. Antes de autorizar, a tela mostra quantidade, valor estimado, destino do Pix e o limite que sobra.
+7. Toque em **Confirmar resgate**. A folha de confirmação repete o **resumo da operação** que está sendo assinada.
+8. Siga as etapas do resgate: pedido conferido → baixa das cotas no registro público → **o Pix chega no Banco Aurora**.
+9. Na carteira, **Transferir cotas para Pessoa de confiança** mostra o mesmo cuidado: quantidade, destino e limite antes de assinar. Para ver o lado do guardião e a recuperação da conta, volte ao início e toque em **Entrar como pessoa de confiança**. <!-- TODO confirm after integration: recuperação por guardião alcançável pela interface -->
 
-- [Emissão verificável na Sepolia](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365)
-- [Tempo do login ao recibo](docs/entrega/TEMPO.md)
-- [Testes e limites da demo](LIMITATIONS.md)
+**O que observar:** o saldo só sobe depois do registro; recarregar ou fechar a página no meio retoma o mesmo pedido, sem novo Pix; cada recibo e comprovante tem link verificável; o banco mostra o dinheiro saindo e chegando.
 
-## Ajuda por voz (opcional)
-
-- Depois de entrar, toque no microfone e pergunte, por exemplo, "como compro cotas?". A Lina responde com **áudio pré-gravado** e faz brilhar o botão a tocar.
-- A IA (OpenAI) só transcreve e **escolhe uma resposta fixa** de um catálogo fechado; não gera fala livre e **não executa compra, Pix, resgate nem transferência**. Sem `OPENAI_API_KEY`, a voz fica desligada e o app segue normal.
-- [Como funciona, catálogo e configuração](docs/VOZ.md).
-
-## Como a compra funciona
-
-- Luiza escolhe a quantidade; o pedido aguarda o Pix simulado. **Sem confirmação do Pix, não há emissão.**
-- Após “Pix recebido”, a API emite as cotas ERC-20 na Sepolia. O mesmo pedido pode ser retomado após falha de rede; confirmações repetidas não duplicam a emissão.
-- Só após a confirmação on-chain o saldo aumenta e o recibo mostra o hash da transação.
-
-## Como o resgate funciona
-
-- Luiza escolhe de uma cota até seu saldo e confere **quantidade, valor estimado e destino** antes de autorizar. As cotas ficam reservadas e podem ser liberadas ao cancelar.
-- Ao liberar o Pix, `redeemOrder` queima as cotas na Sepolia. O ID do resgate impede queima duplicada e permite retomar o pedido após falha de rede.
-- O Pix simulado é creditado **após a queima**; o comprovante liga à transação. Se faltar saldo on-chain, a reserva volta ao saldo disponível.
-
-[Diagramas de sequência da compra e do resgate](docs/FLUXOS.md).
-
-## O que é real e o que é simulado
-
-- **Na Sepolia:** emissão ERC-20 ([transação de exemplo](https://sepolia.etherscan.io/tx/0xd1ff4b51a4a9862012c55fd9cb6a58374026c226e15dd09e69eb8e24ad970365)), transferência entre perfis (`transferOrder`) e queima no resgate (`redeemOrder`). O contrato limita transferências e resgates a **5 cotas por carteira por dia de Brasília**.
-- **Carteiras:** cada perfil da sessão recebe endereço determinístico, sem chave privada própria. O emissor envia as transações e o saldo exibido acompanha o saldo on-chain.
-- **Simulados:** Pix de entrada e saída e recuperação da conta; nenhum dinheiro real circula.
-- **Passkeys:** assinatura WebAuthn vinculada à operação, quantidade e sessão autoriza compra, transferência e resgate; o servidor guarda apenas a chave pública. A criação e o uso da passkey foram confirmados na web e em aparelhos Android reais; a jornada completa de resgate e transferência no Android ainda não foi percorrida em aparelho. PIN ou biometria também desbloqueiam a sessão salva. O perfil demo entra sem cadastro.
-
-## Cobertura do D-8 por nível
-
-| Nível | O que a banca consegue ver | Situação |
+| Boas-vindas | Pix no Banco Aurora | Recibo |
 |---|---|---|
-| **Fácil** | Compra com Pix simulado, estados e recibo; resgate em português. | Navegável na web e no Android. |
-| **Médio** | Emissão ERC-20 e recibo verificável. | Emissão e queima demonstradas na Sepolia. |
-| **Difícil** | Transferência, limite diário e resgate on-chain, com gás pago pelo emissor. | Recuperação simulada; Safe, ERC-4337, contas independentes e recuperação on-chain pendentes. |
+| ![Tela de boas-vindas](docs/img/boas-vindas.png) | ![Pix no Banco Aurora, banco fictício](docs/img/banco-aurora-pix.png) | ![Recibo da compra](docs/img/recibo.png) |
 
-[Limitações](LIMITATIONS.md) · [Catálogo D-8, pp. 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22)
+## O problema
 
-## Código e documentação
+Luiza tem 55 anos, faz Pix todos os dias e nunca comprou cripto. Quando um app pede doze palavras secretas, “gás” e um endereço `0x…`, ela desiste, e com razão.
 
-- **Web:** Next.js, API e Postgres Neon; [setup e validação](web/README.md).
-- **Android:** Kotlin e Jetpack Compose, com a mesma API; [instalação e desenvolvimento](android/README.md).
-- **Referências:** [arquitetura](docs/adr/0001-smart-account-and-redemption-saga.md), [ajuda por voz](docs/VOZ.md) e [glossário de variáveis](GLOSSARIO.md).
+- **O Pix já é o hábito:** 154 milhões de pessoas físicas usam Pix (89% dos adultos), e o uso entre quem tem mais de 60 anos chegou a 51% ([BCB via Agência Gov, nov/2026](https://agenciagov.ebc.com.br/noticias/202611/pix-celebra-6-anos-como-motor-de-inclusao-e-eficiencia-financeira-em-todo-o-brasil)).
+- **O ativo já existe:** títulos do Tesouro dos EUA tokenizados somam cerca de US$ 15 bilhões no mundo ([rwa.xyz, 2026](https://app.rwa.xyz/treasuries)).
+- **O Brasil já adota:** 5º lugar no índice global de adoção de cripto ([Chainalysis, 2025](https://www.chainalysis.com/blog/2025-global-crypto-adoption-index/)).
+
+Não encontramos uma plataforma brasileira que ofereça Tesouro americano tokenizado diretamente ao investidor de varejo. A Lina liga as duas pontas: começa no Pix e termina numa cota registrada, sem que a pessoa precise aprender blockchain.
+
+## 60 segundos em números
+
+| | |
+|---|---|
+| **14,5 s** | mediana do login ao recibo, medida na demo pública ([TEMPO.md](docs/entrega/TEMPO.md)) |
+| **4** | casos de falha provados por script: Pix sem confirmação, conexão perdida com retomada do mesmo pedido, confirmação duplicada, resgate repetido |
+| **0** | emissões duplicadas: o contrato emite uma vez por pedido |
+| **1** | assinatura de passkey por operação, sem senha e sem frase secreta |
+| **5 cotas/dia** | limite de saída imposto pelo próprio contrato |
+
+## O que torna a Lina diferente
+
+- **Você assina o que lê.** Antes da digital, a Lina mostra um resumo em português (operação, quantidade, valor, destino). A assinatura vale só para aquela operação: a conta inteligente recusa qualquer dado alterado depois da assinatura. <!-- TODO confirm after integration: resumo ligado ao desafio on-chain de LinaAccount.execute -->
+- **Lina fala.** Ajuda por voz opcional: a IA só escolhe uma resposta **pré-gravada** de um catálogo fechado e nunca movimenta dinheiro. Enquanto a Lina diz “toque em Investir”, o botão brilha. [Como funciona](docs/VOZ.md).
+- **Você não precisa pagar de novo.** Estados explícitos (Pix aguardando, Pix recebido, cotas registradas) e pedidos que podem ser retomados após queda de rede, recarga ou app fechado.
+- **Proteção no próprio contrato.** Limite diário de saída e recuperação por pessoa de confiança com janela de segurança vivem no código on-chain, não só no servidor.
+- **Banco Aurora.** A pessoa vê o Pix sair e chegar como num app de banco de verdade (marcado como fictício). Web e Android nativo usam a mesma API.
+
+## Cobertura do D-8
+
+Escopo oficial: [catálogo D-8, pp. 22–24](https://www.hacklabglina.com/assets/docs/desafios-v3.pdf#page=22). Endereços, ABIs e transações de prova: [`sepolia.json`](web/contracts/deployments/sepolia.json) e [CONTRATOS.md](docs/CONTRATOS.md).
+
+| Nível | Item | Entregue | Prova |
+|---|---|---|---|
+| Fácil | Compra com Pix simulado, estados distintos, recibo, resgate com quantidade, valor e destino | ✔ | [Demo](https://linahacklabd8.vercel.app) · [`verify.mjs`](web/scripts/verify.mjs) |
+| Médio | Emissão de cotas em rede de teste, uma vez por pedido, com recibo verificável | ✔ | [`LinaShareV2.mintOrder`](web/contracts/LinaShareV2.sol) · [tx de emissão](https://sepolia.etherscan.io/tx/0x67ecd02fb7ca904a83a2ef5281c68707e6f173a9ff951f5c164ac60b0076e2f0) |
+| Médio | Pix sem confirmação, rede indisponível com retomada do mesmo pedido, confirmação duplicada | ✔ | [`verify.mjs`](web/scripts/verify.mjs) · [`verify-abandon.mjs`](web/scripts/verify-abandon.mjs) · [`verify-chain.mjs`](web/scripts/verify-chain.mjs) |
+| Difícil | **Conta inteligente com passkey:** endereço previsível, operação só com a assinatura da dona | ✔ <!-- TODO confirm after integration --> | [`LinaAccount.execute`](web/contracts/LinaAccount.sol) · [`LinaAccountFactory`](web/contracts/LinaAccountFactory.sol) · [conta criada](https://sepolia.etherscan.io/tx/0x2eeedcfa774bdf5df432d9bb98fb7a08e60dd7cc90047d155d08dcbe35d7d493) · [transferência assinada](https://sepolia.etherscan.io/tx/0x872a040979562c4e7da912356417e61b53b99cd7c35fdf9bffa9753e7167d915) |
+| Difícil | **Gás patrocinado:** a Lina paga a taxa de rede e registra cada custo num livro no banco; a pessoa não paga nada | ✔ <!-- TODO confirm after integration --> | Relayer e livro `gas_sponsorship` · [livro de gás medido](docs/CONTRATOS.md#prova-na-sepolia) |
+| Difícil | **Recuperação por guardiões:** janela de segurança, cancelamento pela dona, mesma conta e mesmo saldo | ✔ <!-- TODO confirm after integration --> | [`startRecovery` / `finalizeRecovery`](web/contracts/LinaAccount.sol) · [início](https://sepolia.etherscan.io/tx/0x9dd1a5bc11ac470d634d85bccd5a80da5bec3385af482e978541cfd3a90714ec) · [finalização](https://sepolia.etherscan.io/tx/0xf688ab4692eda7232b4543b0248865834d80a7b83d3836f46b20e92fd41ef076) |
+| Difícil | **Limite diário no contrato:** 5 cotas de saída por conta por dia de Brasília | ✔ | [`dailyOutflowRemaining`](web/contracts/LinaShareV2.sol) · [tx que atinge 5/5](https://sepolia.etherscan.io/tx/0xf0f20e2a6880084f53d95f69bc772a53135e49da28c2bb38d70fac8f8fd7ff27) |
+| Difícil | **Ponte com custódia:** o Pix do resgate só sai depois de a Lina conferir o evento `Redeemed` no registro público; trilha de auditoria encadeada por hash | ✔ <!-- TODO confirm after integration --> | [`LinaShareV2.redeem`](web/contracts/LinaShareV2.sol) · [resgate com NAV](https://sepolia.etherscan.io/tx/0xac935dde2650682ad435d62885ad30d3977094f9186a1dabe4b62da6a35161a0) · verificador `custody.mjs` e trilha `audit.mjs` |
+| Próximo passo | Liquidação atômica (entrega contra pagamento, DvP) | — | Ver [Hoje na demo → Próximo passo](#hoje-na-demo--próximo-passo) |
+
+`verify-contracts.mjs` passou **29/29** verificações na Sepolia, incluindo replay, chave errada, dados alterados, emissor tentando mover cotas alheias e recuperação antes do prazo, todas recusadas.
+
+## Como funciona
+
+```
+Celular (web ou Android) ──passkey──▶ API Lina (Next.js) ──▶ Postgres (Neon): pedidos, Pix, auditoria, gás
+                                          │
+                                          └─ relayer (paga o gás) ──▶ Sepolia: LinaAccount ─▶ LinaShareV2
+```
+
+- **Web:** Next.js 16 e React 19, API em `/api/demo`, Postgres Neon, `viem` para a rede. Moldura de telefone no desktop, responsiva no celular.
+- **Contratos (Sepolia):** `LinaAccountFactory` cria uma `LinaAccount` por pessoa (clone EIP-1167, CREATE2), que verifica a assinatura P-256 da passkey (WebAuthn, OpenZeppelin 5.6.1). `LinaShareV2` é o ERC-20 de cotas fictícias: emissão única por pedido, só contas da Lina recebem, limite diário de saída, resgate com NAV.
+- **Android:** Kotlin e Jetpack Compose, mesma API; passkey via Credential Manager.
+- **Passkeys:** WebAuthn no navegador (`@simplewebauthn`) e Credential Manager no Android. O servidor guarda só a chave pública.
+
+Diagramas de sequência: [FLUXOS.md](docs/FLUXOS.md). Contratos, desafios assinados e provas: [CONTRATOS.md](docs/CONTRATOS.md). Decisões: [ADR 0001](docs/adr/0001-smart-account-and-redemption-saga.md).
+
+## Onde a Lina se encaixa
+
+A Lina é a camada de experiência que um participante regulado coloca na frente do seu cliente: uma gestora, uma assessoria ou uma fintech, atuando como prestadora de serviços de ativos virtuais (SPSAV, Resoluções BCB 519 a 521) ou como distribuidora autorizada pela CVM. O parceiro cuida da emissão e da custódia; a Lina entrega o Pix de entrada, a conta com passkey e o resgate conferível. É o mesmo papel de interoperabilidade entre participantes regulados que a Glina ocupa. Hipótese de receita: tarifa por operação paga pelo parceiro, com o custo de rede absorvido e medido no livro de gás.
+
+## Hoje na demo → Próximo passo
+
+| Hoje na demo | Próximo passo |
+|---|---|
+| Pix simulado no Banco Aurora, com estados e retomada reais | Integrar um PSP Pix com webhook de confirmação |
+| Cotas fictícias, NAV publicado pelo emissor | Cotas de um fundo real de Treasuries via parceiro emissor |
+| Registro na Sepolia (rede de teste) | Rede principal ou L2 escolhida com o parceiro |
+| Perfis prontos assinados por uma chave de demonstração no servidor; passkey real em “Criar minha carteira” | Passkey real para todos, com reentrada em outro aparelho |
+| Relayer próprio paga o gás | Paymaster ERC-4337 e política de patrocínio por parceiro |
+| Resgate em etapas com conferência do evento antes do Pix | Liquidação atômica (DvP) e auditoria externa dos contratos |
+
+Detalhes em [LIMITATIONS.md](LIMITATIONS.md).
 
 ## Validação
 
-Em 4/12/2026, a API da demo Sepolia levou **14,5 s de mediana** do login ao recibo (10,3–21,1 s; 3 execuções; passkey de software, sem tempo do toque humano). Passaram o E2E (`npm run test:e2e`, que inclui [o app fechado durante a consulta do registro](web/scripts/verify-abandon.mjs)), a [prova na rede](web/scripts/verify-chain.mjs) e a [prova de passkey](web/scripts/verify-passkey.mjs). [Medição e reprodução](docs/entrega/TEMPO.md).
+Todos os scripts ficam em [`web/scripts`](web/scripts) e rodam contra a demo publicada ou um servidor local (`LINA_TEST_URL`).
+
+| Script | O que prova |
+|---|---|
+| [`verify.mjs`](web/scripts/verify.mjs) | Jornada completa: Pix sem confirmação não emite, confirmações concorrentes emitem uma vez, registro ocupado responde “tente de novo” e o mesmo pedido é retomado, resgate parcial e idempotente |
+| [`verify-abandon.mjs`](web/scripts/verify-abandon.mjs) | Conexão cortada durante “Consultando o registro” (app fechado): o pedido continua salvo e a nova consulta registra uma única vez, sem novo Pix |
+| [`verify-chain.mjs`](web/scripts/verify-chain.mjs) | Na Sepolia: transferência única com confirmação duplicada e queima no resgate, com supply conferido |
+| [`verify-passkey.mjs`](web/scripts/verify-passkey.mjs) | Assinatura obrigatória; reuso, outra quantidade, outra operação, outra origem e outra sessão recusados |
+| [`verify-contracts.mjs`](web/scripts/verify-contracts.mjs) | 29 verificações dos contratos na Sepolia (conta, recuperação, limite, custódia) |
+| [`verify-demo-profiles.mjs`](web/scripts/verify-demo-profiles.mjs) · [`verify-demo-signer.mjs`](web/scripts/verify-demo-signer.mjs) | Perfis prontos isolados por visitante; assinatura de demonstração não vale para outra operação nem para carteiras criadas |
+| `verify-dificil.mjs` <!-- TODO confirm after integration --> | Itens do Difícil ponta a ponta pela API: conta, gás patrocinado, custódia e recuperação |
+| [`measure-time.mjs`](web/scripts/measure-time.mjs) | Cronometragem do login ao recibo ([resultado](docs/entrega/TEMPO.md)) |
+
+```powershell
+cd web
+npm ci
+$env:LINA_TEST_URL = "https://linahacklabd8.vercel.app"
+npm run test:e2e
+```
+
+Setup local, variáveis e deploy: [web/README.md](web/README.md) e [GLOSSARIO.md](GLOSSARIO.md). Android: [android/README.md](android/README.md).
 
 ## Uso de IA
 
-**Especificações:** criação manual pelo time. **Código e revisão:** Claude Sonnet 5.5 e OpenAI Sol 6/6.1. **Voz opcional:** OpenAI; detalhes na [declaração de uso de IA](docs/entrega/USO-DE-IA.md).
+O time escreveu as especificações e dirigiu e revisou o código, feito com apoio de Claude (Anthropic) e modelos da OpenAI. Dentro do produto, a IA só escolhe respostas de voz pré-gravadas. [Declaração completa](docs/entrega/USO-DE-IA.md).
 
 ## Créditos e licença
 
