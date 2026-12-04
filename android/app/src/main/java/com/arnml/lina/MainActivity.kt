@@ -1,15 +1,18 @@
 package com.arnml.lina
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.Crossfade
@@ -170,6 +173,13 @@ class MainActivity : FragmentActivity() {
     private var unlockPromptShowing = false
     private var needsUnlockOnResume = false
     private var welcomePlayed = false
+    private val createWalletCredential = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        unlockPromptShowing = false
+        if (view == Screen.CREATE) {
+            if (result.resultCode == RESULT_OK) createConfirmedWallet()
+            else error = "Confirmação cancelada. Toque em Criar carteira e chave para tentar novamente."
+        }
+    }
     private val tokenStore by lazy { TokenStore(this) }
     private val api by lazy { LinaApi(BuildConfig.API_URL) }
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -230,12 +240,51 @@ class MainActivity : FragmentActivity() {
             return
         }
         view = Screen.UNLOCK
+        showDevicePrompt("Desbloquear Lina", "Continue na sessão salva neste aparelho", allowed, ::restoreSession)
+    }
+
+    private fun confirmWalletCreation() {
+        if (busy || unlockPromptShowing) return
+        val title = "Confirme o bloqueio de tela"
+        val subtitle = "Use o PIN, o padrão ou a senha do aparelho para criar sua carteira."
+        val setupMessage = "Configure um PIN, padrão ou senha de bloqueio de tela para criar sua carteira."
+        error = ""
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val allowed = BiometricManager.Authenticators.DEVICE_CREDENTIAL
+            if (BiometricManager.from(this).canAuthenticate(allowed) != BiometricManager.BIOMETRIC_SUCCESS) {
+                error = setupMessage
+                return
+            }
+            showDevicePrompt(title, subtitle, allowed, ::createConfirmedWallet)
+        } else {
+            val keyguard = getSystemService(KeyguardManager::class.java)
+            @Suppress("DEPRECATION")
+            val intent = keyguard?.createConfirmDeviceCredentialIntent(title, subtitle)
+            if (intent == null) {
+                error = setupMessage
+                return
+            }
+            unlockPromptShowing = true
+            createWalletCredential.launch(intent)
+        }
+    }
+
+    private fun createConfirmedWallet() {
+        if (view != Screen.CREATE || busy) return
+        request(
+            "signIn", Screen.WALLET,
+            JSONObject().put("profileId", OWNER_PROFILE).put("displayName", walletName.trim()),
+            slow = "Criando sua carteira" to "O Android pode pedir para salvar a chave da sua carteira.",
+        )
+    }
+
+    private fun showDevicePrompt(title: String, subtitle: String, allowed: Int, onConfirmed: () -> Unit) {
         unlockPromptShowing = true
         val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                     unlockPromptShowing = false
-                    restoreSession()
+                    onConfirmed()
                 }
 
                 override fun onAuthenticationError(code: Int, message: CharSequence) {
@@ -245,8 +294,8 @@ class MainActivity : FragmentActivity() {
             })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Desbloquear Lina")
-                .setSubtitle("Continue na sessão salva neste aparelho")
+                .setTitle(title)
+                .setSubtitle(subtitle)
                 .setAllowedAuthenticators(allowed)
                 .build()
         )
@@ -883,7 +932,7 @@ class MainActivity : FragmentActivity() {
         Text(
             when (screen) {
                 Screen.WELCOME -> if (savedName != null) "Sua carteira está salva neste aparelho." else "Compre cotas do Tesouro dos EUA com Pix, sem senha nem frase secreta."
-                Screen.CREATE -> "Como podemos te chamar? Depois, o celular vai pedir sua digital, rosto ou PIN para criar a chave da carteira. Não existem senhas nem doze palavras."
+                Screen.CREATE -> "Como podemos te chamar? Confirme o bloqueio de tela do aparelho para criar sua carteira."
                 Screen.UNLOCK -> "Use a digital ou a senha do aparelho para abrir a sessão salva."
                 else -> ""
             },
@@ -944,8 +993,7 @@ class MainActivity : FragmentActivity() {
                     Spacer(Modifier.height(8.dp))
                 }
                 Action("Criar carteira e chave", ActionStyle.Light, enabled = valid, voiceAction = "create-wallet-submit", highlighted = valid) {
-                    request("signIn", Screen.WALLET, JSONObject().put("profileId", OWNER_PROFILE).put("displayName", walletName.trim()),
-                        slow = "Criando sua carteira" to "Confirme com digital, rosto ou PIN para criar a chave da sua carteira.")
+                    confirmWalletCreation()
                 }
                 Action("Voltar", ActionStyle.LightOutline, pressFeedback = false) { view = Screen.WELCOME }
             }
