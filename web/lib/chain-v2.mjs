@@ -33,8 +33,8 @@ export function chainV2Enabled() {
 }
 
 export function recoveryDelaySeconds() {
-  const value = Number(process.env.LINA_RECOVERY_DELAY_SECONDS ?? 120);
-  return Number.isInteger(value) && value >= 10 && value <= 30 * 86400 ? value : 120;
+  const value = Number(process.env.LINA_RECOVERY_DELAY_SECONDS ?? 60);
+  return Number.isInteger(value) && value >= 10 && value <= 30 * 86400 ? value : 60;
 }
 
 let cached = null;

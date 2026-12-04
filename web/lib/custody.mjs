@@ -14,6 +14,7 @@ import { accountRow, expectedNavE6, navMaxAgeSeconds } from "./account.mjs";
 import { auditSafe } from "./audit.mjs";
 import { ABI, SHARE, opKeyBytes, read, txUrl, v2 } from "./chain-v2.mjs";
 import { database } from "./db.mjs";
+import { waitForHead } from "./relayer.mjs";
 
 export const confirmationsRequired = () => Math.max(1, Number(process.env.LINA_CUSTODY_CONFIRMATIONS ?? 2) || 2);
 const same = (a, b) => String(a ?? "").toLowerCase() === String(b ?? "").toLowerCase();
@@ -70,7 +71,12 @@ export async function verifyAndRelease({ sessionId, identityId, redemptionId, qu
   const sql = database();
   const [existing] = await sql`SELECT verification FROM custody_payouts WHERE redemption_id = ${redemptionId}::uuid`;
   if (existing) return { ok: true, released: false, evidence: JSON.parse(existing.verification).evidence };
-  const verification = await verifyRedemptionEvidence({ sessionId, identityId, redemptionId, quantity, txHash });
+  let verification = await verifyRedemptionEvidence({ sessionId, identityId, redemptionId, quantity, txHash });
+  if (verification.pending && verification.evidence) {
+    // Everything matches but the block is too fresh: wait (bounded) for the confirmations, then read again.
+    await waitForHead(BigInt(verification.evidence.blockNumber) + BigInt(confirmationsRequired() - 1), 30_000);
+    verification = await verifyRedemptionEvidence({ sessionId, identityId, redemptionId, quantity, txHash });
+  }
   if (verification.pending) {
     return { ok: false, pending: true, status: 503, error: "Conferindo o registro público. O Pix é liberado em instantes; consulte novamente.", checks: verification.checks };
   }

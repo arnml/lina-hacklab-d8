@@ -2,8 +2,10 @@
 // Screens of the "Difícil" level (contracts v2). Pure presentational components with explicit props, to be wired
 // into page.jsx. Data comes from the API actions in lib/dificil-api.mjs (recoveryStatus, gasLedger, auditTrail,
 // custodyStatus). User-facing text avoids jargon: "registro público", "baixa das cotas", "taxa de rede paga pela Lina".
+import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { formatBrl } from "./format";
+import { SPRING } from "./motion-parts";
 import { Button } from "./screens";
 
 function Row({ label, children }) {
@@ -140,4 +142,73 @@ export function CustodyVerificationStep({ custody }) {
       {custody.evidence?.txUrl && <a href={custody.evidence.txUrl} target="_blank" rel="noreferrer">Conferir registro da baixa das cotas</a>}
     </details>}
   </section>;
+}
+
+/** Soft entrance used by every Difícil card (same spring as the rest of the app). */
+function Reveal({ children, delay = 0 }) {
+  const reduce = useReducedMotion();
+  return <motion.div initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ ...SPRING, delay: reduce ? 0 : delay }}>{children}</motion.div>;
+}
+
+/**
+ * Wallet extras in the public-registry mode: pending recovery for the trusted person, the network-fee card,
+ * the activity trail entry and a discreet "Perdi meu celular" for the holder.
+ * Props: status (dificilStatus), profileId, busy, onOpenRecovery(), onOpenAudit().
+ */
+export function DificilWalletPanel({ status, profileId, busy, onOpenRecovery, onOpenAudit }) {
+  if (!status?.chainVersion) return null;
+  const recovery = status.recovery;
+  const active = recovery && ["waiting_guardian", "waiting_delay", "waiting_device"].includes(recovery.state);
+  return <Reveal delay={0.1}>
+    {profileId === "guardian" && recovery?.state === "waiting_guardian" && <section className="card recovery-card">
+      <h2>Pedido de recuperação</h2>
+      <p>Luiza pediu para voltar a acessar a conta em um aparelho novo. Confira antes de aprovar.</p>
+      <Button disabled={busy} onClick={onOpenRecovery}>Revisar pedido</Button>
+    </section>}
+    {profileId === "luiza" && active && <section className="card recovery-card">
+      <h2>Recuperação em andamento</h2>
+      <p>{recovery.state === "waiting_delay" ? "A pessoa de confiança aprovou. O prazo de segurança está correndo." : "Aguardando a pessoa de confiança aprovar."}</p>
+      <Button variant="secondary" disabled={busy} onClick={onOpenRecovery}>Ver recuperação</Button>
+    </section>}
+    {status.sponsorship?.rows?.length > 0 && <SponsoredFeeCard ledger={status.sponsorship} />}
+    <div className="button-list">
+      <Button variant="secondary" disabled={busy} onClick={onOpenAudit}>Atividade conferível</Button>
+      {profileId === "luiza" && !active && status.account?.created && <Button variant="link" disabled={busy} onClick={onOpenRecovery}>Perdi meu celular</Button>}
+    </div>
+  </Reveal>;
+}
+
+/**
+ * The whole recovery journey on one screen, by state and role.
+ * Props: recovery (recoveryStatus.recovery), profileId, balance, accountAddress, busy, error,
+ * onBegin({ deviceLabel }), onApprove(), onCancel(), onFinalize(), onSwitchProfile(identity), onDone().
+ */
+export function RecoveryFlow({ recovery, profileId, balance, accountAddress, busy, error, onBegin, onApprove, onCancel, onFinalize, onSwitchProfile, onDone }) {
+  const state = recovery?.state;
+  const finished = !recovery || ["completed", "cancelled", "expired"].includes(state);
+  const switchTo = identity => <Button variant="secondary" disabled={busy} onClick={() => onSwitchProfile(identity)}>
+    {identity === "guardian" ? "Abrir como pessoa de confiança" : "Voltar para Luiza"}</Button>;
+  if (profileId === "luiza" && (finished && !(recovery && ["completed", "cancelled"].includes(state) && recovery.justFinished))) {
+    return <Reveal><RecoveryRequestScreen busy={busy} error={error} onStart={onBegin} /></Reveal>;
+  }
+  if (recovery && ["completed", "cancelled"].includes(state)) {
+    return <Reveal><RecoveryDoneScreen recovery={recovery} balance={balance} onDone={onDone} />
+      {accountAddress && <p className="simulation-label">Mesma conta: {accountAddress.slice(0, 8)}…{accountAddress.slice(-6)}</p>}</Reveal>;
+  }
+  if (state === "waiting_guardian" && recovery.role === "guardian") {
+    return <Reveal><GuardianApprovalScreen recovery={recovery} busy={busy} error={error} onApprove={onApprove} />{switchTo("luiza")}</Reveal>;
+  }
+  if (state === "waiting_guardian" || state === "waiting_device") {
+    return <Reveal><section className="card recovery-card">
+      <h2>Pedido enviado</h2>
+      <p>Aparelho novo cadastrado: {recovery.deviceLabel}. Agora a pessoa de confiança precisa conferir e aprovar.</p>
+      {error && <p role="alert">{error}</p>}
+      {switchTo("guardian")}
+    </section></Reveal>;
+  }
+  if (state === "waiting_delay") {
+    return <Reveal><RecoveryWindowScreen recovery={recovery} busy={busy} error={error} onCancel={onCancel} onFinalize={onFinalize} />
+      {switchTo(profileId === "guardian" ? "luiza" : "guardian")}</Reveal>;
+  }
+  return <Reveal><section className="card recovery-card"><h2>Recuperação</h2><p>Nenhum pedido aberto.</p>{onDone && <Button onClick={onDone}>Voltar para a carteira</Button>}</section></Reveal>;
 }

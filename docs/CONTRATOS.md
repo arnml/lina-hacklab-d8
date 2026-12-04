@@ -57,7 +57,7 @@ struct WebAuthnAuth { bytes32 r; bytes32 s; uint256 challengeIndex; uint256 type
 2. Durante o prazo, a dona (chave atual) pode assinar `cancel` → `cancelRecovery(auth)`. Ela também continua podendo usar `execute`.
 3. Depois de `readyAt`, qualquer um chama `finalizeRecovery()`: mesmo endereço, mesmo saldo, chave nova; o `nonce` avança e invalida asserções preparadas para a chave antiga.
 
-O prazo é fixado por conta na criação (máximo 30 dias). Demo: 120 s; testes: 30 s. Só uma recuperação pendente por vez. A dona pode trocar o guardião com `execute(account, setGuardian(gx, gy))`.
+O prazo é fixado por conta na criação (máximo 30 dias). Demo: 60 s (padrão do app); testes: 30 s. Só uma recuperação pendente por vez. A dona pode trocar o guardião com `execute(account, setGuardian(gx, gy))`.
 
 ## Eventos
 
