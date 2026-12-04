@@ -263,7 +263,7 @@ function PixCode({ code, value }) {
 
 export function Pix({ order, orderCode, busy, onViewWallet, onPay }) {
   return <>
-    <h1>Pague {purchaseValue(order.quantity)} com Pix</h1>
+    <h1>Pague com Pix</h1>
     {order.pixCode && <PixCode code={order.pixCode} value={purchaseValue(order.quantity)} />}
     <Detail label="Pedido">{orderCode}</Detail>
     <Detail label="Situação">Aguardando pagamento</Detail>

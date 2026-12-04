@@ -1136,7 +1136,7 @@ class MainActivity : FragmentActivity() {
 
     private fun pixPage(order: Order) = PageContent(
         body = {
-            Heading("Pague ${purchaseValue(order.quantity)} com Pix")
+            Heading("Pague com Pix")
             order.pixCode?.let { PixCodeCard(it, purchaseValue(order.quantity)); Spacer(Modifier.height(10.dp)) }
             Detail("Pedido", order.code)
             Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
