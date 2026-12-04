@@ -43,6 +43,9 @@ export async function chainOperationChallenge({ sessionId, identityId, rp, targe
 export async function authorizeChainOperation({ sessionId, identityId, rp, action, id, quantity, toIdentity, proof }) {
   const opKey = action === "transfer" ? transferOpKey(id) : redeemOpKey(id);
   let effectiveProof = proof;
+  if (!proof?.challengeId && (await accountRow(sessionId, identityId))?.state !== "created") {
+    return { ok: false, status: 409, error: "Você não tem cotas suficientes para essa operação.", code: "NO_SHARES" };
+  }
   if (!effectiveProof?.challengeId && passkeyMode() === "off") {
     // Passkeys off: the profile's key is server-held, so the server prepares and signs the execute challenge itself.
     const issued = await chainOperationChallenge({ sessionId, identityId, rp, target: { action, id, quantity, toIdentity } });

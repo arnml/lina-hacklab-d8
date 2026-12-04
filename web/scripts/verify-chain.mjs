@@ -7,13 +7,15 @@ import { loadEnvFile } from "node:process";
 import { createPublicClient, http, parseUnits } from "viem";
 import { sepolia } from "viem/chains";
 import { createSigner, targetFor } from "./software-passkey.mjs";
+import { chainV2Enabled, v2 } from "../lib/chain-v2.mjs";
 
 for (const file of [".env.local", ".env"]) if (existsSync(file)) loadEnvFile(file);
 assert.equal(process.env.LINA_CHAIN_MODE, "sepolia", "Rode com LINA_CHAIN_MODE=sepolia.");
 const ENDPOINT = `${process.env.LINA_TEST_URL ?? "http://localhost:3108"}/api/demo`;
 const chain = createPublicClient({ chain: sepolia, transport: http(process.env.LINA_SEPOLIA_RPC_URL) });
 const read = (functionName, args = []) => chain.readContract({
-  address: process.env.LINA_SHARE_CONTRACT_ADDRESS,
+  // v2 (default in Sepolia mode): shares live in LinaShareV2 at each profile's LinaAccount.
+  address: chainV2Enabled() ? v2().token : process.env.LINA_SHARE_CONTRACT_ADDRESS,
   abi: [
     { type: "function", name: "totalSupply", stateMutability: "view", inputs: [], outputs: [{ type: "uint256" }] },
     { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ type: "uint256" }] },

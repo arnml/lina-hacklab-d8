@@ -72,6 +72,8 @@ export function createSigner({ call, origin, rpID }) {
         if (registered.status !== 200) throw new Error(`cadastro da passkey falhou: ${registered.status}`);
         challenge = await call({ action: "passkeyChallenge", profileId: profile, target });
       }
+      if (challenge.data.kind === "demo") return challenge.data.proof; // server-held demo key (v2 chain challenge)
+      if (!challenge.data.options) return null; // refused before signing (e.g. no shares): the API answers the operation
       return { challengeId: challenge.data.challengeId, response: key.get(challenge.data.options) };
     },
   };

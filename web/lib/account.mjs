@@ -222,6 +222,8 @@ export async function issueOperationChallenge({ sessionId, identityId, rp, targe
   const action = target.action;
   const quantity = Number(target.quantity);
   if (!Number.isInteger(quantity) || quantity < 1) return fail("Quantidade inválida.", 400, "INVALID");
+  // A sender without an account has never received shares: refuse before creating anything on-chain.
+  if ((await accountRow(sessionId, identityId))?.state !== "created") return fail("Você não tem cotas suficientes para essa operação.", 409, "NO_SHARES");
   const account = await ensureAccount(sessionId, identityId);
   const inflight = await inFlightForAccount(account.address);
   const opKey = action === "transfer" ? transferOpKey(target.id) : redeemOpKey(target.id);
