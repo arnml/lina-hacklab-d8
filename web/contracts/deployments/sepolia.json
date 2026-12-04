@@ -1,0 +1,340 @@
+{
+  "network": "sepolia",
+  "chainId": 11155111,
+  "explorer": "https://sepolia.etherscan.io",
+  "issuer": "0xFB62196f567038810E967b07e10D99b2A9E212d4",
+  "deployedAt": "2026-12-04T17:10:53.310Z",
+  "compiler": {
+    "solc": "0.8.39 (npm solc)",
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "evmVersion": "cancun",
+    "openzeppelin": "5.6.1"
+  },
+  "contracts": {
+    "LinaAccountFactory": {
+      "address": "0x5b551c34b26eb8ec4d10b45e14ee4353ee970c6c",
+      "deployBlock": 12270767,
+      "deployTx": "0x6bde30e2d8e1117462cce71ef9c8a5a13149538018b2b3424016610bdf43d05f",
+      "gasUsed": 14816247,
+      "abi": "web/contracts/abi/LinaAccountFactory.json",
+      "source": "web/contracts/LinaAccountFactory.sol"
+    },
+    "LinaAccountImplementation": {
+      "address": "0x6955429A728fd196dfb51D4795D9563506Ad1Be0",
+      "deployBlock": 12270767,
+      "deployTx": "0x6bde30e2d8e1117462cce71ef9c8a5a13149538018b2b3424016610bdf43d05f",
+      "abi": "web/contracts/abi/LinaAccount.json",
+      "source": "web/contracts/LinaAccount.sol"
+    },
+    "LinaShareV2": {
+      "address": "0xe28ee22489acf9c1df8f9a6f95e45c57803828a6",
+      "deployBlock": 12270768,
+      "deployTx": "0x4e799fa80ad941c0695506d7e5233f9ecd646ee2804de56c1c5186dfbd1910f1",
+      "gasUsed": 7093826,
+      "abi": "web/contracts/abi/LinaShareV2.json",
+      "source": "web/contracts/LinaShareV2.sol",
+      "initialNavE6": "48500000"
+    }
+  },
+  "verification": {
+    "ranAt": "2026-12-04T17:23:22.713Z",
+    "script": "web/scripts/verify-contracts.mjs",
+    "passed": 29,
+    "total": 29,
+    "checks": [
+      {
+        "name": "conta A criada no endereço previsto 0x27F9950cbE232204581421C35Dfc71Ad9a35F5Ab",
+        "ok": true
+      },
+      {
+        "name": "createAccount A é idempotente",
+        "ok": true
+      },
+      {
+        "name": "conta B criada no endereço previsto 0xa00D2772C8c4555F05e620fFA6AdaF830CD932f3",
+        "ok": true
+      },
+      {
+        "name": "createAccount B é idempotente",
+        "ok": true
+      },
+      {
+        "name": "emissão de 8 cotas para a conta A",
+        "ok": true
+      },
+      {
+        "name": "mesmo orderId não emite de novo",
+        "ok": true
+      },
+      {
+        "name": "emissão para endereço que não é conta Lina é recusada",
+        "ok": true
+      },
+      {
+        "name": "transferência assinada pela passkey de A",
+        "ok": true
+      },
+      {
+        "name": "assinatura repetida (replay) é recusada",
+        "ok": true
+      },
+      {
+        "name": "assinatura de outra chave é recusada",
+        "ok": true
+      },
+      {
+        "name": "dados alterados depois da assinatura são recusados",
+        "ok": true
+      },
+      {
+        "name": "alvo alterado depois da assinatura é recusado",
+        "ok": true
+      },
+      {
+        "name": "emissor não move cotas de A (transferFrom)",
+        "ok": true
+      },
+      {
+        "name": "emissor só move o próprio saldo (transfer: sem saldo)",
+        "ok": true
+      },
+      {
+        "name": "emissor não resgata cotas alheias (redeem queima só de msg.sender)",
+        "ok": true
+      },
+      {
+        "name": "emissor não executa pela conta sem a passkey",
+        "ok": true
+      },
+      {
+        "name": "transferência para endereço não elegível é recusada",
+        "ok": true
+      },
+      {
+        "name": "NAV publicado",
+        "ok": true
+      },
+      {
+        "name": "resgate queima e emite Redeemed com NAV",
+        "ok": true
+      },
+      {
+        "name": "mesmo redemptionId não queima de novo",
+        "ok": true
+      },
+      {
+        "name": "limite diário: 3 cotas com 2 restantes é recusado",
+        "ok": true
+      },
+      {
+        "name": "limite diário: depois de 5 cotas (transferências + resgate) a 6ª é recusada",
+        "ok": true
+      },
+      {
+        "name": "recuperação assinada por quem não é guardião é recusada",
+        "ok": true
+      },
+      {
+        "name": "finalizar antes do prazo é recusado",
+        "ok": true
+      },
+      {
+        "name": "guardião não cancela no lugar da dona",
+        "ok": true
+      },
+      {
+        "name": "dona cancelou a recuperação",
+        "ok": true
+      },
+      {
+        "name": "recuperação trocou a chave mantendo endereço e saldo",
+        "ok": true
+      },
+      {
+        "name": "chave antiga não executa mais",
+        "ok": true
+      },
+      {
+        "name": "chave nova executa",
+        "ok": true
+      }
+    ],
+    "proofs": {
+      "accountCreatedAtPredictedAddress": {
+        "account": "0x27F9950cbE232204581421C35Dfc71Ad9a35F5Ab",
+        "userSalt": "0xaa9ca792aa7934b1c829c05f19f9c7806d7be495edce2518417abed670ce00bf",
+        "tx": "0x2eeedcfa774bdf5df432d9bb98fb7a08e60dd7cc90047d155d08dcbe35d7d493"
+      },
+      "mintToAccount": {
+        "orderId": "0x05484d9519f1dc2daad15fc10385a6a17dfaf0d5d8af077318c33f625592196e",
+        "account": "0x27F9950cbE232204581421C35Dfc71Ad9a35F5Ab",
+        "amount": "8",
+        "tx": "0x67ecd02fb7ca904a83a2ef5281c68707e6f173a9ff951f5c164ac60b0076e2f0"
+      },
+      "mintIdempotent": {
+        "rejectedWith": "OrderAlreadyIssued",
+        "method": "eth_call"
+      },
+      "executeTransferWithPasskey": {
+        "from": "0x27F9950cbE232204581421C35Dfc71Ad9a35F5Ab",
+        "to": "0xa00D2772C8c4555F05e620fFA6AdaF830CD932f3",
+        "amount": "1",
+        "transferId": "0x765e746f0517aa493add61367000555d849997f7a912b7fa99f5b5c5a4d0d3bc",
+        "tx": "0x872a040979562c4e7da912356417e61b53b99cd7c35fdf9bffa9753e7167d915"
+      },
+      "signatureRejections": {
+        "replay": "InvalidSignature",
+        "wrongKey": "InvalidSignature",
+        "tamperedData": "InvalidSignature",
+        "tamperedTarget": "InvalidSignature",
+        "method": "eth_call"
+      },
+      "issuerCannotMoveHolderFunds": {
+        "transferFrom": "AllowancesDisabled",
+        "transfer": "ERC20InsufficientBalance",
+        "redeem": "ERC20InsufficientBalance",
+        "executeWithoutPasskey": "InvalidSignature",
+        "stateChangingFunctions": [
+          "mintOrder",
+          "redeem",
+          "renounceOwnership",
+          "setNav",
+          "transfer",
+          "transferOrder",
+          "transferOwnership"
+        ],
+        "method": "eth_call"
+      },
+      "nonEligibleRecipientRejected": {
+        "rejectedWith": "NotEligible",
+        "method": "eth_call"
+      },
+      "setNav": {
+        "navE6": "49120000",
+        "tx": "0xed94e2f75684be885604f07901492c129bd962aaee7a083c725cc0cdcae90812"
+      },
+      "redeemWithNav": {
+        "account": "0x27F9950cbE232204581421C35Dfc71Ad9a35F5Ab",
+        "redemptionId": "0x05a103b02fa2a415bae70d0b2c2f7d5b3a50d5c5a534bd3cee9da4dc79f823f9",
+        "amount": "2",
+        "navE6": "49120000",
+        "tx": "0xac935dde2650682ad435d62885ad30d3977094f9186a1dabe4b62da6a35161a0"
+      },
+      "redeemIdempotent": {
+        "rejectedWith": "AlreadyRedeemed",
+        "method": "eth_call"
+      },
+      "dailyLimit": {
+        "account": "0x27F9950cbE232204581421C35Dfc71Ad9a35F5Ab",
+        "spentToday": "5 (1 transfer + 2 redeem + 2 transfer)",
+        "reachLimitTx": "0xf0f20e2a6880084f53d95f69bc772a53135e49da28c2bb38d70fac8f8fd7ff27",
+        "sixthShare": "DailyOutflowLimitExceeded",
+        "brasiliaDay": "20791",
+        "method": "tx + eth_call"
+      },
+      "recovery": {
+        "account": "0xa00D2772C8c4555F05e620fFA6AdaF830CD932f3",
+        "delaySeconds": 30,
+        "nonGuardianStart": "InvalidSignature",
+        "finalizeBeforeDelay": "RecoveryNotReady",
+        "guardianCancel": "InvalidSignature",
+        "oldKeyAfterRotation": "InvalidSignature",
+        "startTx": "0xd677ca033b9472dda26d96eba2f1c8ea9796d9afbff81aebdf420813f4c68679",
+        "cancelTx": "0x8ca040064d9a834e6779195917ba19c6ae70ec9513b60d2af7f25ff95332d574",
+        "restartTx": "0x9dd1a5bc11ac470d634d85bccd5a80da5bec3385af482e978541cfd3a90714ec",
+        "finalizeTx": "0xf688ab4692eda7232b4543b0248865834d80a7b83d3836f46b20e92fd41ef076",
+        "newKeyExecuteTx": "0x8f71095f2356d58d208783224bf21f76db52f1c6aa2818a0db05bce38c1ec646"
+      }
+    },
+    "gasLedger": [
+      {
+        "operation": "createAccount (A)",
+        "tx": "0x2eeedcfa774bdf5df432d9bb98fb7a08e60dd7cc90047d155d08dcbe35d7d493",
+        "gasUsed": 1066571,
+        "effectiveGasPriceWei": "390706",
+        "costWei": "416715689126"
+      },
+      {
+        "operation": "createAccount (B)",
+        "tx": "0x7ae17c8977fb21ae5ae26ddb5436ff69998b2f566322ac4f85f7ef673bf06bc7",
+        "gasUsed": 1066583,
+        "effectiveGasPriceWei": "389690",
+        "costWei": "415636729270"
+      },
+      {
+        "operation": "mintOrder 8 cotas",
+        "tx": "0x67ecd02fb7ca904a83a2ef5281c68707e6f173a9ff951f5c164ac60b0076e2f0",
+        "gasUsed": 261591,
+        "effectiveGasPriceWei": "419079",
+        "costWei": "109627294689"
+      },
+      {
+        "operation": "execute transferOrder 1 cota (A→B)",
+        "tx": "0x872a040979562c4e7da912356417e61b53b99cd7c35fdf9bffa9753e7167d915",
+        "gasUsed": 516669,
+        "effectiveGasPriceWei": "379321",
+        "costWei": "195983401749"
+      },
+      {
+        "operation": "setNav R$ 49,12",
+        "tx": "0xed94e2f75684be885604f07901492c129bd962aaee7a083c725cc0cdcae90812",
+        "gasUsed": 33267,
+        "effectiveGasPriceWei": "354684",
+        "costWei": "11799272628"
+      },
+      {
+        "operation": "execute redeem 2 cotas",
+        "tx": "0xac935dde2650682ad435d62885ad30d3977094f9186a1dabe4b62da6a35161a0",
+        "gasUsed": 549113,
+        "effectiveGasPriceWei": "396200",
+        "costWei": "217558570600"
+      },
+      {
+        "operation": "execute transferOrder 2 cotas (A→B, limite 5/5)",
+        "tx": "0xf0f20e2a6880084f53d95f69bc772a53135e49da28c2bb38d70fac8f8fd7ff27",
+        "gasUsed": 222921,
+        "effectiveGasPriceWei": "387173",
+        "costWei": "86308992333"
+      },
+      {
+        "operation": "startRecovery (guardião, 1ª)",
+        "tx": "0xd677ca033b9472dda26d96eba2f1c8ea9796d9afbff81aebdf420813f4c68679",
+        "gasUsed": 489007,
+        "effectiveGasPriceWei": "445397",
+        "costWei": "217802250779"
+      },
+      {
+        "operation": "cancelRecovery (passkey da dona)",
+        "tx": "0x8ca040064d9a834e6779195917ba19c6ae70ec9513b60d2af7f25ff95332d574",
+        "gasUsed": 75258,
+        "effectiveGasPriceWei": "414892",
+        "costWei": "31223942136"
+      },
+      {
+        "operation": "startRecovery (guardião, 2ª)",
+        "tx": "0x9dd1a5bc11ac470d634d85bccd5a80da5bec3385af482e978541cfd3a90714ec",
+        "gasUsed": 391087,
+        "effectiveGasPriceWei": "380620",
+        "costWei": "148855533940"
+      },
+      {
+        "operation": "finalizeRecovery (qualquer pessoa)",
+        "tx": "0xf688ab4692eda7232b4543b0248865834d80a7b83d3836f46b20e92fd41ef076",
+        "gasUsed": 75106,
+        "effectiveGasPriceWei": "399222",
+        "costWei": "29983967532"
+      },
+      {
+        "operation": "execute transferOrder 1 cota com a chave nova (B→A)",
+        "tx": "0x8f71095f2356d58d208783224bf21f76db52f1c6aa2818a0db05bce38c1ec646",
+        "gasUsed": 320841,
+        "effectiveGasPriceWei": "416768",
+        "costWei": "133716261888"
+      }
+    ],
+    "issuerBalanceAfterWei": "49970472236320467"
+  }
+}
