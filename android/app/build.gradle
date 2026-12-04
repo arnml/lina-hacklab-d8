@@ -26,6 +26,9 @@ android {
         }
     }
     buildTypes {
+        // Debug runs from Android Studio must use the same key as the release APK:
+        // web/public/.well-known/assetlinks.json lists only this certificate, and passkeys fail otherwise.
+        debug { signingConfig = signingConfigs.demo }
         release { signingConfig = signingConfigs.demo }
     }
     compileOptions {
