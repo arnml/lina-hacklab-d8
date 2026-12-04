@@ -1,0 +1,22 @@
+import { existsSync } from "node:fs";
+import { loadEnvFile } from "node:process";
+import { readFile } from "node:fs/promises";
+import { createPublicClient, createWalletClient, http } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { sepolia } from "viem/chains";
+
+for (const file of [".env.local", ".env"]) if (existsSync(file)) loadEnvFile(file);
+const rpcUrl = process.env.LINA_SEPOLIA_RPC_URL;
+const privateKey = process.env.LINA_ISSUER_PRIVATE_KEY;
+if (!rpcUrl || !privateKey) throw new Error("Configure LINA_SEPOLIA_RPC_URL e LINA_ISSUER_PRIVATE_KEY.");
+const account = privateKeyToAccount(privateKey.startsWith("0x") ? privateKey : `0x${privateKey}`);
+const artifact = JSON.parse(await readFile("contracts/artifacts/LinaShare.json", "utf8"));
+const transport = http(rpcUrl);
+const publicClient = createPublicClient({ chain: sepolia, transport });
+const walletClient = createWalletClient({ account, chain: sepolia, transport });
+const chainId = await publicClient.getChainId();
+if (chainId !== sepolia.id) throw new Error(`RPC configurado para a rede ${chainId}, mas o deploy exige Sepolia.`);
+const hash = await walletClient.deployContract({ abi: artifact.abi, bytecode: artifact.bytecode, args: [account.address] });
+const receipt = await publicClient.waitForTransactionReceipt({ hash });
+if (receipt.status !== "success" || !receipt.contractAddress) throw new Error(`Deploy falhou: ${hash}`);
+console.log(JSON.stringify({ contractAddress: receipt.contractAddress, deployBlock: receipt.blockNumber.toString(), transactionHash: hash }, null, 2));

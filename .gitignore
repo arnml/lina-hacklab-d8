@@ -1,0 +1,11 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.neon
+.vercel/
+*.log
+web/contracts/artifacts/
+android/.idea/
+android/.kotlin/
+android/local.properties

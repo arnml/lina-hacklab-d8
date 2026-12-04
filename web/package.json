@@ -1,0 +1,32 @@
+{
+  "name": "lina-hacklab-d8",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "db:migrate": "node scripts/migrate.mjs",
+    "voice:generate": "node scripts/generate-voice-audio.mjs",
+    "chain:compile": "node scripts/compile-contract.mjs",
+    "chain:deploy": "npm run chain:compile && node scripts/deploy-contract.mjs",
+    "test:e2e": "node scripts/verify.mjs && node scripts/verify-abandon.mjs"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.13",
+    "@neon/env": "^2.1.16",
+    "@neondatabase/serverless": "^1.0.2",
+    "@openzeppelin/contracts": "^5.6.1",
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
+    "next": "^16.4.6",
+    "qrcode": "^1.5.4",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "solc": "^0.8.39"
+  }
+}
