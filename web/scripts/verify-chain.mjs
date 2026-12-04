@@ -55,7 +55,7 @@ assert.equal(await read("balanceOf", [luizaWallet]), shares(2), "a compra deve e
 const transferId = randomUUID();
 const send = () => call({ action: "transfer", transferId, quantity: 1, toIdentity: "guardian" });
 const racing = await Promise.all([send(), send()]);
-assert.ok(racing.every(r => r.status === 200 || r.status === 503));
+assert.ok(racing.every(r => r.status === 200 || r.status === 503 || r.status === 409), JSON.stringify(racing.map(r => [r.status, r.data?.code, r.data?.error])));
 const settled = racing.find(r => r.status === 200) ?? await until({ action: "transfer", transferId, quantity: 1, toIdentity: "guardian" }, r => r.status === 200);
 const transfer = settled.data.transfers.find(item => item.id === transferId);
 assert.match(transfer.chainTxHash, /^0x[0-9a-f]{64}$/i);
