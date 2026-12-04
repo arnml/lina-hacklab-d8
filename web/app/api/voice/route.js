@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import catalog from "../../../lib/voice-catalog.json" with { type: "json" };
+import { quickAudioId } from "../../../lib/voice-quick.js";
 
 export const runtime = "nodejs";
 export const maxDuration = 25;
@@ -98,7 +99,10 @@ export async function POST(request) {
     const transcript = (await transcriptionResponse.json()).text?.trim().slice(0, 240);
     if (!transcript) return NextResponse.json({ audioId: "fallback" }, { headers: { "Cache-Control": "no-store" } });
 
-    const allowedCatalog = allowedIds.map(id => catalog.find(item => item.id === id)).filter(Boolean);
+    const quick = await quickAudioId(transcript, allowedIds, apiKey);
+    if (quick) return NextResponse.json({ audioId: quick }, { headers: { "Cache-Control": "no-store" } });
+
+    const allowedCatalog =allowedIds.map(id => catalog.find(item => item.id === id)).filter(Boolean);
     const completion = await openAi("chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
