@@ -156,10 +156,12 @@ fun LinkButton(label: String, enabled: Boolean = true, compact: Boolean = false,
     }
 }
 
-/** Round success badge with a check mark, drawn so it needs no icon font. */
+/** Round success badge with a check mark, drawn so it needs no icon font. It pops in with a spring. */
 @Composable
 fun SuccessBadge() {
-    androidx.compose.foundation.Canvas(Modifier.size(56.dp)) {
+    val pop = remember { androidx.compose.animation.core.Animatable(if (motionEnabled()) .3f else 1f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { pop.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .5f, stiffness = 300f)) }
+    androidx.compose.foundation.Canvas(Modifier.size(56.dp).graphicsLayer { scaleX = pop.value; scaleY = pop.value }) {
         drawCircle(Mint)
         val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
         val check = androidx.compose.ui.graphics.Path().apply {
@@ -409,6 +411,24 @@ fun ActionButton(
     }
 }
 
+/** Welcome choice with an optional second line (e.g. "Demonstração pronta · sem cadastro"). */
+@Composable
+fun ProfileOption(title: String, note: String? = null, filled: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    PressableButton(
+        onClick = onClick, enabled = enabled, shape = shape,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp).heightIn(min = 56.dp)
+            .alpha(if (enabled) 1f else .55f)
+            .background(if (filled) Mint else Color.Transparent, shape)
+            .border(1.dp, Mint, shape),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(title, color = if (filled) Dark else Mint, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            if (note != null) Text(note, color = if (filled) Dark.copy(alpha = .75f) else Mint.copy(alpha = .8f), fontSize = 13.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
+        }
+    }
+}
+
 /** Small indeterminate ring in the brand colors. */
 @Composable
 fun Spinner(color: Color, size: androidx.compose.ui.unit.Dp = 22.dp) {
@@ -457,7 +477,7 @@ fun QuantityButton(symbol: String, label: String, enabled: Boolean, onClick: () 
 
 /** QR for the demo Pix plus a copy button. The code is built to be unpayable (see web/lib/pix.mjs). */
 @Composable
-fun PixCodeCard(code: String, value: String, onOpenBank: (() -> Unit)? = null) {
+fun PixCodeCard(code: String, value: String) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var copied by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(copied) {
@@ -486,9 +506,6 @@ fun PixCodeCard(code: String, value: String, onOpenBank: (() -> Unit)? = null) {
                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Pix copia e cola", code))
                 copied = true
-            }
-            if (onOpenBank != null) {
-                ActionButton("Abrir o Nubank com o código", enabled = true, style = ActionStyle.Outline, onClick = onOpenBank)
             }
         }
     }

@@ -13,7 +13,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -113,7 +124,10 @@ private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", 
 // Purchases, transfers and redemptions are confirmed with the device passkey before they reach the server.
 private val SIGNED_ACTIONS = setOf("create", "transfer", "redeem")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
-private const val NUBANK_PACKAGE = "com.nu.production"
+/** Ready-made demo profiles: the simulated fingerprint lasts long enough to be seen, even when the server is faster. */
+private const val DEMO_BIOMETRIC_MS = 1300L
+private const val DEMO_BIOMETRIC_DONE_MS = 520L
+private val BANK_SCREENS = setOf(Screen.BANK_PAY, Screen.BANK_PAYOUT)
 private val VOICE_IDS =setOf("wallet_help", "wallet_help_buy", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "create_wallet", "wallet_created", "welcome_new", "welcome_back", "action_required", "fallback", "voice_unavailable")
 private val VOICE_ACTIONS = mapOf(
     "wallet_help" to "holdings",
@@ -172,9 +186,19 @@ class MainActivity : FragmentActivity() {
     private var voicePlayer: MediaPlayer? = null
     private val voiceCueHandler = Handler(Looper.getMainLooper())
     private var isInForeground = true
-    /** True while the user is in the bank app after tapping "Abrir o Nubank"; keeps the session from locking. */
-    private var bankHandoff = false
-    private var returnedFromBank by mutableStateOf(false)
+    /** Profile the screens act for: "luiza" (also every created wallet) or "guardian" (demo only). */
+    private var profileId by mutableStateOf(OWNER_PROFILE)
+    /** True while a ready-made demo profile is open. Its session is not saved and never asks for the PIN. */
+    private var demoSession = false
+    /** Session of the ready-made demo profiles, kept while the app runs so Luiza and her trusted person share it. */
+    private var demoToken: String? = null
+    /** Simulated fingerprint sheet for demo profiles: "scanning", "done" or null. */
+    private var biometric by mutableStateOf<String?>(null)
+    private var bioSummary by mutableStateOf<List<Pair<String, String>>>(emptyList())
+    /** Bank balance before the payout Pix, so Banco Aurora can count up to the new balance. */
+    private var bankBefore by mutableStateOf<Double?>(null)
+    /** Last share balance shown per profile, so a new balance counts up from it. */
+    private val shownBalances = mutableMapOf<String, Int>()
     private var unlockPromptShowing = false
     /** When the app last left the foreground (elapsedRealtime, ms); 0 when it did not leave in a way that can lock. */
     private var pausedAtMs = 0L
@@ -187,11 +211,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.enableEdgeToEdge(window)
         setContent { MaterialTheme { App() } }
-        if (tokenStore.exists()) {
-            savedName = tokenStore.name()
-            view = Screen.UNLOCK
-            unlock()
-        }
+        // A saved wallet is offered on the welcome screen ("Continuar como …") next to the ready-made demo profiles.
+        if (tokenStore.exists()) savedName = tokenStore.name()
     }
 
     override fun onDestroy() {
@@ -205,7 +226,7 @@ class MainActivity : FragmentActivity() {
         isInForeground = false
         cancelVoiceRecording()
         stopVoicePlayback()
-        if (!isChangingConfigurations && !bankHandoff && !unlockPromptShowing && !passkeySheetOpen && !permissionDialogOpen && tokenStore.exists() && token != null) {
+        if (!isChangingConfigurations && !demoSession && !unlockPromptShowing && !passkeySheetOpen && !permissionDialogOpen && tokenStore.exists() && token != null) {
             // The session stays open for a short grace period; onResume decides whether it is still valid.
             pausedAtMs = SystemClock.elapsedRealtime()
         }
@@ -215,10 +236,6 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         isInForeground = true
-        if (bankHandoff) {
-            bankHandoff = false
-            returnedFromBank = true
-        }
         val pausedAt = pausedAtMs
         pausedAtMs = 0L
         // Away longer than the grace period: lock again. Short trips (a notification, a quick app switch) do not ask for the PIN.
@@ -253,26 +270,97 @@ class MainActivity : FragmentActivity() {
     }
 
     /**
-     * Copies the demo Pix code and opens the Nubank app so the user can see a real bank's Pix flow.
-     * Nubank has no public deep link to a Pix screen and no return URL, so the user pastes the code
-     * and comes back with the system's app switcher. The code is unpayable by design (web/lib/pix.mjs),
-     * and returning never confirms the Pix: the user still taps "Confirmar Pix de demonstração".
+     * Opens a ready-made demo profile ("luiza" or "guardian"). No Credential Manager: the server signs its
+     * operations with the profile's server-held key. The demo session lives only while the app runs and never
+     * replaces a wallet saved on this device.
      */
-    private fun openNubank(code: String) {
+    private fun enterDemo(identity: String) {
+        if (busy) return
         error = ""
-        returnedFromBank = false
-        val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Pix copia e cola", code))
-        val launch = packageManager.getLaunchIntentForPackage(NUBANK_PACKAGE)
-        if (launch == null) {
-            error = "Nubank não encontrado neste aparelho. O código foi copiado: cole no app do seu banco ou use o botão de demonstração."
-            return
+        busy = true
+        retrying = false
+        profileId = identity
+        view = Screen.LOADING
+        Thread {
+            try {
+                val response = try {
+                    api.call(demoToken, JSONObject().put("action", "signIn").put("profileId", identity))
+                } catch (failure: ApiException) {
+                    // The kept demo session expired: start a fresh one.
+                    if (demoToken == null || failure.status !in setOf(400, 401, 403, 404)) throw failure
+                    demoToken = null
+                    api.call(null, JSONObject().put("action", "signIn").put("profileId", identity))
+                }
+                response.sessionToken?.let { demoToken = it }
+                runOnUiThread {
+                    token = demoToken
+                    demoSession = true
+                    orderId = null
+                    redemptionId = null
+                    transferId = null
+                    welcomePlayed = false
+                    wallet = response.wallet
+                    view = Screen.WALLET
+                    busy = false
+                }
+            } catch (failure: Exception) {
+                runOnUiThread {
+                    error = when (failure) {
+                        is java.net.SocketTimeoutException -> SLOW_MESSAGE
+                        is IOException -> OFFLINE_MESSAGE
+                        else -> failure.message ?: "Não foi possível abrir a demonstração. Tente de novo."
+                    }
+                    profileId = OWNER_PROFILE
+                    view = Screen.WELCOME
+                    busy = false
+                }
+            }
+        }.start()
+    }
+
+    /**
+     * Ready-made demo profiles: the server signs the operation while the screen plays a short simulated
+     * fingerprint over the readable [summary]. Runs off the main thread; returns the proof or null.
+     */
+    private fun demoProof(action: String, body: JSONObject, summary: List<Pair<String, String>>): JSONObject? {
+        val target = JSONObject()
+            .put("action", action)
+            .put("id", body.optString("transferId").ifEmpty { body.optString("redemptionId") })
+            .put("quantity", if (body.has("quantity")) body.get("quantity") else "")
+            .put("toIdentity", body.optString("toIdentity"))
+        runOnUiThread { bioSummary = summary; biometric = "scanning" }
+        try {
+            val started = SystemClock.elapsedRealtime()
+            val proof = api.demoSign(token, profileId, target)
+            val left = DEMO_BIOMETRIC_MS - (SystemClock.elapsedRealtime() - started)
+            if (left > 0) Thread.sleep(left)
+            if (proof == null) return null
+            runOnUiThread { biometric = "done" }
+            Thread.sleep(DEMO_BIOMETRIC_DONE_MS)
+            return proof
+        } finally {
+            runOnUiThread { biometric = null }
         }
-        bankHandoff = true
-        runCatching { startActivity(launch) }.onFailure {
-            bankHandoff = false
-            error = "Não foi possível abrir o Nubank. O código foi copiado."
+    }
+
+    /** Readable summary of a signed operation, shown on the simulated fingerprint sheet. */
+    private fun summaryFor(action: String, body: JSONObject): List<Pair<String, String>> {
+        val quantity = body.optInt("quantity", 1)
+        return when (action) {
+            "create" -> listOf("Operação" to "Compra de cotas", "Quantidade" to shares(quantity), "Valor" to purchaseValue(quantity), "Pagamento" to "Pix")
+            "redeem" -> listOf("Operação" to "Resgate de cotas", "Quantidade" to shares(quantity), "Valor estimado" to redemptionValue(quantity), "Destino do Pix" to wallet.profile.pixDestination)
+            "transfer" -> listOf("Operação" to "Transferência de cotas", "Quantidade" to shares(quantity), "Valor estimado" to redemptionValue(quantity), "Destino" to transferReceiverName())
+            else -> emptyList()
         }
+    }
+
+    private fun transferReceiverName() = if (profileId == "guardian") "Luiza Moya" else "Pessoa de confiança"
+
+    /** Opens Banco Aurora (fictional). For the payout, [before] is the balance before the Pix arrived. */
+    private fun openBank(target: Screen, before: Double? = null) {
+        error = ""
+        bankBefore = before
+        view = target
     }
 
     /**
@@ -291,6 +379,10 @@ class MainActivity : FragmentActivity() {
 
     private fun createConfirmedWallet() {
         if (view != Screen.CREATE || busy) return
+        // A created wallet is a new session with a real passkey, never the demo session.
+        token = null
+        demoSession = false
+        profileId = OWNER_PROFILE
         request(
             "signIn", Screen.WALLET,
             JSONObject().put("profileId", OWNER_PROFILE).put("displayName", walletName.trim()),
@@ -324,6 +416,8 @@ class MainActivity : FragmentActivity() {
     private fun restoreSession() {
         try {
             token = tokenStore.load()
+            profileId = OWNER_PROFILE
+            demoSession = false
             request(null, Screen.WALLET)
         } catch (_: Exception) {
             tokenStore.clear()
@@ -348,7 +442,7 @@ class MainActivity : FragmentActivity() {
         var timeouts = 0
         while (true) {
             try {
-                return api.call(token, body, readTimeout)
+                return api.call(token, body, readTimeout, profileId)
             } catch (failure: Exception) {
                 attempt++
                 val timedOut = failure is java.net.SocketTimeoutException
@@ -365,14 +459,26 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    /** Runs [action] (or a plain wallet read when null) and shows [next] on success. */
-    private fun request(action: String?, next: Screen, extra: JSONObject = JSONObject(), slow: Pair<String, String>? = null) {
+    /**
+     * Runs [action] (or a plain wallet read when null) and shows [next] on success, or the screen [nextFor]
+     * picks from the updated wallet. [inline] keeps the current screen (with its own busy state) instead of
+     * the full-screen loading panel.
+     */
+    private fun request(
+        action: String?,
+        next: Screen,
+        extra: JSONObject = JSONObject(),
+        slow: Pair<String, String>? = null,
+        inline: Boolean = false,
+        nextFor: ((before: Wallet, after: Wallet) -> Screen)? = null,
+    ) {
         val previousView = view
         val creating = extra.has("displayName")
-        val loadingCopy = slow ?: when (action) {
+        val walletBefore = wallet
+        val loadingCopy = if (inline) null else slow ?: when (action) {
             "create" -> "Gerando seu Pix" to "Estamos preparando o código Pix do seu pedido."
             "pay" -> "Confirmando seu Pix" to "Estamos atualizando o pagamento do pedido."
-            "register" -> "Consultando o registro" to "A rede está confirmando suas cotas. Isso pode levar até 1 minuto; você não precisa pagar de novo."
+            "register" -> "Consultando o registro" to "O registro público está confirmando suas cotas. Isso pode levar até 1 minuto; você não precisa pagar de novo."
             else -> null
         }
         if (loadingCopy != null) {
@@ -388,27 +494,35 @@ class MainActivity : FragmentActivity() {
             try {
                 val body = action?.let {
                     extra.put("action", it)
+                    if (!extra.has("profileId")) extra.put("profileId", profileId)
                     if (it in ORDER_ACTIONS) extra.put("orderId", orderId)
                     extra
                 }
-                if (body != null && action in SIGNED_ACTIONS) passkeys.proof(api, token, action!!, body)?.let { body.put("passkey", it) }
-                val response = callWithRetry(body, action)
-                response.sessionToken?.let {
-                    token = it
-                    tokenStore.save(it)
+                if (body != null && action in SIGNED_ACTIONS) {
+                    // Demo profiles: server-signed proof plus a simulated fingerprint. Real wallets: the device passkey.
+                    val proof = if (demoSession) demoProof(action!!, body, summaryFor(action, body)) else passkeys.proof(api, token, action!!, body)
+                    proof?.let { body.put("passkey", it) }
                 }
-                if (action == "signIn" && response.signedIn) tokenStore.saveName(response.wallet.profile.displayName)
-                // A new wallet gets its passkey now, while the person is still on the creation step.
-                if (creating) passkeys.enroll(api, token)
+                val response = callWithRetry(body, action)
+                // Only a created wallet is kept on the device (behind the screen lock); demo sessions are not.
+                if (creating) {
+                    response.sessionToken?.let {
+                        token = it
+                        tokenStore.save(it)
+                    }
+                    if (response.signedIn) tokenStore.saveName(response.wallet.profile.displayName)
+                    // A new wallet gets its passkey now, while the person is still on the creation step.
+                    passkeys.enroll(api, token)
+                }
                 runOnUiThread {
                     if (creating) {
                         justCreated = true
                         welcomePlayed = false
+                        savedName = tokenStore.name()
                     }
                     wallet = response.wallet
-                    if (action == "signIn" && response.signedIn) savedName = tokenStore.name()
                     response.orderId?.let { orderId = it }
-                    view = if (response.signedIn) next else Screen.WELCOME
+                    view = if (!response.signedIn) Screen.WELCOME else nextFor?.invoke(walletBefore, response.wallet) ?: next
                     loadingTitle = ""
                     loadingDetail = ""
                     busy = false
@@ -421,7 +535,7 @@ class MainActivity : FragmentActivity() {
                         is IOException -> OFFLINE_MESSAGE
                         else -> failure.message ?: OFFLINE_MESSAGE
                     }
-                    if (action == "signIn") view = Screen.CREATE
+                    if (creating) view = Screen.CREATE
                     else if (loadingCopy != null) view = previousView
                     loadingTitle = ""
                     loadingDetail = ""
@@ -667,6 +781,8 @@ class MainActivity : FragmentActivity() {
     /** "Sair" locks the wallet: the saved session stays on the device, and the welcome screen offers to continue it. */
     private fun lockWallet() {
         token = null
+        demoSession = false
+        profileId = OWNER_PROFILE
         wallet = Wallet()
         orderId = null
         redemptionId = null
@@ -735,57 +851,112 @@ class MainActivity : FragmentActivity() {
                 playVoiceResponse(greetingId)
             }
         }
-        BackHandler(enabled = (view == Screen.UNLOCK || view !in setOf(Screen.WELCOME, Screen.WALLET)) && view != Screen.ACTION_LOADING) {
+        BackHandler(enabled = (view == Screen.UNLOCK || view !in setOf(Screen.WELCOME, Screen.WALLET)) && view != Screen.ACTION_LOADING && biometric == null) {
             when (view) {
                 Screen.CREATE -> view = Screen.WELCOME
                 Screen.UNLOCK -> Unit
+                Screen.BANK_PAY -> if (!busy) view = Screen.PIX
+                Screen.BANK_PAYOUT -> view = Screen.REDEEMED
                 else -> view = Screen.WALLET
             }
         }
         val welcome = view in WELCOME_SCREENS
+        val bank = view in BANK_SCREENS
         val localView = LocalView.current
         SideEffect {
             WindowCompat.getInsetsController(window, localView).apply {
-                isAppearanceLightStatusBars = !welcome
-                isAppearanceLightNavigationBars = !welcome
+                isAppearanceLightStatusBars = !welcome && !bank
+                isAppearanceLightNavigationBars = !welcome && !bank
             }
         }
         val order = wallet.orders.find { it.id == orderId }
         val redemption = wallet.redemptions.find { it.id == redemptionId }
-        Box(Modifier.fillMaxSize().background(if (welcome) Dark else Paper).statusBarsPadding().navigationBarsPadding()) {
-            // No fade between the welcome group and the app group: a crossfade kept the old wallet layer
-            // translucent over the welcome screen after "Sair".
-            run {
+        val background by animateColorAsState(if (welcome) Dark else if (bank) BankScreenBg else Paper, tween(250), label = "screenBackground")
+        Box(Modifier.fillMaxSize().background(background)) {
+            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                // No fade between the welcome group and the app group: a crossfade kept the old wallet layer
+                // translucent over the welcome screen after "Sair".
                 if (welcome) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 20.dp)) {
                         Crossfade(targetState = view, modifier = Modifier.fillMaxWidth(), animationSpec = tween(140), label = "welcomeTransition") { screen ->
                             Column(Modifier.fillMaxWidth()) { WelcomeScreens(screen) }
                         }
                         if (voiceNotice.isNotBlank()) Text(voiceNotice, color = Mint, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                        if (error.isNotEmpty()) Text(error, color = Amber)
+                        if (error.isNotEmpty() && view != Screen.WELCOME) Text(error, color = Amber)
                         if (busy) Text("Aguarde…", color = Mint)
                     }
                 } else {
-                    Crossfade(targetState = view, modifier = Modifier.fillMaxSize(), animationSpec = tween(180), label = "screenTransition") { screen ->
-                    Page(pageFor(screen, order, redemption, onVoiceClick), onVoiceClick)
+                    // Moving between Lina and Banco Aurora slides like switching apps; other screens rise softly into place.
+                    AnimatedContent(
+                        targetState = view,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            val appSwitch = (targetState in BANK_SCREENS) != (initialState in BANK_SCREENS)
+                            if (appSwitch) {
+                                val toBank = targetState in BANK_SCREENS
+                                (slideInHorizontally(linaSpring()) { if (toBank) it else -it } + fadeIn(tween(200))) togetherWith
+                                    (slideOutHorizontally(linaSpring()) { if (toBank) -it / 3 else it / 3 } + fadeOut(tween(160)))
+                            } else {
+                                (fadeIn(tween(220, delayMillis = 60)) + slideInVertically(linaSpring()) { it / 14 }) togetherWith fadeOut(tween(120))
+                            }
+                        },
+                        label = "screenTransition",
+                    ) { screen ->
+                        when (screen) {
+                            Screen.BANK_PAY -> order?.let { BankPay(it) }
+                            Screen.BANK_PAYOUT -> redemption?.let { BankPayout(it) }
+                            else -> Page(screen, pageFor(screen, order, redemption, onVoiceClick), onVoiceClick)
+                        }
                     }
                 }
             }
+            BiometricSheet(biometric, bioSummary)
         }
     }
 
+    private fun payerName() = if (profileId == "guardian") "Pessoa de confiança" else wallet.profile.displayName
+
+    @Composable
+    private fun BankPay(order: Order) = BankScreen(
+        pay = true,
+        amount = order.quantity * Pricing.SHARE_PRICE_BRL,
+        orderCode = order.code,
+        balance = bankBalance(wallet),
+        balanceBefore = null,
+        payer = payerName(),
+        busy = busy,
+        error = error,
+        // Paying here calls the same simulated Pix confirmation ("pay") as before; then Lina shows "Pix recebido".
+        onConfirm = { request("pay", Screen.PROCESSING, inline = true) },
+        onBack = { error = ""; view = Screen.PIX },
+    )
+
+    @Composable
+    private fun BankPayout(redemption: Redemption) = BankScreen(
+        pay = false,
+        amount = redemption.valueBrlCents / 100,
+        orderCode = null,
+        balance = bankBalance(wallet),
+        balanceBefore = bankBefore,
+        payer = payerName(),
+        busy = false,
+        error = "",
+        onConfirm = {},
+        onBack = { view = Screen.REDEEMED },
+    )
+
     /** One scrolling body plus a footer that stays in thumb reach. */
     @Composable
-    private fun Page(content: PageContent, onVoiceClick: () -> Unit) {
+    private fun Page(screen: Screen, content: PageContent, onVoiceClick: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
-            if (view != Screen.LOADING && view != Screen.ACTION_LOADING) {
-            TopBar(titleFor(view)) {
+            if (screen != Screen.LOADING && screen != Screen.ACTION_LOADING) {
+            TopBar(titleFor(screen)) {
                     VoiceButton(voiceState, onVoiceClick)
                     Spacer(Modifier.width(8.dp))
                     SignOutButton(enabled = !busy) { lockWallet() }
                 }
             }
-            if (view == Screen.ACTION_LOADING) {
+            if (screen == Screen.ACTION_LOADING) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) { content.body() }
                 return@Column
             }
@@ -798,7 +969,7 @@ class MainActivity : FragmentActivity() {
                     Spacer(Modifier.height(8.dp))
                 }
                 if (error.isNotEmpty()) Banner(error)
-                if (busy && view != Screen.LOADING && view != Screen.PROCESSING && view != Screen.ACTION_LOADING) Note(if (retrying) "Conexão instável. Tentando de novo…" else "Aguarde…")
+                if (busy && screen != Screen.LOADING && screen != Screen.PROCESSING && screen != Screen.ACTION_LOADING) Note(if (retrying) "Conexão instável. Tentando de novo…" else "Aguarde…")
                 content.body()
             }
             content.footer?.let { footer -> PinnedBar { footer() } }
@@ -884,7 +1055,7 @@ class MainActivity : FragmentActivity() {
             end = Offset(-220f + phase * 840f, 0f),
         )
         Column(Modifier.fillMaxWidth().semantics { contentDescription = "Carregando carteira" }) {
-            Heading("Olá, Luiza")
+            Heading(if (profileId == "guardian") "Olá, pessoa de confiança" else "Olá, ${(if (demoSession) "Luiza" else savedName ?: "Luiza").substringBefore(" ")}")
             Spacer(Modifier.height(24.dp))
             WalletBalanceCard {
                 Box(Modifier.fillMaxWidth(.46f).height(40.dp).background(balancePlaceholder, RoundedCornerShape(8.dp)))
@@ -957,7 +1128,7 @@ class MainActivity : FragmentActivity() {
         Text(
             when (screen) {
                 Screen.WELCOME -> if (savedName != null) "Sua carteira está salva neste aparelho." else "Compre cotas do Tesouro dos EUA com Pix, sem senha nem frase secreta."
-                Screen.CREATE -> "Como podemos te chamar? Confirme o bloqueio de tela do aparelho para criar sua carteira."
+                Screen.CREATE -> "Como podemos te chamar? Depois, o celular vai pedir sua digital, rosto ou PIN para criar a chave da carteira. Não existem senhas nem doze palavras."
                 Screen.UNLOCK -> "Use a digital ou a senha do aparelho para abrir a sessão salva."
                 else -> ""
             },
@@ -969,12 +1140,15 @@ class MainActivity : FragmentActivity() {
         when (screen) {
             Screen.WELCOME -> {
                 val saved = savedName
-                if (saved != null) {
-                    Action("Continuar como $saved", ActionStyle.Light, voiceAction = "continue-wallet") { error = ""; unlock() }
-                    Action("Criar outra carteira", ActionStyle.Link) { error = ""; view = Screen.CREATE }
-                } else {
-                    Action("Criar minha carteira", ActionStyle.Light, voiceAction = "create-wallet") { error = ""; view = Screen.CREATE }
+                if (error.isNotEmpty()) {
+                    Text(error, color = Amber, fontSize = 15.sp, lineHeight = 21.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    Spacer(Modifier.height(10.dp))
                 }
+                // Ready-made demo profiles need no sign-up and no passkey; "Criar minha carteira" keeps the real passkey.
+                if (saved != null) Action("Continuar como $saved", ActionStyle.Light, voiceAction = "continue-wallet") { error = ""; unlock() }
+                ProfileOption("Entrar como Luiza", "Demonstração pronta · sem cadastro", filled = saved == null, enabled = !busy) { enterDemo("luiza") }
+                ProfileOption("Entrar como pessoa de confiança", filled = false, enabled = !busy) { enterDemo("guardian") }
+                Action(if (saved != null) "Criar outra carteira" else "Criar minha carteira", ActionStyle.Link, voiceAction = "create-wallet") { error = ""; view = Screen.CREATE }
                 Spacer(Modifier.height(20.dp))
                 Text("Demonstração com cotas fictícias e Pix simulado.", color = Mint.copy(alpha = .8f), fontSize = 13.sp, lineHeight = 18.sp)
             }
@@ -1020,6 +1194,7 @@ class MainActivity : FragmentActivity() {
                 Action("Criar carteira e chave", ActionStyle.Light, enabled = valid, voiceAction = "create-wallet-submit", highlighted = valid) {
                     confirmWalletCreation()
                 }
+                if (error.isNotEmpty()) ProfileOption("Entrar como Luiza (demonstração)", filled = false, enabled = !busy) { enterDemo("luiza") }
                 Action("Voltar", ActionStyle.LightOutline, pressFeedback = false) { view = Screen.WELCOME }
             }
             Screen.UNLOCK -> {
@@ -1047,15 +1222,16 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun walletPage(onVoiceClick: () -> Unit): PageContent {
-        val inProgress = wallet.inProgress
-        val canInvest = wallet.chainMode != "invalid"
+        // The trusted person's profile has no registry wallet of its own to buy into.
+        val guardianOnRegistry = profileId == "guardian" && wallet.chainMode == "sepolia"
+        val canInvest = wallet.chainMode != "invalid" && !guardianOnRegistry
         return PageContent(
             body = { WalletScreen(onVoiceClick) },
             footer = {
                 // "Investir" stays available while an order is pending: the person can keep buying,
                 // and the pending order is reached from its own card ("Acompanhar pedido").
                 Action(
-                    if (canInvest) "Investir" else "Compra indisponível",
+                    if (guardianOnRegistry) "Compra disponível no perfil de Luiza" else if (canInvest) "Investir" else "Compra indisponível",
                     enabled = canInvest,
                     voiceAction = "buy",
                 ) { startPurchase() }
@@ -1068,10 +1244,19 @@ class MainActivity : FragmentActivity() {
         var showActivity by remember { mutableStateOf(false) }
         val registered = wallet.registered
         val inProgress = wallet.inProgress
-        val otherName = "Pessoa de confiança da Luiza"
+        val guardian = wallet.profile.id == "guardian"
+        val otherName = if (guardian) "Luiza Moya" else "Pessoa de confiança"
         val demoActionsAvailable = wallet.chainMode == "simulation" || wallet.chainMode == "sepolia"
-        Heading("Olá, ${wallet.profile.displayName.substringBefore(" ")}")
-        Spacer(Modifier.height(24.dp))
+        Heading(if (guardian) "Olá, pessoa de confiança" else "Olá, ${wallet.profile.displayName.substringBefore(" ")}")
+        if (wallet.demoProfile) {
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.background(Amber, RoundedCornerShape(999.dp)).padding(horizontal = 12.dp, vertical = 5.dp)) {
+                Box(Modifier.size(7.dp).background(AmberDot, RoundedCornerShape(4.dp)))
+                Text("Perfil de demonstração · dados fictícios", color = AmberInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(if (wallet.demoProfile) 16.dp else 24.dp))
         val balanceHighlight = if (voiceHighlightAction == "holdings") {
             if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
                 val transition = rememberInfiniteTransition(label = "voiceHoldingsShine")
@@ -1096,7 +1281,11 @@ class MainActivity : FragmentActivity() {
             } else Modifier.border(2.dp, Mint, WalletBalanceShape)
         } else Modifier
         WalletBalanceCard(balanceHighlight) {
-            Text(shares(wallet.balance), color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
+            // Counts up from the balance this profile showed last (e.g. after the receipt or a transfer).
+            val key = wallet.profile.id
+            val from = shownBalances[key]
+            SideEffect { shownBalances[key] = wallet.balance }
+            CountUpText(wallet.balance.toDouble(), from?.toDouble(), ::sharesCount, Color.White, 34)
         }
         if (demoActionsAvailable) {
             Spacer(Modifier.height(12.dp))
@@ -1104,13 +1293,14 @@ class MainActivity : FragmentActivity() {
         }
         if (wallet.chainMode == "sepolia") {
             Spacer(Modifier.height(14.dp))
-            Card(title = "Suas cotas ficam na Sepolia") {
-                Detail("Rede", "Ethereum Sepolia (teste)")
-                Detail("Na rede", "Compra, transferência e resgate")
+            Card(title = "Suas cotas ficam num registro público") {
+                Detail("Registro", "Público, em ambiente de teste")
+                Detail("No registro", "Compra, transferência e resgate")
+                Detail("Taxa de rede", "Paga pela Lina")
                 Detail("Simulado", "Pix e login", divider = false)
-                val uriHandler = LocalUriHandler.current
-                LinkButton("Ver carteira on-chain", compact = true) {
-                    uriHandler.openUri("https://sepolia.etherscan.io/address/0x50F984fcc8ae39bf7f8A571bea0CA43Cc1aAFFDb")
+                wallet.chainAddress?.let { address ->
+                    val uriHandler = LocalUriHandler.current
+                    LinkButton("Conferir registro da carteira", compact = true) { uriHandler.openUri(registryAddressUrl(address)) }
                 }
             }
         }
@@ -1124,9 +1314,9 @@ class MainActivity : FragmentActivity() {
             Spacer(Modifier.height(10.dp))
             Card {
                 Text("Cotas Tesouro EUA", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Detail("Valor na compra", purchaseValue(wallet.balance))
+                Detail("Valor de referência na compra", purchaseValue(wallet.balance))
                 Detail("Valor atual estimado", redemptionValue(wallet.balance), divider = false)
-                Action("Transferir para pessoa de confiança", ActionStyle.Outline,
+                Action(if (guardian) "Transferir para Luiza" else "Transferir para pessoa de confiança", ActionStyle.Outline,
                     enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable, voiceAction = "transfer") { reviewTransfer() }
                 Action("Resgatar cotas", ActionStyle.Outline,
                     enabled = wallet.dailyLimit.remaining > 0 && demoActionsAvailable, voiceAction = "redeem") { reviewRedeem() }
@@ -1143,7 +1333,7 @@ class MainActivity : FragmentActivity() {
             Card(tinted = true) {
                 Text("Compra em andamento", color = Ink, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Text("${shares(item.quantity)} · ${purchaseValue(item.quantity)}", color = Ink, fontSize = 16.sp)
-                Note(if (item.state == OrderState.WAITING_PIX) "Aguardando confirmação do Pix" else "Pix recebido · registro pendente")
+                Note(if (item.state == OrderState.WAITING_PIX) "Pix aguardando" else "Pix recebido · registro pendente")
                 Action("Acompanhar pedido", ActionStyle.Outline, voiceAction = "pending") { openOrder(item) }
             }
         }
@@ -1165,13 +1355,13 @@ class MainActivity : FragmentActivity() {
                     Spacer(Modifier.height(8.dp))
                     Subheading("Transferências")
                     wallet.transfers.forEach { item ->
-                        val received = item.toIdentity == OWNER_PROFILE
+                        val received = item.toIdentity == wallet.profile.id
                         Card(tinted = true) {
                             Text(if (received) "Recebidas de $otherName" else "Enviadas para $otherName", color = Ink, fontWeight = FontWeight.Bold)
-                            Note("${shares(item.quantity)} · ${if (item.chainTxHash != null) "registradas na Sepolia" else "registradas na demonstração"}")
+                            Note("${shares(item.quantity)} · ${if (item.chainTxHash != null) "anotadas no registro público" else "registradas na demonstração"}")
                             item.chainTxHash?.let { hash ->
                                 val uriHandler = LocalUriHandler.current
-                                LinkButton("Ver transação na Sepolia", compact = true) { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
+                                LinkButton("Conferir registro", compact = true) { uriHandler.openUri(registryTxUrl(hash)) }
                             }
                         }
                         Spacer(Modifier.height(6.dp))
@@ -1198,7 +1388,12 @@ class MainActivity : FragmentActivity() {
             Spacer(Modifier.height(2.dp))
             Detail("Câmbio", "US$ 1 = ${money(Pricing.USD_BRL_RATE)}")
             Detail("Preço por cota", dollars(Pricing.SHARE_PRICE_USD))
-            Detail("Taxas", money(0.0), divider = false)
+            Detail("Taxas", money(0.0))
+            Detail("Taxa de rede", "Paga pela Lina", divider = false)
+            if (wallet.demoProfile) {
+                Spacer(Modifier.height(10.dp))
+                Note("Ao gerar o Pix, você confirma com a digital simulada da demonstração.")
+            }
             if (wallet.chainMode == "invalid") {
                 Spacer(Modifier.height(12.dp))
                 Banner("Compra indisponível. Corrija a configuração da rede para gerar um Pix.")
@@ -1215,14 +1410,10 @@ class MainActivity : FragmentActivity() {
     private fun pixPage(order: Order) = PageContent(
         body = {
             Heading("Pague com Pix")
+            PixStepper(0)
             order.pixCode?.let {
-                Spacer(Modifier.height(12.dp))
-                PixCodeCard(it, purchaseValue(order.quantity), onOpenBank = { openNubank(it) })
+                PixCodeCard(it, purchaseValue(order.quantity))
                 Spacer(Modifier.height(10.dp))
-                if (returnedFromBank) {
-                    Banner("Voltou do Nubank? Este Pix é de demonstração e o código não é pagável. Toque em “Confirmar Pix de demonstração” para continuar.")
-                    Spacer(Modifier.height(10.dp))
-                }
             }
             Detail("Pedido", order.code)
             Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1234,8 +1425,9 @@ class MainActivity : FragmentActivity() {
             }
         },
         footer = {
-            Action("Confirmar Pix de demonstração", voiceAction = "confirm-pix") { request("pay", Screen.PROCESSING) }
-            Action("Ver carteira", ActionStyle.Outline) { view = Screen.WALLET }
+            // Opens the fictional Banco Aurora inside the app; paying there confirms the simulated Pix.
+            Action("Pagar no app do banco", voiceAction = "confirm-pix") { openBank(Screen.BANK_PAY) }
+            Action("Ver pedido na carteira", ActionStyle.Outline) { view = Screen.WALLET }
         },
     )
 
@@ -1243,16 +1435,17 @@ class MainActivity : FragmentActivity() {
         body = {
             val invalid = wallet.chainMode == "invalid"
             Heading("Pix recebido")
-            Intro(if (invalid) "Pedido salvo. O registro volta quando a rede estiver disponível." else "Consulte o registro para continuar este pedido.")
+            Intro(if (invalid) "Pedido salvo. O registro volta quando a rede estiver disponível." else "Seu pagamento chegou. Agora consulte o registro para receber as cotas.")
+            PixStepper(1)
             Card {
-                StatusRow("Pagamento", "Confirmado", true)
+                StatusRow("Pagamento", "Confirmado · ${purchaseValue(order.quantity)}", true)
                 StatusRow("Registro das cotas", if (invalid) "Indisponível" else if (busy) "Registrando…" else "Aguardando consulta", false)
             }
             Spacer(Modifier.height(12.dp))
             if (busy && !invalid) {
                 LoadingPanel(
                     if (retrying) "Conexão instável" else "Registrando suas cotas",
-                    if (retrying) "Tentando de novo o mesmo pedido. Não precisa pagar outra vez." else "A rede de teste confirma em até 1 minuto. Pode manter o app aberto.",
+                    if (retrying) "Tentando de novo o mesmo pedido. Não precisa pagar outra vez." else "O registro público confirma em até 1 minuto. Pode manter o app aberto.",
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -1267,32 +1460,44 @@ class MainActivity : FragmentActivity() {
 
     private fun receiptPage(order: Order) = PageContent(
         body = {
-            SuccessBadge()
-            Spacer(Modifier.height(16.dp))
             Heading("Você recebeu ${shares(order.quantity)}")
-            Spacer(Modifier.height(16.dp))
-            Detail("Pedido", order.code)
-            Detail("Você pagou", purchaseValue(order.quantity))
-            Detail("Investimento", "Cotas Tesouro EUA", divider = false)
-            if (order.chainTxHash != null) {
-                Spacer(Modifier.height(12.dp))
-                Note("Compra registrada na Sepolia.")
-            }
+            PixStepper(2)
+            // The receipt slides down into place, like paper coming out of a slot.
+            val slide = remember { Animatable(if (motionEnabled()) 1f else 0f) }
+            LaunchedEffect(Unit) { delay(350); slide.animateTo(0f, spring(dampingRatio = .55f, stiffness = 90f)) }
+            Box(Modifier.fillMaxWidth().clipToBounds()) { Column(
+                Modifier.fillMaxWidth().graphicsLayer { translationY = -slide.value * size.height * 1.04f; alpha = 1f - slide.value * .6f }
+                    .background(Color.White, RoundedCornerShape(16.dp)).border(1.dp, CardBorder, RoundedCornerShape(16.dp))
+                    .padding(16.dp)
+                    .semantics { contentDescription = "Recibo da compra" },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SuccessBadge()
+                    Text("Recibo da compra", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(8.dp))
+                Detail("Pedido", order.code)
+                Detail("Você pagou", purchaseValue(order.quantity))
+                Detail("Investimento", "Cotas Tesouro EUA")
+                Detail("Taxa de rede", "Paga pela Lina", divider = order.chainTxHash != null)
+                order.chainTxHash?.let { hash ->
+                    Spacer(Modifier.height(8.dp))
+                    Note("Compra anotada no registro público.")
+                    val uriHandler = LocalUriHandler.current
+                    LinkButton("Conferir registro", compact = true) { uriHandler.openUri(registryTxUrl(hash)) }
+                }
+            } }
         },
         footer = {
-            val uriHandler = LocalUriHandler.current
             Action("Ver minhas cotas") { view = Screen.WALLET }
-            order.chainTxHash?.let { hash ->
-                Action("Ver transação na Sepolia", ActionStyle.Outline) { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
-            }
         },
     )
 
     // ---- Transfer ----------------------------------------------------------
 
     private fun transferPage(): PageContent {
-        val receiverId = "guardian"
-        val receiver = "Pessoa de confiança"
+        val receiverId = if (profileId == "guardian") "luiza" else "guardian"
+        val receiver = transferReceiverName()
         val maxQuantity = minOf(wallet.balance, wallet.dailyLimit.remaining)
         return PageContent(
             body = {
@@ -1304,12 +1509,18 @@ class MainActivity : FragmentActivity() {
                     Stepper(transferQuantity, transferQuantity > Pricing.MIN_QUANTITY, transferQuantity < maxQuantity) { changeTransferQuantity(it) }
                 }
                 Spacer(Modifier.height(16.dp))
-                Detail("Valor estimado", redemptionValue(transferQuantity))
+                Detail("Valor equivalente (estimado)", redemptionValue(transferQuantity))
                 Detail("Carteira de destino", receiver)
                 Detail("Limite restante depois", shares((wallet.dailyLimit.remaining - transferQuantity).coerceAtLeast(0)), divider = false)
                 Spacer(Modifier.height(12.dp))
                 if (wallet.chainMode == "invalid") Banner("Transferência indisponível. Corrija a configuração da rede.")
-                else Note(if (wallet.chainMode == "sepolia") "As cotas vão para a carteira on-chain de destino na Sepolia. O contrato aplica o limite diário. Se falhar, tente de novo: a mesma transferência é retomada." else "Transferência simulada: nenhum ativo real é movimentado.")
+                else Card(tinted = true, title = if (wallet.chainMode == "sepolia") "Transferência no registro público" else "Transferência simulada") {
+                    Note(if (wallet.chainMode == "sepolia") "As cotas vão para a carteira de destino no registro público, com link para conferir. O limite diário também vale lá." else "A carteira de destino atualiza na hora. Nenhum ativo real é movimentado.")
+                }
+                if (wallet.demoProfile) {
+                    Spacer(Modifier.height(10.dp))
+                    Note("Ao confirmar, a digital é simulada e a Lina assina por este perfil de demonstração.")
+                }
             },
             footer = {
                 Action("Transferir ${shares(transferQuantity)}", enabled = wallet.chainMode != "invalid" && transferQuantity <= maxQuantity, voiceAction = "authorize-transfer") {
@@ -1317,7 +1528,7 @@ class MainActivity : FragmentActivity() {
                         "transfer",
                         Screen.TRANSFERRED,
                         JSONObject().put("transferId", transferId).put("quantity", transferQuantity).put("toIdentity", receiverId),
-                        slow = "Transferindo suas cotas" to "A rede de teste está registrando a transferência. Isso pode levar até 1 minuto.",
+                        slow = "Transferindo suas cotas" to "O registro público está anotando a transferência. Isso pode levar até 1 minuto.",
                     )
                 }
                 Action("Voltar", ActionStyle.Outline) { view = Screen.WALLET }
@@ -1328,15 +1539,18 @@ class MainActivity : FragmentActivity() {
     private fun transferredPage() = PageContent(
         body = {
             val sent = if (transferQuantity == 1) "transferida" else "transferidas"
+            SuccessBadge()
+            Spacer(Modifier.height(12.dp))
             Heading("Transferência concluída")
-            Intro("${shares(transferQuantity)} $sent para a carteira da pessoa de confiança.")
-            Detail("Situação", if (wallet.chainMode == "sepolia") "Registrada na Sepolia" else "Registrada na demonstração", divider = false)
+            val destination = if (profileId == "guardian") "Luiza Moya" else "a pessoa de confiança"
+            Intro("${shares(transferQuantity)} $sent para a carteira de $destination.")
+            Detail("Situação", if (wallet.chainMode == "sepolia") "Anotada no registro público" else "Registrada na demonstração", divider = false)
             val hash = if (wallet.chainMode == "sepolia") wallet.transfers.find { it.id == transferId }?.chainTxHash else null
             if (hash != null) {
                 Spacer(Modifier.height(12.dp))
-                Note("Transferência registrada na Sepolia.")
+                Note("Transferência anotada no registro público.")
                 val uriHandler = LocalUriHandler.current
-                Action("Ver transação na Sepolia", ActionStyle.Outline) { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
+                Action("Conferir registro", ActionStyle.Outline) { uriHandler.openUri(registryTxUrl(hash)) }
             }
         },
         footer = { Action("Voltar à carteira") { view = Screen.WALLET } },
@@ -1362,10 +1576,18 @@ class MainActivity : FragmentActivity() {
                 Detail("Limite restante depois", shares((wallet.dailyLimit.remaining - redeemQuantity).coerceAtLeast(0)))
                 Detail("Prazo", "Até 1 dia útil", divider = false)
                 Spacer(Modifier.height(12.dp))
+                Card(tinted = true, title = "Estimativa variável") { Note("Câmbio e preço da cota podem mudar até o resgate.") }
+                Spacer(Modifier.height(10.dp))
                 when (wallet.chainMode) {
-                    "sepolia" -> Note("Estimativa variável. Pix simulado, cotas queimadas de verdade: o Pix não é enviado e as cotas resgatadas são queimadas na Sepolia.")
+                    "sepolia" -> Card(title = "Pix simulado, baixa das cotas real") {
+                        Note("O Pix não será enviado. As cotas resgatadas recebem baixa no registro público e o comprovante traz o link para conferir.")
+                    }
                     "invalid" -> Banner("Resgate indisponível. Corrija a configuração da rede.")
-                    else -> Note("Estimativa variável. Demonstração: o Pix não é enviado.")
+                    else -> Note("Demonstração: Pix não enviado.")
+                }
+                if (wallet.demoProfile) {
+                    Spacer(Modifier.height(10.dp))
+                    Note("Ao confirmar, a digital é simulada e a Lina assina por este perfil de demonstração.")
                 }
             },
             footer = {
@@ -1384,27 +1606,30 @@ class MainActivity : FragmentActivity() {
         val failed = redemption.state == "failed"
         val continueLabel = when (redemption.state) {
             "locked" -> "Conferir pedido"
-            "verified" -> if (wallet.chainMode == "sepolia") "Queimar cotas e liberar Pix simulado" else "Liberar Pix simulado"
-            "burning" -> "Continuar queima das cotas"
+            "verified" -> if (wallet.chainMode == "sepolia") "Dar baixa nas cotas e liberar Pix simulado" else "Liberar Pix simulado"
+            "burning" -> "Continuar baixa das cotas"
             "pix_credited" -> "Finalizar cotas"
             else -> null
         }
         val cancellable = redemption.state in setOf("locked", "verified") && wallet.chainMode != "invalid"
         return PageContent(
             body = {
-                Heading(when {
-                    finalized -> "Resgate concluído"
-                    cancelled -> "Resgate cancelado"
-                    failed -> "Resgate não concluído"
-                    else -> "Resgate em andamento"
-                })
-                Intro(when {
-                    finalized -> if (wallet.chainMode == "sepolia") "O resgate de ${shares(redemption.quantity)} foi registrado; as cotas foram queimadas na Sepolia." else "O resgate simulado de ${shares(redemption.quantity)} foi registrado."
-                    cancelled -> "As cotas voltaram para sua carteira."
-                    failed -> "A operação não foi concluída. As cotas voltaram para sua carteira."
-                    redemption.state == "burning" -> "Registrando a queima na Sepolia. Consulte novamente para continuar o mesmo pedido."
-                    else -> "As cotas estão reservadas. Avance quando estiver pronto."
-                })
+                if (finalized) {
+                    SuccessBadge()
+                    Spacer(Modifier.height(12.dp))
+                }
+                val (title, description) = when (redemption.state) {
+                    "locked" -> "Cotas reservadas" to "Pedido aguardando conferência."
+                    "verified" -> "Pedido conferido" to "Quantidade, valor e destino validados."
+                    "burning" -> "Dando baixa nas cotas" to "Anotando a baixa das cotas no registro público. Consulte novamente para continuar o mesmo pedido."
+                    "pix_credited" -> "Pagamento registrado" to "Pix registrado; cotas aguardam finalização."
+                    "finalized" -> "Resgate concluído" to "Cotas finalizadas; pagamento simulado registrado."
+                    "cancelled" -> "Resgate cancelado" to "Cotas devolvidas antes da liberação do Pix."
+                    "failed" -> "Resgate não concluído" to "Falha na operação; cotas devolvidas."
+                    else -> "Resgate em andamento" to "Consulte novamente para continuar o mesmo pedido."
+                }
+                Heading(title)
+                Intro(description)
                 if (!cancelled && !failed) {
                     Detail("Quantidade", shares(redemption.quantity))
                     Detail("Valor estimado", redemptionValue(redemption.quantity))
@@ -1441,24 +1666,35 @@ class MainActivity : FragmentActivity() {
                 }
                 Spacer(Modifier.height(12.dp))
                 if (wallet.chainMode == "sepolia") {
-                    Note("Pix simulado e não enviado. As cotas são queimadas na Sepolia.")
+                    Note("Pix simulado e não enviado. As cotas recebem baixa no registro público.")
                     redemption.burnTxHash?.let { hash ->
                         val uriHandler = LocalUriHandler.current
-                        Action("Ver queima na Sepolia", ActionStyle.Outline) { uriHandler.openUri("https://sepolia.etherscan.io/tx/$hash") }
+                        LinkButton("Conferir registro", compact = true) { uriHandler.openUri(registryTxUrl(hash)) }
                     }
                 } else if (wallet.chainMode == "invalid" && continueLabel != null) Banner("Resgate indisponível. Tente novamente mais tarde.")
+                else Note("Etapas simuladas.")
             },
             footer = {
+                if (redemption.paidOut) Action("Ver Pix no app do banco", ActionStyle.Outline) { openBank(Screen.BANK_PAYOUT) }
                 if (continueLabel != null && wallet.chainMode != "invalid") {
                     Action(continueLabel, voiceAction = "continue-redemption") {
                         val burns = wallet.chainMode == "sepolia"
-                        val burnCopy = "Queimando suas cotas" to "A rede de teste está registrando a queima. Isso pode levar até 1 minuto; você não precisa pedir de novo."
+                        val writeOff = "Dando baixa nas cotas" to "O registro público está anotando a baixa das cotas. Isso pode levar até 1 minuto; você não precisa pedir de novo."
+                        val stateBefore = redemption.state
+                        val balanceBefore = bankBalance(wallet)
                         request("continueRedemption", Screen.REDEEMED, JSONObject().put("redemptionId", redemption.id), slow = when (redemption.state) {
                             "locked" -> "Conferindo seu pedido" to "Estamos verificando a quantidade, o valor e o destino do resgate."
-                            "verified" -> if (burns) burnCopy else "Liberando o Pix simulado" to "Estamos creditando o Pix simulado do resgate."
-                            "burning" -> burnCopy
+                            "verified" -> if (burns) writeOff else "Liberando o Pix simulado" to "Estamos creditando o Pix simulado do resgate."
+                            "burning" -> writeOff
                             else -> "Finalizando suas cotas" to "Estamos registrando o resgate e atualizando seu saldo."
-                        })
+                        }) { _, after ->
+                            // The payout Pix just arrived: switch to Banco Aurora to show it landing.
+                            val stateAfter = after.redemptions.find { it.id == redemption.id }?.state
+                            if (stateBefore != "pix_credited" && stateAfter == "pix_credited") {
+                                bankBefore = balanceBefore
+                                Screen.BANK_PAYOUT
+                            } else Screen.REDEEMED
+                        }
                     }
                 }
                 if (continueLabel != null) Action("Continuar depois", ActionStyle.Outline) { view = Screen.WALLET }
