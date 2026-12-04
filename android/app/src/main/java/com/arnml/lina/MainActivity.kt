@@ -91,6 +91,8 @@ import java.io.IOException
 import java.io.File
 
 private val WELCOME_SCREENS = setOf(Screen.WELCOME, Screen.CREATE, Screen.UNLOCK)
+private val WalletBalanceRadius = 18.dp
+private val WalletBalanceShape = RoundedCornerShape(WalletBalanceRadius)
 /** The only profile a person can open: their own wallet. */
 private const val OWNER_PROFILE = "luiza"
 
@@ -793,8 +795,7 @@ class MainActivity : FragmentActivity() {
         Column(Modifier.fillMaxWidth().semantics { contentDescription = "Carregando carteira" }) {
             Heading("Olá, Luiza")
             Spacer(Modifier.height(24.dp))
-            Column(Modifier.fillMaxWidth().height(160.dp).background(Green, RoundedCornerShape(18.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Saldo de cotas", color = Mint)
+            WalletBalanceCard {
                 Box(Modifier.fillMaxWidth(.46f).height(40.dp).background(balancePlaceholder, RoundedCornerShape(8.dp)))
             }
             Spacer(Modifier.height(4.dp))
@@ -942,6 +943,19 @@ class MainActivity : FragmentActivity() {
 
     // ---- Wallet ------------------------------------------------------------
 
+    @Composable
+    private fun WalletBalanceCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(min = 128.dp)
+                .background(Green, WalletBalanceShape).then(modifier)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text("Saldo de cotas", color = Mint, fontSize = 14.sp, lineHeight = 20.sp)
+            content()
+        }
+    }
+
     private fun walletPage(onVoiceClick: () -> Unit): PageContent {
         val inProgress = wallet.inProgress
         val canInvest = wallet.chainMode != "invalid"
@@ -970,7 +984,6 @@ class MainActivity : FragmentActivity() {
         val demoActionsAvailable = wallet.chainMode == "simulation" || wallet.chainMode == "sepolia"
         Heading("Olá, ${wallet.profile.displayName.substringBefore(" ")}")
         Spacer(Modifier.height(24.dp))
-        val balanceShape = RoundedCornerShape(18.dp)
         val balanceHighlight = if (voiceHighlightAction == "holdings") {
             if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
                 val transition = rememberInfiniteTransition(label = "voiceHoldingsShine")
@@ -980,7 +993,7 @@ class MainActivity : FragmentActivity() {
                     animationSpec = infiniteRepeatable(tween(1250, easing = LinearEasing)),
                     label = "voiceHoldingsShineProgress",
                 )
-                Modifier.border(2.dp, Mint, balanceShape).drawWithContent {
+                Modifier.border(2.dp, Mint, WalletBalanceShape).drawWithContent {
                     drawContent()
                     val startX = size.width * progress
                     drawRoundRect(
@@ -989,28 +1002,30 @@ class MainActivity : FragmentActivity() {
                             start = Offset(startX, 0f),
                             end = Offset(startX + size.width * 0.6f, size.height),
                         ),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(18.dp.toPx()),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(WalletBalanceRadius.toPx()),
                     )
                 }
-            } else Modifier.border(2.dp, Mint, balanceShape)
+            } else Modifier.border(2.dp, Mint, WalletBalanceShape)
         } else Modifier
-        Column(Modifier.fillMaxWidth().heightIn(min = 160.dp).background(Green, balanceShape).then(balanceHighlight).padding(horizontal = 20.dp, vertical = 18.dp)) {
-            Text("Saldo de cotas", color = Mint, fontSize = 14.sp)
-            Text(shares(wallet.balance), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+        WalletBalanceCard(balanceHighlight) {
+            Text(shares(wallet.balance), color = Color.White, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(10.dp))
-        if (demoActionsAvailable) Note("Limite diário: ${shares(wallet.dailyLimit.remaining)} · renova à meia-noite")
-        Spacer(Modifier.height(4.dp))
-        if (wallet.chainMode == "sepolia") {
-            Spacer(Modifier.height(8.dp))
-            Card(title = "Cotas registradas na Sepolia") {
-                Note("Compras, transferências e resgates movem as cotas na Sepolia. O Pix é simulado e não é enviado.")
-            }
+        if (demoActionsAvailable) {
             Spacer(Modifier.height(12.dp))
+            Note("Limite diário: ${shares(wallet.dailyLimit.remaining)} · renova à meia-noite")
         }
-        if (wallet.chainMode == "invalid") Banner("Rede indisponível. Corrija a configuração para comprar, resgatar ou transferir.")
+        if (wallet.chainMode == "sepolia") {
+            Spacer(Modifier.height(14.dp))
+            Card(title = "Suas cotas ficam na Sepolia") {
+                Note("Compras, transferências e resgates usam a rede de teste. O Pix é simulado.")
+            }
+        }
+        if (wallet.chainMode == "invalid") {
+            Spacer(Modifier.height(12.dp))
+            Banner("Rede indisponível. Corrija a configuração para comprar, resgatar ou transferir.")
+        }
         if (wallet.balance > 0) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(20.dp))
             Subheading("Seus investimentos")
             Spacer(Modifier.height(10.dp))
             Card {
@@ -1024,12 +1039,10 @@ class MainActivity : FragmentActivity() {
             }
         }
         if (wallet.balance == 0 && registered.isEmpty() && inProgress.isEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth()) {
-                Subheading("Você ainda não tem cotas")
-                Spacer(Modifier.height(4.dp))
-                Text("Compre cotas do Tesouro dos EUA para começar.", color = Muted, fontSize = 15.sp)
-            }
+            Spacer(Modifier.height(20.dp))
+            Subheading("Você ainda não tem cotas")
+            Spacer(Modifier.height(4.dp))
+            Text("Compre cotas do Tesouro dos EUA para começar.", color = Muted, fontSize = 15.sp, lineHeight = 22.sp)
         }
         inProgress.forEach { item ->
             Spacer(Modifier.height(16.dp))
