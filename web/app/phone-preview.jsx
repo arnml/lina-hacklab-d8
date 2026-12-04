@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 
 /** A single independently stateful demo phone. */
-export function PhonePreview({ profileId, ownerName, active, view, isWelcome, dialog, voiceHighlightAction, onBack, children }) {
+export function PhonePreview({ profileId, ownerName, active, view, isWelcome, voiceHighlightAction, onBack, children }) {
   const screen = useRef(null);
 
   useEffect(() => {
@@ -19,7 +19,7 @@ export function PhonePreview({ profileId, ownerName, active, view, isWelcome, di
               <span className="device-island" />
               <span className="device-indicators"><i className="device-signal" /><i className="device-battery" /></span>
             </div>
-            <main ref={screen} inert={Boolean(dialog)} data-voice-highlight={voiceHighlightAction || undefined} className={`phone view-${view}${isWelcome ? " welcome" : ""}`}>
+            <main ref={screen} data-voice-highlight={voiceHighlightAction || undefined} className={`phone view-${view}${isWelcome ? " welcome" : ""}`}>
               {children}
             </main>
             <nav className="device-nav" aria-label="Navegação do aparelho">
@@ -29,7 +29,6 @@ export function PhonePreview({ profileId, ownerName, active, view, isWelcome, di
               <span className="device-nav-home" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" /></svg></span>
               <span className="device-nav-recents" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" /></svg></span>
             </nav>
-            {dialog}
           </div>
         </div>
     </>

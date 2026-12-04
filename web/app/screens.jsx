@@ -39,7 +39,11 @@ export function VoiceButton({ state = "idle", onClick }) {
   </button>;
 }
 
-export function Welcome({ busy, onCreate }) {
+/**
+ * First screen. With no saved wallet it offers wallet creation; when this device already holds one it
+ * offers to continue as that person, or to replace it with a new wallet.
+ */
+export function Welcome({ busy, savedName, onCreate, onContinue }) {
   const [waveFrame, setWaveFrame] = useState(0);
   const [framesReady, setFramesReady] = useState(false);
   useEffect(() => {
@@ -60,21 +64,27 @@ export function Welcome({ busy, onCreate }) {
   return <>
     <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
     <div className="welcome-art"><Image className="mascot" src={WAVE_FRAMES[WAVE_SEQUENCE[waveFrame]]} alt="" priority /></div>
-    <h1>Bem-vindo à Lina</h1>
-    <p>Compre cotas do Tesouro dos EUA com Pix, sem senha nem frase secreta.</p>
+    <h1>{savedName ? `Olá, ${savedName}` : "Bem-vindo à Lina"}</h1>
+    <p>{savedName ? "Sua carteira está salva neste aparelho." : "Compre cotas do Tesouro dos EUA com Pix, sem senha nem frase secreta."}</p>
     <div className="profile-choice" role="group" aria-label="Começar">
-      <Button variant="login-option" disabled={busy} onClick={onCreate}>Criar minha carteira</Button>
+      {savedName
+        ? <>
+          <Button variant="login-option" voiceAction="continue-wallet" disabled={busy} onClick={onContinue}>Continuar como {savedName}</Button>
+          <Button variant="login-option create-option" disabled={busy} onClick={onCreate}>Criar outra carteira</Button>
+        </>
+        : <Button variant="login-option" voiceAction="create-wallet" disabled={busy} onClick={onCreate}>Criar minha carteira</Button>}
     </div>
   </>;
 }
 
 /** First step for a new person: a name, then the device creates the passkey that protects the wallet. */
-export function CreateWallet({ busy, error, name, onNameChange, onBack, onCreate }) {
+export function CreateWallet({ busy, error, name, replacingName, onNameChange, onBack, onCreate }) {
   const valid = /^\p{L}[\p{L} '.-]{1,23}$/u.test(name.trim());
   return <form className="create-wallet" onSubmit={event => { event.preventDefault(); if (valid && !busy) onCreate(name.trim()); }}>
     <header className="brand"><span className="lina-mark" aria-hidden="true"><i /></span> Lina</header>
     <h1>Vamos criar sua carteira</h1>
     <p>Como podemos te chamar? Depois, o celular vai pedir sua digital, rosto ou PIN para criar a chave da carteira. Não existem senhas nem doze palavras.</p>
+    {replacingName && <p className="create-note">Esta nova carteira substitui a de {replacingName} neste aparelho.</p>}
     <label htmlFor="wallet-name">Seu nome</label>
     <input id="wallet-name" name="name" autoComplete="given-name" autoFocus maxLength={24} value={name} disabled={busy}
       onChange={event => onNameChange(event.target.value)} placeholder="Ex.: Ana" />
@@ -388,22 +398,3 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
   </>;
 }
 
-export function IdentitySheet({ busy, error, identityName, onCancel, onConfirm }) {
-  return (
-    <div className="passkey-overlay" onKeyDown={event => {
-      if (event.key === "Escape" && !busy) onCancel();
-    }}>
-      <section className="passkey-sheet" role="dialog" aria-modal="true" aria-labelledby="identity-title">
-        <span className="sheet-handle" aria-hidden="true" />
-        <span className="sheet-key" aria-hidden="true"><i /></span>
-        <h1 id="identity-title">Entrar como {identityName}</h1>
-        <p>Perfil de teste. Nenhuma senha ou biometria é verificada.</p>
-        {error && <p role="alert">{error}</p>}
-        <div className="sheet-actions">
-          <Button variant="sheet-cancel" autoFocus disabled={busy} onClick={onCancel}>Cancelar</Button>
-          <Button variant="sheet-confirm" disabled={busy} onClick={onConfirm}>Entrar</Button>
-        </div>
-      </section>
-    </div>
-  );
-}

@@ -145,9 +145,10 @@ export function useDemoApi(profileId) {
     try {
       // "createWallet" names the wallet and creates its passkey before the person sees it.
       if (body?.action === "createWallet") {
+        // Replacing a saved wallet starts a new session instead of renaming the old one.
+        if (body.replaceExisting) await request(ENDPOINT, post({ action: "signOut" }, profileId), DEFAULT_TIMEOUT_MS);
         const created = await request(ENDPOINT, post({ action: "signIn", displayName: body.displayName }, profileId), DEFAULT_TIMEOUT_MS);
         await enrollPasskey(profileId);
-        if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("lina:wallet-updated", { detail: { profileId } }));
         return created;
       }
       const passkey = SIGNED_ACTIONS.has(body?.action) ? await passkeyProof(body, profileId) : null;
@@ -159,7 +160,6 @@ export function useDemoApi(profileId) {
         }, body?.action === "register" ? REGISTER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
         IDEMPOTENT_ACTIONS.has(body?.action),
       );
-      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("lina:wallet-updated", { detail: { profileId } }));
       return data;
     } catch (failure) {
       // A timeout is not an offline state: the server may still be finishing the same order.

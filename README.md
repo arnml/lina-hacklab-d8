@@ -18,7 +18,7 @@
 - **Falhas sem compra duplicada:** Pix não confirmado não emite; queda de rede retoma o pedido; confirmação repetida emite uma vez.
 - **Resgate conferível:** quantidade, estimativa e destino antes da autorização; queima na Sepolia antes do Pix simulado de saída.
 - **Transferência protegida:** cotas entre Luiza e sua pessoa de confiança, com limite contratual de 5 cotas por carteira por dia para transferências e resgates.
-- **Acesso simples:** toque em **Criar minha carteira**, escreva só o nome e o aparelho cria a passkey, sem senha nem frase secreta e sem cadastro. Passkey por operação na web e no Android e ajuda por voz opcional.
+- **Acesso simples:** toque em **Criar minha carteira**, escreva só o nome e o aparelho cria a passkey, sem senha nem frase secreta e sem cadastro. Ao voltar, **Continuar como seu nome** reabre a carteira salva no aparelho. Passkey por operação na web e no Android e ajuda por voz opcional.
 
 **Provas para a banca:**
 

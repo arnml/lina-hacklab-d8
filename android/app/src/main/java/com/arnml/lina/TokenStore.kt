@@ -31,7 +31,12 @@ class TokenStore(context: Context) {
         return String(cipher.doFinal(bytes.copyOfRange(IV_BYTES, bytes.size)), Charsets.UTF_8)
     }
 
-    fun clear() = prefs.edit().remove(TOKEN_KEY).apply()
+    /** The first name shown on the welcome screen. It is not secret, so it stays outside the Keystore. */
+    fun name(): String? = prefs.getString(NAME_KEY, null)
+
+    fun saveName(name: String) = prefs.edit().putString(NAME_KEY, name).apply()
+
+    fun clear() = prefs.edit().remove(TOKEN_KEY).remove(NAME_KEY).apply()
 
     private fun secretKey(): SecretKey {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
@@ -48,6 +53,7 @@ class TokenStore(context: Context) {
 
     private companion object {
         const val TOKEN_KEY = "token"
+        const val NAME_KEY = "name"
         const val KEYSTORE = "AndroidKeyStore"
         const val KEY_ALIAS = "lina_demo"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

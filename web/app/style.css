@@ -197,6 +197,7 @@ p { font-size: 16px; line-height: 21px; color: #4d5f62; }
 .create-wallet label { margin-top: 14px; font-size: 14px; font-weight: 700; color: #c6e6d6; }
 .create-wallet input { min-height: 52px; padding: 10px 14px; border: 1px solid #698478; border-radius: 14px; background: #fafaf7; color: #103d35; font: inherit; font-size: 18px; }
 .create-wallet input:focus-visible { outline: 3px solid #c6e6d6; outline-offset: 2px; }
+.create-wallet .create-note { color: #fff; font-weight: 700; }
 .create-wallet .create-error { color: #ffd9d2; font-weight: 700; }
 .create-wallet button:disabled { opacity: .55; }
 .welcome button { min-height: 56px; border-radius: 16px; background: #c6e6d6; color: #103d35; }
@@ -225,23 +226,6 @@ button:not(:disabled) { transition: transform 100ms ease-out; }
 button:not(:disabled):active { transform: scale(.96); filter: brightness(.9); }
 button:not(:disabled) { transition: transform 100ms ease-out, filter 100ms ease-out, box-shadow 160ms ease-out; }
 button:not(:disabled):hover { box-shadow: 0 6px 16px #0000001f; }
-.phone[data-voice-highlight="buy"] button[data-voice-action="buy"]:not(:disabled),
-.phone[data-voice-highlight="pending"] button[data-voice-action="pending"]:not(:disabled),
-.phone[data-voice-highlight="redeem"] button[data-voice-action="redeem"]:not(:disabled),
-.phone[data-voice-highlight="transfer"] button[data-voice-action="transfer"]:not(:disabled),
-.phone[data-voice-highlight="generate-pix"] button[data-voice-action="generate-pix"]:not(:disabled),
-.phone[data-voice-highlight="confirm-pix"] button[data-voice-action="confirm-pix"]:not(:disabled),
-.phone[data-voice-highlight="register-shares"] button[data-voice-action="register-shares"]:not(:disabled),
-.phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
-.phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
-.phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled){
-  background-image: linear-gradient(110deg, transparent 32%, rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.38) 50%, rgb(255 255 255 / 0.02) 58%, transparent 68%);
-  background-size: 240% 100%;
-  background-position: 150% 0;
-  animation: voice-action-shine 1.25s ease-in-out infinite;
-  box-shadow: 0 0 0 3px rgb(198 230 214 / 0.65);
-}
-@keyframes voice-action-shine { to { background-position: -150% 0; } }
 .phone[data-voice-highlight="holdings"] .balance {
   position: relative;
   overflow: hidden;
@@ -269,7 +253,9 @@ button:not(:disabled):hover { box-shadow: 0 6px 16px #0000001f; }
 .phone[data-voice-highlight="register-shares"] button[data-voice-action="register-shares"]:not(:disabled),
 .phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
 .phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
-.phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled) {
+.phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled),
+.phone[data-voice-highlight="create-wallet"] button[data-voice-action="create-wallet"]:not(:disabled),
+.phone[data-voice-highlight="continue-wallet"] button[data-voice-action="continue-wallet"]:not(:disabled) {
   background-image: linear-gradient(110deg, transparent 32%, rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.38) 50%, rgb(255 255 255 / 0.02) 58%, transparent 68%);
   background-size: 240% 100%;
   background-position: 150% 0;
@@ -294,22 +280,9 @@ button:disabled { cursor: default; }
   .phone[data-voice-highlight="register-shares"] button[data-voice-action="register-shares"]:not(:disabled),
   .phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
   .phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
-  .phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled) {
-    animation: none;
-    background-image: none;
-    outline: 2px solid #c6e6d6;
-    outline-offset: 2px;
-  }
-  .phone[data-voice-highlight="buy"] button[data-voice-action="buy"]:not(:disabled),
-  .phone[data-voice-highlight="pending"] button[data-voice-action="pending"]:not(:disabled),
-  .phone[data-voice-highlight="redeem"] button[data-voice-action="redeem"]:not(:disabled),
-  .phone[data-voice-highlight="transfer"] button[data-voice-action="transfer"]:not(:disabled),
-  .phone[data-voice-highlight="generate-pix"] button[data-voice-action="generate-pix"]:not(:disabled),
-  .phone[data-voice-highlight="confirm-pix"] button[data-voice-action="confirm-pix"]:not(:disabled),
-  .phone[data-voice-highlight="register-shares"] button[data-voice-action="register-shares"]:not(:disabled),
-  .phone[data-voice-highlight="authorize-redemption"] button[data-voice-action="authorize-redemption"]:not(:disabled),
-  .phone[data-voice-highlight="continue-redemption"] button[data-voice-action="continue-redemption"]:not(:disabled),
-  .phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled){
+  .phone[data-voice-highlight="authorize-transfer"] button[data-voice-action="authorize-transfer"]:not(:disabled),
+  .phone[data-voice-highlight="create-wallet"] button[data-voice-action="create-wallet"]:not(:disabled),
+  .phone[data-voice-highlight="continue-wallet"] button[data-voice-action="continue-wallet"]:not(:disabled) {
     animation: none;
     background-image: none;
     outline: 2px solid #c6e6d6;

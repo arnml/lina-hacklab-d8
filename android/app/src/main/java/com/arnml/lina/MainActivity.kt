@@ -87,7 +87,9 @@ import java.time.Instant
 import java.io.IOException
 import java.io.File
 
-private val WELCOME_SCREENS = setOf(Screen.WELCOME, Screen.IDENTITY, Screen.CREATE, Screen.UNLOCK)
+private val WELCOME_SCREENS = setOf(Screen.WELCOME, Screen.CREATE, Screen.UNLOCK)
+/** The only profile a person can open: their own wallet. */
+private const val OWNER_PROFILE = "luiza"
 
 /** Actions that operate on the order currently open. */
 private val ORDER_ACTIONS = setOf("pay", "register")
@@ -105,7 +107,7 @@ private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", 
 // Purchases, transfers and redemptions are confirmed with the device passkey before they reach the server.
 private val SIGNED_ACTIONS = setOf("create", "transfer", "redeem")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
-private val VOICE_IDS = setOf("wallet_help", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "create_wallet", "wallet_created", "action_required", "fallback", "voice_unavailable")
+private val VOICE_IDS = setOf("wallet_help", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "create_wallet", "wallet_created", "welcome_new", "welcome_back", "action_required", "fallback", "voice_unavailable")
 private val VOICE_ACTIONS = mapOf(
     "wallet_help" to "holdings",
     "wallet_buy_help" to "buy",
@@ -118,6 +120,8 @@ private val VOICE_ACTIONS = mapOf(
     "redeem_review" to "authorize-redemption",
     "redeem_active" to "continue-redemption",
     "transfer_review" to "authorize-transfer",
+    "welcome_new" to "create-wallet",
+    "welcome_back" to "continue-wallet",
 )
 private const val VOICE_PERMISSION_REQUEST_CODE = 2048
 
@@ -130,7 +134,8 @@ class MainActivity : FragmentActivity() {
     private var redemptionId by mutableStateOf<String?>(null)
     private var transferQuantity by mutableIntStateOf(Pricing.MIN_QUANTITY)
     private var transferId by mutableStateOf<String?>(null)
-    private var welcomeProfile by mutableStateOf("luiza")
+    /** Name of the wallet kept on this device, shown on the welcome screen; null when there is none. */
+    private var savedName by mutableStateOf<String?>(null)
     private var walletName by mutableStateOf("")
     private var justCreated = false
     private var busy by mutableStateOf(false)
@@ -159,6 +164,7 @@ class MainActivity : FragmentActivity() {
         WindowCompat.enableEdgeToEdge(window)
         setContent { MaterialTheme { App() } }
         if (tokenStore.exists()) {
+            savedName = tokenStore.name()
             view = Screen.UNLOCK
             unlock()
         }
@@ -240,6 +246,7 @@ class MainActivity : FragmentActivity() {
         } catch (_: Exception) {
             tokenStore.clear()
             token = null
+            savedName = null
             view = Screen.WELCOME
         }
     }
@@ -308,6 +315,7 @@ class MainActivity : FragmentActivity() {
                     token = it
                     tokenStore.save(it)
                 }
+                if (action == "signIn" && response.signedIn) tokenStore.saveName(response.wallet.profile.displayName)
                 // A new wallet gets its passkey now, while the person is still on the creation step.
                 if (creating) passkeys.enroll(api, token)
                 runOnUiThread {
@@ -316,6 +324,7 @@ class MainActivity : FragmentActivity() {
                         welcomePlayed = false
                     }
                     wallet = response.wallet
+                    if (action == "signIn" && response.signedIn) savedName = tokenStore.name()
                     response.orderId?.let { orderId = it }
                     view = if (response.signedIn) next else Screen.WELCOME
                     loadingTitle = ""
@@ -330,7 +339,7 @@ class MainActivity : FragmentActivity() {
                         is IOException -> OFFLINE_MESSAGE
                         else -> failure.message ?: OFFLINE_MESSAGE
                     }
-                    if (action == "signIn") view = if (creating) Screen.CREATE else Screen.IDENTITY
+                    if (action == "signIn") view = Screen.CREATE
                     else if (loadingCopy != null) view = previousView
                     loadingTitle = ""
                     loadingDetail = ""
@@ -574,8 +583,8 @@ class MainActivity : FragmentActivity() {
         view = Screen.OFFER
     }
 
-    private fun signOut() {
-        tokenStore.clear()
+    /** "Sair" locks the wallet: the saved session stays on the device, and the welcome screen offers to continue it. */
+    private fun lockWallet() {
         token = null
         wallet = Wallet()
         orderId = null
@@ -593,7 +602,7 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun Action(label: String, style: ActionStyle = ActionStyle.Primary, enabled: Boolean = true, voiceAction: String? = null, pressFeedback: Boolean = true, onClick: () -> Unit) =
-        ActionButton(label, enabled = enabled, style = style, busy = busy, voiceHighlighted = enabled && !busy && voiceHighlightAction == voiceAction, pressFeedback = pressFeedback, onClick = onClick)
+        ActionButton(label, enabled = enabled, style = style, busy = busy, voiceHighlighted = enabled && !busy && voiceAction != null && voiceHighlightAction == voiceAction, pressFeedback = pressFeedback, onClick = onClick)
 
     @Composable
     private fun App() {
@@ -613,7 +622,11 @@ class MainActivity : FragmentActivity() {
                 stopVoicePlayback()
                 voiceState = "idle"
                 voiceNotice = ""
-                if (view == Screen.CREATE) playVoiceResponse("create_wallet")
+                when (view) {
+                    Screen.CREATE -> playVoiceResponse("create_wallet")
+                    Screen.WELCOME -> playVoiceResponse(if (savedName != null) "welcome_back" else "welcome_new")
+                    else -> Unit
+                }
             } else if (!welcomePlayed) {
                 welcomePlayed = true
                 val greetingId = if (justCreated) "wallet_created"
@@ -624,7 +637,7 @@ class MainActivity : FragmentActivity() {
         }
         BackHandler(enabled = (view == Screen.UNLOCK || view !in setOf(Screen.WELCOME, Screen.WALLET)) && view != Screen.ACTION_LOADING) {
             when (view) {
-                Screen.IDENTITY, Screen.CREATE -> view = Screen.WELCOME
+                Screen.CREATE -> view = Screen.WELCOME
                 Screen.UNLOCK -> Unit
                 else -> view = Screen.WALLET
             }
@@ -667,7 +680,7 @@ class MainActivity : FragmentActivity() {
             TopBar(titleFor(view)) {
                     VoiceButton(voiceState, onVoiceClick)
                     Spacer(Modifier.width(8.dp))
-                    SignOutButton(enabled = !busy) { signOut() }
+                    SignOutButton(enabled = !busy) { lockWallet() }
                 }
             }
             if (view == Screen.ACTION_LOADING) {
@@ -703,7 +716,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun pageFor(screen: Screen, order: Order?, redemption: Redemption?, onVoiceClick: () -> Unit): PageContent = when (screen) {
-        Screen.LOADING -> PageContent({ WalletLoadingScreen(welcomeProfile) })
+        Screen.LOADING -> PageContent({ WalletLoadingScreen(OWNER_PROFILE) })
         Screen.ACTION_LOADING -> PageContent({ LoadingPanel(loadingTitle, loadingDetail) })
         Screen.WALLET -> walletPage(onVoiceClick)
         Screen.OFFER -> offerPage()
@@ -826,8 +839,7 @@ class MainActivity : FragmentActivity() {
             Spacer(Modifier.height(18.dp))
         }
         val title = when (screen) {
-            Screen.WELCOME -> "Bem-vindo à Lina"
-            Screen.IDENTITY -> if (welcomeProfile == "luiza") "Entrar como Luiza Moya" else "Entrar como pessoa de confiança"
+            Screen.WELCOME -> savedName?.let { "Olá, $it" } ?: "Bem-vindo à Lina"
             Screen.CREATE -> "Vamos criar sua carteira"
             Screen.UNLOCK -> "Desbloqueie a Lina"
             else -> ""
@@ -843,8 +855,7 @@ class MainActivity : FragmentActivity() {
         Spacer(Modifier.height(8.dp))
         Text(
             when (screen) {
-                Screen.WELCOME -> "Compre cotas do Tesouro dos EUA com Pix, sem senha nem frase secreta."
-                Screen.IDENTITY -> "Perfil de teste. Nenhuma senha ou biometria é verificada."
+                Screen.WELCOME -> if (savedName != null) "Sua carteira está salva neste aparelho." else "Compre cotas do Tesouro dos EUA com Pix, sem senha nem frase secreta."
                 Screen.CREATE -> "Como podemos te chamar? Depois, o celular vai pedir sua digital, rosto ou PIN para criar a chave da carteira. Não existem senhas nem doze palavras."
                 Screen.UNLOCK -> "Use a digital ou a senha do aparelho para abrir a sessão salva."
                 else -> ""
@@ -856,18 +867,22 @@ class MainActivity : FragmentActivity() {
         Spacer(Modifier.height(if (screen == Screen.WELCOME) 26.dp else 24.dp))
         when (screen) {
             Screen.WELCOME -> {
-                Action("Criar minha carteira", ActionStyle.Light) { error = ""; view = Screen.CREATE }
+                val saved = savedName
+                if (saved != null) {
+                    Action("Continuar como $saved", ActionStyle.Light, voiceAction = "continue-wallet") { error = ""; unlock() }
+                    Action("Criar outra carteira", ActionStyle.Link) { error = ""; view = Screen.CREATE }
+                } else {
+                    Action("Criar minha carteira", ActionStyle.Light, voiceAction = "create-wallet") { error = ""; view = Screen.CREATE }
+                }
                 Spacer(Modifier.height(20.dp))
                 Text("Demonstração com cotas fictícias e Pix simulado.", color = Mint.copy(alpha = .8f), fontSize = 13.sp, lineHeight = 18.sp)
             }
-            Screen.IDENTITY -> {
-                Action("Entrar", ActionStyle.Light) {
-                    request("signIn", Screen.WALLET, JSONObject().put("profileId", welcomeProfile))
-                }
-                Action("Cancelar", ActionStyle.Link) { view = Screen.WELCOME }
-            }
             Screen.CREATE -> {
                 val valid = walletName.trim().let { it.length in 2..24 && it.first().isLetter() && it.all { c -> c.isLetter() || c in " '.-" } }
+                savedName?.let {
+                    Text("Esta nova carteira substitui a de $it neste aparelho.", color = Color.White, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(12.dp))
+                }
                 BasicTextField(
                     value = walletName,
                     onValueChange = { walletName = it.take(24) },
@@ -884,15 +899,14 @@ class MainActivity : FragmentActivity() {
                 )
                 Spacer(Modifier.height(12.dp))
                 Action("Criar carteira e chave", ActionStyle.Light, enabled = valid) {
-                    welcomeProfile = "luiza"
-                    request("signIn", Screen.WALLET, JSONObject().put("profileId", "luiza").put("displayName", walletName.trim()),
+                    request("signIn", Screen.WALLET, JSONObject().put("profileId", OWNER_PROFILE).put("displayName", walletName.trim()),
                         slow = "Criando sua carteira" to "Confirme com digital, rosto ou PIN para criar a chave da sua carteira.")
                 }
                 Action("Voltar", ActionStyle.Link, pressFeedback = false) { view = Screen.WELCOME }
             }
             Screen.UNLOCK -> {
                 Action("Desbloquear com digital ou senha", ActionStyle.Light) { unlock() }
-                Action("Sair e escolher perfil", ActionStyle.Link) { signOut() }
+                Action("Usar outra carteira", ActionStyle.Link) { error = ""; view = Screen.WELCOME }
             }
             else -> Unit
         }

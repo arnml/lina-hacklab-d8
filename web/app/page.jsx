@@ -5,13 +5,12 @@ import { MIN_QUANTITY, ORDER_STATE } from "../lib/orders.mjs";
 import voiceCatalog from "../lib/voice-catalog.json" with { type: "json" };
 import { PhonePreview } from "./phone-preview";
 import { fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
-import { ActionLoading, Button, IdentitySheet, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome, CreateWallet } from "./screens";
+import { ActionLoading, Button, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome, CreateWallet } from "./screens";
 
 const VIEW = {
   LOADING: "loading",
   ACTION_LOADING: "action-loading",
   WELCOME: "welcome",
-  IDENTITY: "identity",
   CREATE: "create",
   WALLET: "wallet",
   OFFER: "offer",
@@ -31,7 +30,7 @@ const VIEW_BY_ORDER_STATE = {
   [ORDER_STATE.REGISTERED]: VIEW.RECEIPT,
 };
 
-const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.IDENTITY, VIEW.CREATE];
+const WELCOME_VIEWS = [VIEW.WELCOME, VIEW.CREATE];
 const BACK_TARGETS = { [VIEW.PIX]: VIEW.WALLET, [VIEW.OFFER]: VIEW.WALLET, [VIEW.REDEEM]: VIEW.WALLET, [VIEW.TRANSFER]: VIEW.WALLET };
 const VOICE_ACTIONS = {
   wallet_help: "holdings",
@@ -45,7 +44,12 @@ const VOICE_ACTIONS = {
   redeem_review: "authorize-redemption",
   redeem_active: "continue-redemption",
   transfer_review: "authorize-transfer",
+  welcome_new: "create-wallet",
+  welcome_back: "continue-wallet",
 };
+
+/** Set by "Sair": the wallet stays on this device, but the welcome screen asks the person to continue. */
+const LOCKED_KEY = "lina:locked";
 
 function voiceScreenFor(view) {
   return ({
@@ -77,6 +81,7 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
   const [loadingOperation, setLoadingOperation] = useState(null);
   const [wallet, setWallet] = useState(INITIAL_WALLET);
   const [walletName, setWalletName] = useState("");
+  const [locked, setLocked] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [orderId, setOrderId] = useState(null);
   const [redeemQuantity, setRedeemQuantity] = useState(1);
@@ -103,6 +108,7 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
   const transferReceiver = wallet.profile?.id === "guardian" ? (ownerName || "Luiza Moya") : "Pessoa de confiança";
   const orderCode = order?.id.slice(0, 8).toUpperCase();
   const isWelcome = WELCOME_VIEWS.includes(view);
+  const savedName = locked ? wallet.profile?.displayName : null;
   const goTo = target => () => setView(target);
   voiceContextRef.current = { screen: voiceScreenFor(view), context: voiceContextFor(view, wallet, redemption) };
 
@@ -113,25 +119,11 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
   useEffect(() => {
     fetchWallet(profileId).then(data => {
       if (data) setWallet(data);
-      setView(data?.signedIn ? VIEW.WALLET : VIEW.WELCOME);
+      // A locked wallet only counts while the session behind it is still valid.
+      const isLocked = Boolean(data?.signedIn) && localStorage.getItem(LOCKED_KEY) === "1";
+      setLocked(isLocked);
+      setView(data?.signedIn && !isLocked ? VIEW.WALLET : VIEW.WELCOME);
     });
-  }, [profileId]);
-
-  useEffect(() => {
-    const refreshOtherWallet = event => {
-      if (event.detail?.profileId === profileId) return;
-      fetchWallet(profileId).then(data => {
-        if (data?.signedIn) setWallet(data);
-        else {
-          setWallet(INITIAL_WALLET);
-          setOrderId(null);
-          setRedemptionId(null);
-          setView(VIEW.WELCOME);
-        }
-      });
-    };
-    window.addEventListener("lina:wallet-updated", refreshOtherWallet);
-    return () => window.removeEventListener("lina:wallet-updated", refreshOtherWallet);
   }, [profileId]);
 
   useEffect(() => {
@@ -165,9 +157,16 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
     }
   }, [view, active]);
 
+  // Browsers often refuse audio before the first touch, so this greeting fails quietly.
+  useEffect(() => {
+    if (active && view === VIEW.WELCOME) {
+      cancelVoiceRef.current = false;
+      playVoiceAnswer(savedName ? "welcome_back" : "welcome_new", { silent: true });
+    }
+  }, [view, active]);
+
   /** Runs an order action on the server and, on success, shows `nextView`. */
   async function act(action, nextView, extra = {}) {
-    if (action === "signIn") setView(VIEW.LOADING);
     const operation = {
       create: ["Gerando seu Pix", "Estamos preparando o código Pix do seu pedido."],
       pay: ["Confirmando seu Pix", "Estamos atualizando o pagamento do pedido."],
@@ -181,7 +180,6 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
     if (!data) {
       if (operation) setView(action === "create" ? VIEW.OFFER : action === "pay" ? VIEW.PIX : VIEW.PROCESSING);
       setLoadingOperation(null);
-      if (action === "signIn") setView(VIEW.IDENTITY);
       return;
     }
     setLoadingOperation(null);
@@ -220,8 +218,9 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
 
   async function createWallet(displayName) {
     const data = await withLoading(["Criando sua carteira", "Confirme com digital, rosto ou PIN para criar a chave da sua carteira."], VIEW.CREATE,
-      () => send({ action: "createWallet", displayName }));
+      () => send({ action: "createWallet", displayName, replaceExisting: locked }));
     if (!data) return;
+    unlock();
     createdRef.current = true;
     welcomePlayedRef.current = false;
     setWallet(data);
@@ -278,19 +277,36 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
     if (data) setWallet(data);
   }
 
-  async function signOut() {
-    const result = await send({ action: "signOut" });
-    if (!result) return;
-    setWallet(INITIAL_WALLET);
+  function unlock() {
+    localStorage.removeItem(LOCKED_KEY);
+    setLocked(false);
+  }
+
+  /** "Sair" locks the wallet on this device; the welcome screen then offers to continue or to start another. */
+  function lock() {
+    localStorage.setItem(LOCKED_KEY, "1");
+    setLocked(true);
     setWalletName("");
-    onOwnerName?.("");
     setOrderId(null);
     setRedemptionId(null);
     welcomePlayedRef.current = false;
     setView(VIEW.WELCOME);
   }
 
-  function playVoiceAnswer(audioId, { keepNotice = false } = {}) {
+  /** Opens the saved wallet right away, then refreshes it; a session that has expired falls back to a fresh welcome. */
+  function continueSavedWallet() {
+    unlock();
+    setView(VIEW.WALLET);
+    fetchWallet(profileId).then(data => {
+      if (data?.signedIn) setWallet(data);
+      else {
+        setWallet(INITIAL_WALLET);
+        setView(VIEW.WELCOME);
+      }
+    });
+  }
+
+  function playVoiceAnswer(audioId, { keepNotice = false, silent = false } = {}) {
     const answer = voiceCatalog.find(item => item.id === audioId) || voiceCatalog.find(item => item.id === "fallback");
     if (!answer || cancelVoiceRef.current) return;
     const audio = new Audio(`/voice/${answer.id}.mp3`);
@@ -311,6 +327,7 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
       voiceAudioRef.current = null;
       setVoiceState("idle");
       setVoiceHighlightAction(null);
+      if (silent) return;
       if (answer.id === "voice_unavailable") setVoiceNotice("Áudio indisponível agora. Use os botões da tela.");
       else {
         setVoiceNotice("Não consegui reproduzir a resposta. Tente novamente.");
@@ -446,33 +463,28 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
   const backTarget = BACK_TARGETS[view];
   const voice = !WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && <VoiceButton state={voiceState} onClick={startVoiceQuestion} />;
 
-  const dialog = view === VIEW.IDENTITY && (
-    <IdentitySheet busy={busy} error={error} identityName={profileId === "luiza" ? "Luiza Moya" : "Pessoa de confiança"}
-      onCancel={goTo(VIEW.WELCOME)} onConfirm={() => act("signIn", VIEW.WALLET)} />
-  );
-
   return (
-    <PhonePreview profileId={profileId} ownerName={ownerName} active={active} view={view} isWelcome={isWelcome} dialog={dialog || null} onBack={backTarget && !busy ? goTo(backTarget) : null} voiceHighlightAction={voiceHighlightAction}>
+    <PhonePreview profileId={profileId} ownerName={ownerName} active={active} view={view} isWelcome={isWelcome} onBack={backTarget && !busy ? goTo(backTarget) : null} voiceHighlightAction={voiceHighlightAction}>
       {screenTitle && <header className="screen-label">
         <span className="screen-title">{screenTitle}</span>
         {!WELCOME_VIEWS.includes(view) && view !== VIEW.LOADING && view !== VIEW.ACTION_LOADING && <div className="heading-actions">
           {voice}
-          <Button variant="icon-button sign-out" aria-label="Sair da conta" title="Sair" disabled={busy} onClick={signOut}>
+          <Button variant="icon-button sign-out" aria-label="Sair da conta" title="Sair" disabled={busy} onClick={lock}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>
           </Button>
         </div>}
       </header>}
-      {voiceNotice && !dialog && <div className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</div>}
-      {error && !dialog && <p role="alert" className="screen-alert">{error}</p>}
+      {voiceNotice && <div className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</div>}
+      {error && <p role="alert" className="screen-alert">{error}</p>}
       {view === VIEW.LOADING && busy && <WalletLoading profileId={profileId} />}
       {view === VIEW.ACTION_LOADING && loadingOperation && <ActionLoading title={loadingOperation[0]} detail={loadingOperation[1]} />}
-      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} onCreate={() => setView(VIEW.CREATE)} />}
-      {view === VIEW.CREATE && <CreateWallet busy={busy} error={error} name={walletName} onNameChange={setWalletName} onBack={goTo(VIEW.WELCOME)} onCreate={createWallet} />}
+      {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} savedName={savedName} onCreate={() => setView(VIEW.CREATE)} onContinue={continueSavedWallet} />}
+      {view === VIEW.CREATE && <CreateWallet busy={busy} error={error} name={walletName} replacingName={savedName} onNameChange={setWalletName} onBack={goTo(VIEW.WELCOME)} onCreate={createWallet} />}
       {view === VIEW.WALLET && (
         <Wallet wallet={wallet} busy={busy} onInvest={startPurchase} onOpenOrder={openOrder} onReviewRedeem={reviewRedeem} onReviewTransfer={reviewTransfer}
           onOpenRedemption={openRedemption} onStartRecovery={startRecovery}
           onApproveRecovery={() => recoveryAction("approveRecovery")} onCancelRecovery={() => recoveryAction("cancelRecovery")}
-          onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={signOut} voice={null} />
+          onCompleteRecovery={() => recoveryAction("completeRecovery")} onSignOut={lock} voice={null} />
       )}
       {view === VIEW.OFFER && (
         <Offer quantity={quantity} chainMode={wallet.chainMode} busy={busy} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />
