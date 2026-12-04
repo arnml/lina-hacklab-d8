@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { database } from "./db.mjs";
 import { ORDER_STATE, SHARE_PRICE_BRL, SHARE_REDEMPTION_VALUE_BRL, TRANSITIONS } from "./orders.mjs";
+import { passkeyMode } from "./passkey.mjs";
 import { buildPixCode } from "./pix.mjs";
 import { burnRedemptionOnSepolia, getSepoliaRemainingSupply, issueOrderOnSepolia, profileWallet, sepoliaEnabled, transferOnSepolia } from "./sepolia.mjs";
 
@@ -54,6 +55,9 @@ export async function switchDemoProfile(sessionId, identityId) {
   await sql`UPDATE lina_demo_sessions SET identity_id = ${identityId} WHERE session_id = ${sessionId}::uuid`;
   return { ok: true };
 }
+
+/** The profile an API call acts for: the requested one, or the one stored for the session. */
+export const resolveIdentity = identityForSession;
 
 async function demoIdentity(sessionId, requestedIdentity) {
   const identityId = await identityForSession(sessionId, requestedIdentity);
@@ -125,7 +129,7 @@ export async function getWallet(sessionId, requestedIdentity, { ensureSession = 
   const results = await sql.transaction(queries);
   const [orders, redemptions, transfers, [spend], [recovery]] = results.slice(ensureSession ? 1 : 0);
   const profile = PROFILES[identityId];
-  const wallet = { signedIn: true, profile, chainMode, chainAddress: chainMode === "sepolia" ? profileWallet(sessionId, identityId) : null, serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
+  const wallet = { signedIn: true, profile, chainMode, chainAddress: chainMode === "sepolia" ? profileWallet(sessionId, identityId) : null, passkeyMode: passkeyMode(), serverNow: Date.now(), balance: Number(spend.balance), orders: orders.map(withPixCode), redemptions, transfers, dailyLimit: { limit: 5, spent: Number(spend.daily_spent), remaining: Math.max(0, 5 - Number(spend.daily_spent)), resetsAt: "00:00 · horário de Brasília" }, recovery: recovery ?? null };
   return wallet;
 }
 

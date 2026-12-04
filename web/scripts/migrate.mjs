@@ -127,4 +127,29 @@ await sql`CREATE TABLE IF NOT EXISTS lina_demo_chain_issuer_lock (
   locked_until timestamptz
 )`;
 await sql`INSERT INTO lina_demo_chain_issuer_lock (id) VALUES (1) ON CONFLICT (id) DO NOTHING`;
+// Passkeys: one credential per session and profile (public key only) and one-time challenges that bind
+// a signature to a single operation.
+await sql`CREATE TABLE IF NOT EXISTS lina_demo_passkeys (
+  credential_id text PRIMARY KEY,
+  session_id uuid NOT NULL,
+  identity_id text NOT NULL CHECK (identity_id IN ('luiza', 'guardian')),
+  public_key text NOT NULL,
+  counter bigint NOT NULL DEFAULT 0,
+  transports text,
+  created_at timestamptz NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS lina_demo_passkeys_session_idx ON lina_demo_passkeys (session_id, identity_id)`;
+await sql`CREATE TABLE IF NOT EXISTS lina_demo_passkey_challenges (
+  id uuid PRIMARY KEY,
+  session_id uuid NOT NULL,
+  identity_id text NOT NULL,
+  purpose text NOT NULL CHECK (purpose IN ('register', 'sign')),
+  nonce text NOT NULL,
+  action_hash text NOT NULL,
+  signature_hash text,
+  used_at timestamptz,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+)`;
+await sql`CREATE INDEX IF NOT EXISTS lina_demo_passkey_challenges_session_idx ON lina_demo_passkey_challenges (session_id, created_at)`;
 console.log("Neon: tabelas, índices e trava do emissor Lina confirmados.");

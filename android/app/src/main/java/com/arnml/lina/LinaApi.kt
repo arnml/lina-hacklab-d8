@@ -63,7 +63,14 @@ class LinaApi(baseUrl: String) {
     }
 
     /** GET when [body] is null, otherwise POST. Throws with the server's message on failure. */
-    fun call(token: String?, body: JSONObject? = null, readTimeoutMs: Int = TIMEOUT_MS): ApiResponse {
+    fun call(token: String?, body: JSONObject? = null, readTimeoutMs: Int = TIMEOUT_MS): ApiResponse =
+        parse(JSONObject(execute(token, body, readTimeoutMs)))
+
+    /** Same request, for answers that are not a wallet (passkey challenges). */
+    fun callJson(token: String?, body: JSONObject, readTimeoutMs: Int = TIMEOUT_MS): JSONObject =
+        JSONObject(execute(token, body, readTimeoutMs))
+
+    private fun execute(token: String?, body: JSONObject?, readTimeoutMs: Int): String {
         val connection = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             connectTimeout = TIMEOUT_MS
             readTimeout = readTimeoutMs
@@ -90,7 +97,7 @@ class LinaApi(baseUrl: String) {
             val message = runCatching { JSONObject(text).optString("error", DEFAULT_ERROR) }.getOrDefault(DEFAULT_ERROR)
             throw ApiException(status, message, retryAfter)
         }
-        return parse(JSONObject(text))
+        return text
     }
 
     private fun parse(data: JSONObject): ApiResponse {

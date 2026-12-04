@@ -96,6 +96,8 @@ private const val MAX_RETRY_AFTER_S = 8
 
 /** Safe to repeat: the server keys each of these by an order, redemption or transfer id. */
 private val IDEMPOTENT_ACTIONS = setOf("pay", "register", "redeem", "transfer", "continueRedemption", "cancelRedemption")
+// Purchases, transfers and redemptions are confirmed with the device passkey before they reach the server.
+private val SIGNED_ACTIONS = setOf("create", "transfer", "redeem")
 private val TRANSIENT_STATUS = setOf(502, 503, 504)
 private val VOICE_IDS = setOf("wallet_help", "wallet_buy_help", "wallet_pending", "wallet_redeem_help", "wallet_transfer_help", "purchase_offer", "pix_code", "pix_waiting", "pix_received", "receipt", "redeem_review", "redeem_active", "redeem_done", "redeem_cancelled", "redeem_failed", "transfer_review", "transfer_done", "action_required", "fallback", "voice_unavailable")
 private val VOICE_ACTIONS = mapOf(
@@ -129,6 +131,7 @@ class MainActivity : FragmentActivity() {
     private var retrying by mutableStateOf(false)
     private var error by mutableStateOf("")
     private var token: String? = null
+    private val passkeys by lazy { Passkeys(this) }
     private var voiceState by mutableStateOf("idle")
     private var voiceHighlightAction by mutableStateOf<String?>(null)
     private var voiceNotice by mutableStateOf("")
@@ -289,6 +292,7 @@ class MainActivity : FragmentActivity() {
                     if (it in ORDER_ACTIONS) extra.put("orderId", orderId)
                     extra
                 }
+                if (body != null && action in SIGNED_ACTIONS) passkeys.proof(api, token, action!!, body)?.let { body.put("passkey", it) }
                 val response = callWithRetry(body, action)
                 response.sessionToken?.let {
                     token = it

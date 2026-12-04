@@ -1,3 +1,4 @@
+import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
 import { useCallback, useState } from "react";
 
 const ENDPOINT = "/api/demo";
@@ -17,6 +18,39 @@ const TRANSIENT_STATUS = new Set([502, 503, 504]);
 const MAX_ATTEMPTS = 4;
 const RETRY_BACKOFF_MS = 1000;
 const MAX_RETRY_AFTER_S = 8;
+
+// Purchases, transfers and redemptions need the person to confirm with the device (fingerprint, face or PIN).
+const SIGNED_ACTIONS = new Set(["create", "transfer", "redeem"]);
+const CANCELLED_ERROR = "Confirmação cancelada. Toque de novo para continuar.";
+const UNSUPPORTED_ERROR = "Este aparelho não permite confirmar com digital, rosto ou PIN.";
+
+class PasskeyError extends Error {}
+
+const post = (body, profileId) => ({
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ ...body, profileId }),
+});
+
+/** Asks the server what to sign, makes the device sign it, and returns the proof (null when the server does not ask). */
+async function passkeyProof(body, profileId) {
+  const target = { action: body.action, id: body.transferId ?? body.redemptionId ?? "", quantity: body.quantity ?? "", toIdentity: body.toIdentity ?? "" };
+  let challenge = await request(ENDPOINT, post({ action: "passkeyChallenge", target }, profileId), DEFAULT_TIMEOUT_MS);
+  if (challenge.kind === "off") return null;
+  if (typeof window === "undefined" || !window.PublicKeyCredential) throw new PasskeyError(UNSUPPORTED_ERROR);
+  try {
+    if (challenge.kind === "register") {
+      const response = await startRegistration({ optionsJSON: challenge.options });
+      await request(ENDPOINT, post({ action: "passkeyRegister", passkey: { challengeId: challenge.challengeId, response } }, profileId), DEFAULT_TIMEOUT_MS);
+      challenge = await request(ENDPOINT, post({ action: "passkeyChallenge", target }, profileId), DEFAULT_TIMEOUT_MS);
+    }
+    const response = await startAuthentication({ optionsJSON: challenge.options });
+    return { challengeId: challenge.challengeId, response };
+  } catch (failure) {
+    if (failure instanceof ApiError) throw failure;
+    throw new PasskeyError(failure?.name === "NotAllowedError" || failure?.name === "AbortError" ? CANCELLED_ERROR : UNSUPPORTED_ERROR);
+  }
+}
 
 export const INITIAL_WALLET = { balance: 0, orders: [], redemptions: [] };
 
@@ -95,11 +129,12 @@ export function useDemoApi(profileId) {
     setBusy(true);
     setError("");
     try {
+      const passkey = SIGNED_ACTIONS.has(body?.action) ? await passkeyProof(body, profileId) : null;
       const data = await withRetry(
         () => request(ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...body, profileId }),
+          body: JSON.stringify({ ...body, ...(passkey ? { passkey } : {}), profileId }),
         }, body?.action === "register" ? REGISTER_TIMEOUT_MS : DEFAULT_TIMEOUT_MS),
         IDEMPOTENT_ACTIONS.has(body?.action),
       );
@@ -107,7 +142,8 @@ export function useDemoApi(profileId) {
       return data;
     } catch (failure) {
       // A timeout is not an offline state: the server may still be finishing the same order.
-      if (failure?.name === "AbortError") setError(SLOW_ERROR);
+      if (failure instanceof PasskeyError) setError(failure.message);
+      else if (failure?.name === "AbortError") setError(SLOW_ERROR);
       else if (failure instanceof TypeError) setError(OFFLINE_ERROR);
       else setError(failure.message || GENERIC_ERROR);
       return null;

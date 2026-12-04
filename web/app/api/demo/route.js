@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
 import { clearSessionCookie, isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
-import { advanceOrder, advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, EMPTY_WALLET, getWallet, redeemShares, registerOrder, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
+import { issueChallenge, passkeyMode, registerPasskey, relyingParty, verifyActionSignature } from "../../../lib/passkey.mjs";
+import { advanceOrder, advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, EMPTY_WALLET, getWallet, redeemShares, registerOrder, resolveIdentity, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
 
 export const maxDuration = 60;
 
@@ -26,7 +27,7 @@ export async function POST(request) {
   if (!body) return fail("Pedido inválido.", 400);
 
   const sessionId = sessionIdFrom(request);
-  const { action, orderId, redemptionId, transferId, recoveryId, quantity, profileId, toIdentity, deviceLabel } = body;
+  const { action, orderId, redemptionId, transferId, recoveryId, quantity, profileId, toIdentity, deviceLabel, passkey } = body;
 
   if (action === "signIn") return signIn(request, sessionId, profileId);
   if (action === "signOut") {
@@ -42,7 +43,29 @@ export async function POST(request) {
     return NextResponse.json(await getWallet(sessionId, profileId));
   }
 
+  // Passkey: ask the device to create a credential or sign the operation about to run.
+  if (action === "passkeyChallenge" || action === "passkeyRegister") {
+    if (passkeyMode() === "off") return NextResponse.json({ kind: "off" });
+    const identityId = await resolveIdentity(sessionId, profileId);
+    const rp = relyingParty(request);
+    if (action === "passkeyRegister") {
+      const registered = await registerPasskey({ sessionId, identityId, proof: passkey, rp });
+      return registered.ok ? NextResponse.json({ ok: true }) : fail(registered.error, registered.status);
+    }
+    const target = body.target ?? {};
+    return NextResponse.json(await issueChallenge({ sessionId, identityId, rp, payload: {
+      action: String(target.action ?? ""), id: String(target.id ?? ""), quantity: target.quantity ?? "", toIdentity: String(target.toIdentity ?? ""),
+    } }));
+  }
+  const signed = async (payload, repeatable) => {
+    const identityId = await resolveIdentity(sessionId, profileId);
+    return verifyActionSignature({ sessionId, identityId, payload, proof: passkey, rp: relyingParty(request), repeatable });
+  };
+  const unsigned = check => NextResponse.json({ error: check.error, code: check.code }, { status: check.status });
+
   if (action === "create" && isValidQuantity(quantity)) {
+    const check = await signed({ action, quantity });
+    if (!check.ok) return unsigned(check);
     const result = await createOrder(sessionId, quantity, profileId);
     if (result?.ok === false) return fail(result.error, result.status);
     const id = result;
@@ -50,12 +73,16 @@ export async function POST(request) {
   }
 
   if (action === "transfer" && isUuid(transferId) && isValidRedeemQuantity(quantity)) {
+    const check = await signed({ action, id: transferId, quantity, toIdentity }, true);
+    if (!check.ok) return unsigned(check);
     const result = await transferShares(sessionId, transferId, quantity, toIdentity, profileId);
     if (!result.ok) return fail(result.error, result.status);
     return NextResponse.json({ ...await getWallet(sessionId, profileId), transferId });
   }
 
   if (action === "redeem" && isUuid(redemptionId) && isValidRedeemQuantity(quantity)) {
+    const check = await signed({ action, id: redemptionId, quantity }, true);
+    if (!check.ok) return unsigned(check);
     const result = await redeemShares(sessionId, redemptionId, quantity, profileId);
     if (!result.ok) return fail(result.error, result.status);
     return NextResponse.json({ ...await getWallet(sessionId, profileId), redemptionId });
