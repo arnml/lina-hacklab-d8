@@ -47,6 +47,11 @@ const VOICE_ACTIONS = {
   welcome_new: "create-wallet",
   welcome_back: "continue-wallet",
 };
+// Brilho só no trecho do áudio em que o botão é citado (segundos). Sem entrada aqui, brilha durante todo o áudio.
+const VOICE_CUES = {
+  wallet_created: { action: "buy", from: 4.2, to: 5.2 },
+  wallet_buy_help: { action: "buy", from: 1.7, to: 2.7 },
+};
 
 /** Set by "Sair": the wallet stays on this device, but the welcome screen asks the person to continue. */
 const LOCKED_KEY = "lina:locked";
@@ -313,7 +318,16 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName }) {
     window.clearTimeout(voiceNoticeTimerRef.current);
     voiceAudioRef.current = audio;
     setVoiceState("speaking");
-    setVoiceHighlightAction(VOICE_ACTIONS[answer.id] || null);
+    const cue = VOICE_CUES[answer.id];
+    setVoiceHighlightAction(cue ? null : VOICE_ACTIONS[answer.id] || null);
+    if (cue) {
+      const follow = () => {
+        if (voiceAudioRef.current !== audio) return;
+        setVoiceHighlightAction(audio.currentTime >= cue.from && audio.currentTime < cue.to ? cue.action : null);
+        window.requestAnimationFrame(follow);
+      };
+      window.requestAnimationFrame(follow);
+    }
     if (!keepNotice) setVoiceNotice("");
     audio.onended = () => {
       voiceAudioRef.current = null;

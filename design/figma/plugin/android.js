@@ -198,7 +198,7 @@ async function buildAndroid(figma, kit = {}, targetPage = null) {
   rows(node, [["Preço por cota", "US$ 10,00"], ["Moeda do investimento", "Dólar americano"],
     ["Pagamento", "Pix em reais"]], 275);
   notice(node, "Onde ficam suas cotas?", "Você pode acompanhar suas cotas na carteira do app.", 454);
-  actions(node, [["Comprar cotas", "revisar"]]);
+  actions(node, [["Investir", "revisar"]]);
 
   node = screen("revisar", "04 · Revisão da compra", "Compra", "detalhe");
   heading(node, "Revise sua compra", "Valor de demonstração");

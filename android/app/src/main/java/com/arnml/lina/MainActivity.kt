@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -125,6 +127,11 @@ private val VOICE_ACTIONS = mapOf(
     "welcome_new" to "create-wallet",
     "welcome_back" to "continue-wallet",
 )
+// Brilho só no trecho do áudio em que o botão é citado (ação, início e fim em ms). Sem entrada aqui, brilha durante todo o áudio.
+private val VOICE_CUES = mapOf(
+    "wallet_created" to Triple("buy", 4200L, 5200L),
+    "wallet_buy_help" to Triple("buy", 1700L, 2700L),
+)
 private const val VOICE_PERMISSION_REQUEST_CODE = 2048
 
 class MainActivity : FragmentActivity() {
@@ -155,6 +162,7 @@ class MainActivity : FragmentActivity() {
     private var voiceFile: File? = null
     private var voiceStartedAtMs = 0L
     private var voicePlayer: MediaPlayer? = null
+    private val voiceCueHandler = Handler(Looper.getMainLooper())
     private var isInForeground = true
     private var unlockPromptShowing = false
     private var needsUnlockOnResume = false
@@ -503,7 +511,12 @@ class MainActivity : FragmentActivity() {
             return
         }
         voiceState = "speaking"
-        voiceHighlightAction = VOICE_ACTIONS[safeId]
+        val cue = VOICE_CUES[safeId]
+        voiceHighlightAction = if (cue == null) VOICE_ACTIONS[safeId] else null
+        if (cue != null) {
+            voiceCueHandler.postDelayed({ voiceHighlightAction = cue.first }, cue.second)
+            voiceCueHandler.postDelayed({ voiceHighlightAction = null }, cue.third)
+        }
         voiceNotice = notice
         voicePlayer = player
         player.setOnCompletionListener { stopVoicePlayback() }
@@ -519,6 +532,7 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun stopVoicePlayback() {
+        voiceCueHandler.removeCallbacksAndMessages(null)
         voicePlayer?.let { player -> runCatching { player.stop() }; player.release() }
         voicePlayer = null
         voiceHighlightAction = null
@@ -945,7 +959,7 @@ class MainActivity : FragmentActivity() {
                 Action(
                     when {
                         inProgress.isNotEmpty() -> "Acompanhar pedido"
-                        canInvest -> "Comprar cotas"
+                        canInvest -> "Investir"
                         wallet.chainMode == "sepolia" -> "Compra disponível no perfil de Luiza"
                         else -> "Compra indisponível"
                     },
