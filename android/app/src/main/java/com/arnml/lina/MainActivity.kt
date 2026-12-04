@@ -41,6 +41,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
@@ -878,26 +880,44 @@ class MainActivity : FragmentActivity() {
                 Text("Demonstração com cotas fictícias e Pix simulado.", color = Mint.copy(alpha = .8f), fontSize = 13.sp, lineHeight = 18.sp)
             }
             Screen.CREATE -> {
-                val valid = walletName.trim().let { it.length in 2..24 && it.first().isLetter() && it.all { c -> c.isLetter() || c in " '.-" } }
+                val trimmedName = walletName.trim()
+                val valid = trimmedName.length in 2..24 && trimmedName.firstOrNull()?.isLetter() == true && trimmedName.all { c -> c.isLetter() || c in " '.-" }
+                val nameHint = when {
+                    walletName.isBlank() -> "Use de 2 a 24 caracteres."
+                    trimmedName.length < 2 -> "Digite pelo menos 2 caracteres."
+                    trimmedName.length > 24 -> "O nome pode ter no máximo 24 caracteres."
+                    trimmedName.firstOrNull()?.isLetter() != true || !trimmedName.all { c -> c.isLetter() || c in " '.-" } -> "Use letras, espaços, apóstrofo, ponto ou hífen."
+                    else -> null
+                }
                 savedName?.let {
                     Text("Esta nova carteira substitui a de $it neste aparelho.", color = Color.White, fontSize = 15.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
                 }
+                val nameInteraction = remember { MutableInteractionSource() }
+                val nameFocused by nameInteraction.collectIsFocusedAsState()
+                val nameShape = RoundedCornerShape(14.dp)
                 BasicTextField(
                     value = walletName,
-                    onValueChange = { walletName = it.take(24) },
+                    onValueChange = { walletName = it },
                     singleLine = true,
                     enabled = !busy,
+                    interactionSource = nameInteraction,
                     textStyle = TextStyle(color = Dark, fontSize = 18.sp),
                     cursorBrush = SolidColor(Dark),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth().background(Paper, RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 16.dp)
+                    modifier = Modifier.fillMaxWidth().background(Paper, nameShape)
+                        .border(if (nameFocused) 2.dp else 1.dp, if (nameFocused) Mint else Color(0xFF698478), nameShape)
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
                         .semantics { contentDescription = "Seu nome" },
                     decorationBox = { inner ->
                         Box { if (walletName.isEmpty()) Text("Ex.: Ana", color = Muted, fontSize = 18.sp); inner() }
                     },
                 )
-                Spacer(Modifier.height(12.dp))
+                if (nameHint != null) {
+                    Text(nameHint, color = if (walletName.isBlank()) Mint else Color(0xFFFFD9D2), fontSize = 14.sp, lineHeight = 19.sp,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    Spacer(Modifier.height(8.dp))
+                }
                 Action("Criar carteira e chave", ActionStyle.Light, enabled = valid) {
                     request("signIn", Screen.WALLET, JSONObject().put("profileId", OWNER_PROFILE).put("displayName", walletName.trim()),
                         slow = "Criando sua carteira" to "Confirme com digital, rosto ou PIN para criar a chave da sua carteira.")
