@@ -294,7 +294,7 @@ button:disabled { cursor: default; }
   button:not(:disabled) { transition: none; }
   button:not(:disabled):active { transform: none; }
 }
-.pix-code { display: grid; justify-items: center; gap: 10px; margin-bottom: 14px; text-align: center; }
+.pix-code { display: grid; justify-items: center; gap: 10px; margin: 12px 0 14px; text-align: center; }
 .pix-qr { width: 196px; height: 196px; }
 .pix-qr svg { display: block; width: 100%; height: 100%; }
 .pix-value { font-size: 22px; line-height: 28px; color: #174d42; }
