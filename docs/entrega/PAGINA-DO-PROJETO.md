@@ -49,7 +49,7 @@ A Lina é uma carteira de investimento para quem usa Pix e nunca usou cripto. A 
 5. No recibo, toque em **Conferir registro** para ver a transação no Etherscan.
 6. Em **Ver minhas cotas → Resgatar cotas**, confira quantidade, valor e destino e confirme.
 7. Siga as etapas do resgate até o Pix chegar no Banco Aurora.
-8. Volte ao início e toque em **Entrar como pessoa de confiança** para ver a transferência e a recuperação. <!-- TODO confirm after integration -->
+8. Volte ao início e toque em **Entrar como pessoa de confiança** para ver a transferência e a recuperação.
 
 Android: https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk
 

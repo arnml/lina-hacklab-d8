@@ -2,7 +2,7 @@
 
 Diagramas de sequência da compra, do resgate, da transferência e da recuperação. Contratos, desafios assinados e provas: [CONTRATOS.md](CONTRATOS.md).
 
-<!-- TODO confirm after integration: fluxos v2 (LinaAccount.execute, relayer, custody, audit) ativos na demo pública -->
+
 
 **Participantes.** O **relayer** é a chave do emissor na API: envia as transações e paga o gás, registrado no livro `gas_sponsorship`. A **trilha de auditoria** (`audit_events`) é append-only e encadeada por hash: alterar uma linha antiga quebra todas as seguintes. A **passkey** assina no aparelho; o servidor guarda só a chave pública.
 
