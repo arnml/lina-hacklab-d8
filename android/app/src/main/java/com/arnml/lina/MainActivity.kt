@@ -1372,6 +1372,9 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
+        val webHandler = LocalUriHandler.current
+        LinkButton("Recuperação e trilha de auditoria na versão web", compact = true) { webHandler.openUri(BuildConfig.API_URL) }
     }
 
 

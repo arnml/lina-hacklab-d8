@@ -6,7 +6,9 @@ Baixe o [APK mais recente](https://github.com/arnml/lina-hacklab-d8/releases/lat
 
 O workflow **Build Android APK** gera um APK a cada alteração em `android/` na branch `main` e publica o arquivo nas [releases do projeto](https://github.com/arnml/lina-hacklab-d8/releases).
 
-Na tela inicial, **Entrar como Luiza** e **Entrar como pessoa de confiança** abrem perfis de demonstração prontos, sem cadastro: o servidor assina cada operação com a chave do perfil (`demoSign`) enquanto o app mostra o resumo e uma digital simulada. **Criar minha carteira** cria uma carteira própria com passkey real (Credential Manager). A sessão de demonstração não é salva no aparelho.
+Na tela inicial, **Entrar como Luiza** e **Entrar como pessoa de confiança** abrem perfis de demonstração prontos, sem cadastro: o servidor assina cada operação com a chave do perfil (`demoSign`) enquanto o app mostra o resumo e uma digital simulada. **Criar minha carteira** cria uma carteira própria com passkey real (Credential Manager). A sessão de demonstração não é salva no aparelho; a carteira própria volta com digital ou senha do telefone.
+
+O app cobre a jornada principal: compra, Pix no Banco Aurora, registro na Sepolia, recibo, resgate e transferência entre perfis. Recuperação por pessoa de confiança, trilha de auditoria e o chat “Como foi feito?” estão na [demo web](https://lina.arnoldmoya.com).
 
 O Pix é pago no **Banco Aurora**, um banco fictício dentro do app (marcado como “fictício”); tocar em **Pagar** chama a mesma confirmação simulada do Pix. O Pix do resgate aparece chegando no mesmo banco fictício. Nenhum app de banco real é aberto.
 

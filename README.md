@@ -64,7 +64,7 @@ Não encontramos uma plataforma brasileira que ofereça Tesouro americano tokeni
 - **Proteção no próprio contrato.** Limite diário de saída e recuperação por pessoa de confiança vivem no código on-chain, não numa promessa do servidor.
 - **O Pix do resgate só sai com prova.** A Lina confere o evento de resgate no registro público antes de liberar o dinheiro.
 - **Lina fala.** Ajuda por voz para quem prefere perguntar a procurar: a IA escolhe uma resposta **pré-gravada** de um catálogo fechado, e o botão citado brilha na tela. Ela nunca movimenta dinheiro. [Como funciona](docs/VOZ.md).
-- **Banco Aurora.** A pessoa vê o dinheiro sair e chegar como no app do banco dela. Web e Android nativo usam a mesma API.
+- **Banco Aurora.** A pessoa vê o dinheiro sair e chegar como no app do banco dela. Web e Android nativo usam a mesma API e os mesmos pedidos.
 
 ## Cobertura do D-8
 
@@ -99,7 +99,7 @@ flowchart TD
 
 - **Web:** Next.js 16 e React 19, API em `/api/demo`, Postgres Neon, `viem` para a rede. Moldura de telefone no desktop, responsiva no celular.
 - **Contratos (Sepolia):** `LinaAccountFactory` cria uma `LinaAccount` por pessoa (clone EIP-1167, CREATE2), que verifica a assinatura P-256 da passkey (WebAuthn, OpenZeppelin 5.6.1). `LinaShareV2` é o ERC-20 de cotas: emissão única por pedido, só contas da Lina recebem, limite diário de saída, resgate com NAV.
-- **Android:** Kotlin e Jetpack Compose, mesma API; passkey via Credential Manager.
+- **Android:** Kotlin e Jetpack Compose, mesma API; passkey via Credential Manager. Cobre a jornada principal (Pix, Banco Aurora, registro, recibo, resgate, transferência); recuperação por pessoa de confiança, trilha de auditoria e chat da banca ficam na web.
 - **Passkeys:** WebAuthn no navegador (`@simplewebauthn`) e Credential Manager no Android. A chave privada fica no aparelho; o servidor guarda só a chave pública.
 
 Diagramas de sequência: [FLUXOS.md](docs/FLUXOS.md). Contratos, desafios assinados e provas: [CONTRATOS.md](docs/CONTRATOS.md). Decisões: [ADR 0001](docs/adr/0001-smart-account-and-redemption-saga.md).

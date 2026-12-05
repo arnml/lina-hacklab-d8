@@ -1,6 +1,6 @@
 # Cronometragem: do login ao recibo
 
-**Medição:** `web/scripts/measure-time.mjs`, contra a demo publicada (`https://linahacklabd8.vercel.app`), em modo Sepolia, 4 de dezembro de 2026, 3 execuções.
+**Medição:** `web/scripts/measure-time.mjs`, contra a demo publicada na Vercel (o mesmo deploy hoje em `https://lina.arnoldmoya.com`), em modo Sepolia, 4 de dezembro de 2026, 3 execuções.
 
 Início: entrada da Luiza (`signIn`). Fim: cotas registradas na Sepolia e recibo devolvido pela API. Compra de 1 cota.
 
