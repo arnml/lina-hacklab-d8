@@ -10,7 +10,7 @@ import { PhonePreview } from "./phone-preview";
 import { JuryChat } from "./jury-chat";
 import { enterDemoProfile, fetchAction, fetchWallet, INITIAL_WALLET, useDemoApi } from "./use-demo-api";
 import { AuditTimeline, CustodyVerificationStep, DificilWalletPanel, RecoveryFlow, SponsoredFeeCard } from "./dificil-screens";
-import { ActionLoading, Button, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, WalletLoading, Welcome, CreateWallet } from "./screens";
+import { ActionLoading, Button, Offer, Pix, Processing, Receipt, Redeem, RedemptionProgress, Transfer, Transferred, VoiceButton, Wallet, Welcome, CreateWallet } from "./screens";
 
 const VIEW = {
   LOADING: "loading",
@@ -616,7 +616,6 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
   }
 
   const screenTitle = {
-    [VIEW.LOADING]: "Minha carteira",
     [VIEW.WALLET]: "Minha carteira",
     [VIEW.OFFER]: "Compra",
     [VIEW.PIX]: "Pagamento",
@@ -652,7 +651,7 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
       </header>}
       {voiceNotice && !inBank && <div className="voice-notice" role="status" aria-live="polite" aria-atomic="true">{voiceNotice}</div>}
       {error && !inBank && view !== VIEW.CREATE && <p role="alert" className="screen-alert">{error}</p>}
-      {view === VIEW.LOADING && busy && <WalletLoading profileId={profileId} />}
+      {view === VIEW.LOADING && <ActionLoading title="Abrindo a Lina" detail="Só um instante." />}
       {view === VIEW.ACTION_LOADING && loadingOperation && <ActionLoading title={loadingOperation[0]} detail={loadingOperation[1]} />}
       {isWelcome && view === VIEW.WELCOME && <Welcome busy={busy} savedName={savedName} error={entryError} onDemo={enterDemo} onCreate={() => setView(VIEW.CREATE)} onContinue={continueSavedWallet} />}
       {view === VIEW.CREATE && <CreateWallet busy={busy} error={error} name={walletName} replacingName={savedName} onNameChange={setWalletName} onBack={goTo(VIEW.WELCOME)} onCreate={createWallet} onDemo={() => enterDemo("luiza")} />}
