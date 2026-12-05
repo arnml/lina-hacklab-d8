@@ -75,7 +75,7 @@ Escopo oficial: [catálogo D-8, pp. 22–24](https://www.hacklabglina.com/assets
 ## Como funciona
 
 ```mermaid
-flowchart LR
+flowchart TD
     U["📱 Luiza<br/>web ou Android"] -- "assina com passkey" --> API["API Lina<br/>Next.js"]
     B["🏦 Banco Aurora<br/>Pix"] -- "Pix recebido" --> API
     API --> DB[("Postgres · Neon<br/>pedidos, Pix,<br/>auditoria, gás")]
