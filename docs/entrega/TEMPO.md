@@ -23,7 +23,7 @@ Início: entrada da Luiza (`signIn`). Fim: cotas registradas na Sepolia e recibo
 
 ```powershell
 cd web
-$env:LINA_TEST_URL = "https://linahacklabd8.vercel.app"; $env:LINA_CHAIN_MODE = "sepolia"; $env:LINA_TIMING_RUNS = "5"
+$env:LINA_TEST_URL = "https://lina.arnoldmoya.com"; $env:LINA_CHAIN_MODE = "sepolia"; $env:LINA_TIMING_RUNS = "5"
 node scripts/measure-time.mjs
 ```
 

@@ -31,7 +31,7 @@ https://github.com/arnml/lina-hacklab-d8
 ## (v) Demo
 
 ```
-https://linahacklabd8.vercel.app
+https://lina.arnoldmoya.com
 ```
 
 ## (vi) Detalhes do projeto
@@ -42,7 +42,7 @@ A Lina é uma carteira de investimento para quem usa Pix e nunca usou cripto. A 
 
 ### Como testar
 
-1. Abra https://linahacklabd8.vercel.app e toque em **Entrar como Luiza** (sem cadastro).
+1. Abra https://lina.arnoldmoya.com e toque em **Entrar como Luiza** (sem cadastro).
 2. Toque em **Investir**, escolha a quantidade e toque em **Gerar Pix**.
 3. Toque em **Pagar no app do banco** e, no Banco Aurora (fictício), em **Pagar**.
 4. De volta à Lina, veja “Pix recebido” com saldo ainda zero e toque em **Consultar registro**.
@@ -115,5 +115,5 @@ O material original do repositório é licenciado sob CC BY 4.0.
 ## (vii) Declaração de uso de IA
 
 ```
-As especificações do produto foram escritas pelo time, sem IA. O código, os testes e a documentação foram escritos com apoio de Claude (Anthropic; modelos Claude Opus 5.5 e Claude Sonnet 5.5) e de modelos da OpenAI (Sol 6 e Sol 6.1), sob direção e revisão do time. Dentro do produto, a ajuda por voz opcional usa a OpenAI para transcrever a pergunta e escolher uma resposta pré-gravada de um catálogo fechado (embeddings e classificação); a IA não gera fala livre nem movimenta dinheiro. O chat “Como foi feito?”, só no desktop, responde perguntas da banca com gpt-4o-mini a partir de um contexto fixo do projeto, sem acesso à carteira e sem executar ações. Os áudios foram gerados com gpt-4o-mini-tts (voz shimmer). O vídeo do pitch foi produzido com Remotion, com código feito com apoio de IA, e narração gerada com ElevenLabs a partir da voz clonada do próprio fundador. As fotos da personagem fictícia Luiza foram geradas com a OpenAI Images API e trazem a legenda "Imagem gerada por IA"; a trilha usa efeitos do ElevenLabs Sound Effects. O uso das ferramentas respeitou os termos de cada fornecedor. Declaração completa: https://github.com/arnml/lina-hacklab-d8/blob/main/docs/entrega/USO-DE-IA.md
+As especificações do produto foram escritas pelo time, sem IA. O código, os testes e a documentação foram escritos com apoio de Claude (Anthropic; modelos Claude Opus 5.5 e Claude Sonnet 5.5) e de modelos da OpenAI (Sol 6 e Sol 6.1), sob direção e revisão do time. Dentro do produto, a ajuda por voz opcional usa a OpenAI para transcrever a pergunta e escolher uma resposta pré-gravada de um catálogo fechado (embeddings e classificação); a IA não gera fala livre nem movimenta dinheiro. O chat “Como foi feito?”, só no desktop, responde perguntas da banca com gpt-4o-mini a partir de um contexto fixo do projeto, sem acesso à carteira e sem executar ações. Os áudios foram gerados com ElevenLabs (Eleven v4, voz GDzHdQOi6jjf8zaXhCYD). O vídeo do pitch foi produzido com Remotion, com código feito com apoio de IA, e narração gerada com ElevenLabs a partir da voz clonada do próprio fundador. As fotos da personagem fictícia Luiza foram geradas com a OpenAI Images API e trazem a legenda "Imagem gerada por IA"; a trilha usa efeitos do ElevenLabs Sound Effects. O uso das ferramentas respeitou os termos de cada fornecedor. Declaração completa: https://github.com/arnml/lina-hacklab-d8/blob/main/docs/entrega/USO-DE-IA.md
 ```

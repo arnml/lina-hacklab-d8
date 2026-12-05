@@ -19,7 +19,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      LINA_API_URL: https://linahacklabd8.vercel.app
+      LINA_API_URL: https://lina.arnoldmoya.com
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6

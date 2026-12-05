@@ -39,7 +39,7 @@ Todas as variáveis de ambiente do projeto, com o que fazem, onde são lidas e u
 | `LINA_RECOVERY_DELAY_SECONDS` | Servidor | `180` | Prazo de segurança, em segundos, entre a aprovação da pessoa de confiança e a conclusão da recuperação de acesso. Aceita de 1 a 86400. Só vale no modo `simulation`. Reduza para demonstrar sem espera. |
 | `LINA_TEST_URL` | `npm run test:e2e` e `scripts/verify-chain.mjs` | `http://localhost:3108` | Endereço da API que os testes de ponta a ponta chamam. Aponte para outro host para testar uma demo publicada. |
 | `LINA_DATABASE_URL_POOLED` | GitHub Actions (segredo) | — | Conexão do banco usada pelo workflow que roda `npm run db:migrate` a cada push em `main`. No workflow vira `DATABASE_URL`. |
-| `LINA_API_URL` | Build do Android | `https://linahacklabd8.vercel.app` | Endereço da API ao qual o app Kotlin se conecta. Entra no APK como `BuildConfig.API_URL`. |
+| `LINA_API_URL` | Build do Android | `https://lina.arnoldmoya.com` | Endereço da API ao qual o app Kotlin se conecta. Entra no APK como `BuildConfig.API_URL`. |
 
 ## Estados do resgate (referência rápida)
 

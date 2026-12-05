@@ -3,7 +3,7 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
-def apiUrl = System.getenv('LINA_API_URL') ?: 'https://linahacklabd8.vercel.app'
+def apiUrl = System.getenv('LINA_API_URL') ?: 'https://lina.arnoldmoya.com'
 
 android {
     namespace = 'com.arnml.lina'

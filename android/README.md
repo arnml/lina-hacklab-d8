@@ -2,7 +2,7 @@
 
 ## Instalar
 
-Baixe o [APK mais recente](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk) e abra-o no telefone. O app usa a API pública `https://linahacklabd8.vercel.app`.
+Baixe o [APK mais recente](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk) e abra-o no telefone. O app usa a API pública `https://lina.arnoldmoya.com`.
 
 O workflow **Build Android APK** gera um APK a cada alteração em `android/` na branch `main` e publica o arquivo nas [releases do projeto](https://github.com/arnml/lina-hacklab-d8/releases).
 

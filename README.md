@@ -8,16 +8,16 @@
 
 Do Pix à cota registrada em **14,5 segundos**. Sem senha, sem 12 palavras secretas, sem taxa de rede. Desafio D-8 “Do Pix à cota em 60 segundos” · Hacklab Glina 2026 · **níveis Fácil, Médio e Difícil entregues**.
 
-[Abrir demo](https://linahacklabd8.vercel.app) | [Ver vídeo (2 min 26 s)](https://drive.google.com/drive/folders/1K3ZwmGbkmJFrf1KxaMcgcyK8CAI9qv2T?usp=sharing) | 
+[Abrir demo](https://lina.arnoldmoya.com) | [Ver vídeo (2 min 26 s)](https://drive.google.com/drive/folders/1K3ZwmGbkmJFrf1KxaMcgcyK8CAI9qv2T?usp=sharing) | 
 [Conferir uma emissão no Etherscan](https://sepolia.etherscan.io/tx/0x67ecd02fb7ca904a83a2ef5281c68707e6f173a9ff951f5c164ac60b0076e2f0)
 
 Sem cadastro e sem instalar nada: abra no navegador e toque em **Entrar como Luiza**.
 
-<p align="center"><a href="https://linahacklabd8.vercel.app"><img src="docs/img/demo-recibo.png" width="300" alt="Recibo da compra na Lina: Pix aguardando, Pix recebido e cotas registradas, com o link Conferir registro"></a></p>
+<p align="center"><a href="https://lina.arnoldmoya.com"><img src="docs/img/demo-recibo.png" width="300" alt="Recibo da compra na Lina: Pix aguardando, Pix recebido e cotas registradas, com o link Conferir registro"></a></p>
 
 No desktop, o chat **“Como foi feito?”** responde à banca sobre arquitetura, provas e uso de IA.
 
-<p align="center"><a href="https://linahacklabd8.vercel.app"><img src="docs/img/demo-chat-banca.png" width="340" alt="Chat “Como foi feito?” respondendo como a Lina evita emissão duplicada"></a></p>
+<p align="center"><a href="https://lina.arnoldmoya.com"><img src="docs/img/demo-chat-banca.png" width="340" alt="Chat “Como foi feito?” respondendo como a Lina evita emissão duplicada"></a></p>
 
 No Android, baixe o [APK](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk).
 
@@ -33,7 +33,7 @@ Tudo medido na demo pública e na Sepolia: [cronometragem](docs/entrega/TEMPO.md
 
 ## Avalie em 2 minutos
 
-1. Abra a [demo](https://linahacklabd8.vercel.app) e toque em **Entrar como Luiza**. A carteira abre pronta.
+1. Abra a [demo](https://lina.arnoldmoya.com) e toque em **Entrar como Luiza**. A carteira abre pronta.
 2. Toque em **Investir**, escolha a quantidade e veja o total em reais, o câmbio e “Taxa de rede: paga pela Lina”. Toque em **Gerar Pix**: o pedido fica em **Pix aguardando**.
 3. Toque em **Pagar no app do banco**. No **Banco Aurora** confira valor e destinatário e toque em **Pagar**. De volta à Lina: **Pix recebido**, e o saldo ainda não mudou.
 4. Toque em **Consultar registro**. O recibo mostra **Cotas registradas** e o link **Conferir registro**, que abre a transação no Etherscan.
@@ -72,7 +72,7 @@ Escopo oficial: [catálogo D-8, pp. 22–24](https://www.hacklabglina.com/assets
 
 | Nível | Item | Entregue | Prova |
 |---|---|---|---|
-| Fácil | Compra com Pix simulado, estados distintos, recibo, resgate com quantidade, valor e destino | ✔ | [Demo](https://linahacklabd8.vercel.app) · [`verify.mjs`](web/scripts/verify.mjs) |
+| Fácil | Compra com Pix simulado, estados distintos, recibo, resgate com quantidade, valor e destino | ✔ | [Demo](https://lina.arnoldmoya.com) · [`verify.mjs`](web/scripts/verify.mjs) |
 | Médio | Emissão de cotas em rede de teste, uma vez por pedido, com recibo verificável | ✔ | [`LinaShareV2.mintOrder`](web/contracts/LinaShareV2.sol) · [tx de emissão](https://sepolia.etherscan.io/tx/0x67ecd02fb7ca904a83a2ef5281c68707e6f173a9ff951f5c164ac60b0076e2f0) |
 | Médio | Pix sem confirmação, rede indisponível com retomada do mesmo pedido, confirmação duplicada | ✔ | [`verify.mjs`](web/scripts/verify.mjs) · [`verify-abandon.mjs`](web/scripts/verify-abandon.mjs) · [`verify-chain.mjs`](web/scripts/verify-chain.mjs) |
 | Difícil | **Conta inteligente com passkey:** endereço previsível, operação só com a assinatura da dona | ✔ | [`LinaAccount.execute`](web/contracts/LinaAccount.sol) · [`LinaAccountFactory`](web/contracts/LinaAccountFactory.sol) · [conta criada](https://sepolia.etherscan.io/tx/0x2eeedcfa774bdf5df432d9bb98fb7a08e60dd7cc90047d155d08dcbe35d7d493) · [transferência assinada](https://sepolia.etherscan.io/tx/0x872a040979562c4e7da912356417e61b53b99cd7c35fdf9bffa9753e7167d915) |
@@ -128,7 +128,7 @@ Cada promessa deste README tem um script. Os de jornada rodam contra a demo publ
 ```powershell
 cd web
 npm ci
-$env:LINA_TEST_URL = "https://linahacklabd8.vercel.app"
+$env:LINA_TEST_URL = "https://lina.arnoldmoya.com"
 npm run test:e2e
 ```
 

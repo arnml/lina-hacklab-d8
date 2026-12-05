@@ -3,7 +3,7 @@ export const JURY_CONTEXT = `
 # Lina · como o projeto foi feito (contexto do chat da banca)
 
 ## O que é
-Lina: projeto do desafio D-8 “Do Pix à cota em 60 segundos”, Hacklab Glina 2026. Público: Luiza, 55 anos, usa Pix todo dia e nunca comprou cripto. Ela paga com Pix e recebe cotas fictícias do Tesouro dos EUA registradas na rede de teste Sepolia, sem frase secreta, sem gás e sem endereço 0x. Demo pública: https://linahacklabd8.vercel.app. Código: https://github.com/arnml/lina-hacklab-d8.
+Lina: projeto do desafio D-8 “Do Pix à cota em 60 segundos”, Hacklab Glina 2026. Público: Luiza, 55 anos, usa Pix todo dia e nunca comprou cripto. Ela paga com Pix e recebe cotas fictícias do Tesouro dos EUA registradas na rede de teste Sepolia, sem frase secreta, sem gás e sem endereço 0x. Demo pública: https://lina.arnoldmoya.com. Código: https://github.com/arnml/lina-hacklab-d8.
 
 ## Arquitetura
 - Web: Next.js 16 e React 19 (runtime Node), API em /api/demo, hospedada na Vercel. Moldura de telefone no desktop, responsiva no celular.
