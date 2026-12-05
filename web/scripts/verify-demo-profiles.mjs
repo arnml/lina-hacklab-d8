@@ -35,7 +35,7 @@ const otherQuantity = await call({ action: "demoSign", profileId: "luiza", targe
 const mismatch = await call({ action: "create", quantity: 2, profileId: "luiza", passkey: otherQuantity.data.proof }, visitorA.cookie);
 assert.equal(mismatch.status, 401, "a proof for 1 share does not authorize 2");
 
-const guardian = await call({ action: "demoSign", profileId: "guardian", target: { action: "redeem", id: crypto.randomUUID(), quantity: 1, toIdentity: "" } }, visitorB.cookie);
+const guardian = await call({ action: "demoSign", profileId: "guardian", target }, visitorB.cookie);
 assert.equal(guardian.status, 200, "the trusted person's demo profile signs too");
 const visitorBWallet = await call({ action: "switchProfile", profileId: "luiza" }, visitorB.cookie);
 assert.equal(visitorBWallet.data.orders.length, 0, "visitor B does not see visitor A's order");
