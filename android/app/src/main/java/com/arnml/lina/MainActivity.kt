@@ -163,6 +163,8 @@ class MainActivity : FragmentActivity() {
     private var walletName by mutableStateOf("")
     private var justCreated = false
     private var busy by mutableStateOf(false)
+    /** Steps already started automatically once (real-time feel); the button stays as a fallback. */
+    private val autoSteps = mutableSetOf<String>()
     private var loadingTitle by mutableStateOf("")
     private var loadingDetail by mutableStateOf("")
     private var retrying by mutableStateOf(false)
@@ -1453,6 +1455,12 @@ class MainActivity : FragmentActivity() {
             }
             Note("Pedido ${order.code}")
             if (!invalid && !busy) Note("Se falhar, tente de novo. O pedido será retomado sem novo Pix.")
+            LaunchedEffect(order.id) {
+                if (!invalid && autoSteps.add("register:${order.id}")) {
+                    delay((2000L..5000L).random())
+                    if (!busy && view == Screen.PROCESSING) request("register", Screen.RECEIPT)
+                }
+            }
         },
         footer = {
             Action("Consultar registro", enabled = wallet.chainMode != "invalid", voiceAction = "register-shares") { request("register", Screen.RECEIPT) }
