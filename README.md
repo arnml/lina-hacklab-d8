@@ -11,9 +11,17 @@ Do Pix à cota registrada em **14,5 segundos**. Sem senha, sem 12 palavras secre
 [Abrir demo](https://linahacklabd8.vercel.app) | [Ver vídeo (2 min 26 s)](https://drive.google.com/drive/folders/1K3ZwmGbkmJFrf1KxaMcgcyK8CAI9qv2T?usp=sharing) | 
 [Conferir uma emissão no Etherscan](https://sepolia.etherscan.io/tx/0x67ecd02fb7ca904a83a2ef5281c68707e6f173a9ff951f5c164ac60b0076e2f0)
 
-![Demo web da Lina: recibo da compra no telefone e, ao lado, o chat “Como foi feito?” respondendo à banca](docs/img/demo-banca.png)
+Sem cadastro e sem instalar nada: abra no navegador e toque em **Entrar como Luiza**.
 
-Sem cadastro e sem instalar nada: abra no navegador e toque em **Entrar como Luiza**. No desktop, o chat **“Como foi feito?”** responde à banca sobre arquitetura, provas e uso de IA. No Android, baixe o [APK](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk).
+<p align="center"><a href="https://linahacklabd8.vercel.app"><img src="docs/img/demo-recibo.png" width="300" alt="Recibo da compra na Lina: Pix aguardando, Pix recebido e cotas registradas, com o link Conferir registro"></a></p>
+
+No desktop, o chat **“Como foi feito?”** responde à banca sobre arquitetura, provas e uso de IA.
+
+<p align="center"><a href="https://linahacklabd8.vercel.app"><img src="docs/img/demo-chat-banca.png" width="340" alt="Chat “Como foi feito?” respondendo como a Lina evita emissão duplicada"></a></p>
+
+No Android, baixe o [APK](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk).
+
+<p align="center"><a href="https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk"><img src="docs/img/demo-apk.png" width="260" alt="App para Android: baixar APK mais recente"></a></p>
 
 ## A Lina em números
 
