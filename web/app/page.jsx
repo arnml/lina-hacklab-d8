@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { MIN_QUANTITY, ORDER_STATE } from "../lib/orders.mjs";
+import VOICE_CUES from "../lib/voice-cues.json";
 import voiceCatalog from "../lib/voice-catalog.json" with { type: "json" };
 import { purchaseValue, redemptionValue, sharesLabel } from "./format";
 import { BankApp, bankBalance, BiometricSheet } from "./motion-parts";
@@ -90,13 +91,6 @@ const VOICE_ACTIONS = {
   transfer_review: "authorize-transfer",
   welcome_new: "create-wallet",
   welcome_back: "continue-wallet",
-};
-// Brilho só no trecho do áudio em que o botão é citado (segundos). Sem entrada aqui, brilha durante todo o áudio.
-const VOICE_CUES = {
-  wallet_help_buy: [{ action: "holdings", from: 3.1, to: 5.8 }, { action: "buy", from: 7.4, to: 8.5 }],
-  wallet_created: [{ action: "buy", from: 4.2, to: 5.2 }],
-  wallet_buy_help: [{ action: "buy", from: 1.7, to: 2.7 }],
-  wallet_pending: [{ action: "pending", from: 2.7, to: 4.2 }, { action: "buy", from: 6.5, to: 7.7 }],
 };
 
 /** Set by "Sair": the wallet stays on this device, but the welcome screen asks the person to continue. */

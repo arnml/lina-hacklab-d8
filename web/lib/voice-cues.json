@@ -1,0 +1,40 @@
+{
+  "wallet_help_buy": [
+    {
+      "action": "holdings",
+      "from": 2.4,
+      "to": 5.12
+    },
+    {
+      "action": "buy",
+      "from": 6.24,
+      "to": 7.44
+    }
+  ],
+  "wallet_buy_help": [
+    {
+      "action": "buy",
+      "from": 1.6,
+      "to": 3.04
+    }
+  ],
+  "wallet_pending": [
+    {
+      "action": "pending",
+      "from": 1.84,
+      "to": 3.44
+    },
+    {
+      "action": "buy",
+      "from": 5.52,
+      "to": 6.8
+    }
+  ],
+  "wallet_created": [
+    {
+      "action": "buy",
+      "from": 4.4,
+      "to": 5.6
+    }
+  ]
+}

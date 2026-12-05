@@ -26,8 +26,8 @@ microfone → gravação curta → POST /api/voice → transcrição → escolha
 ## Catálogo de respostas
 
 - Textos e IDs: `web/lib/voice-catalog.json` (25 respostas: ajuda da carteira, oferta, Pix, recibo, resgate, transferência, criação da carteira, saudações, `action_required` e `fallback`).
-- Os áudios são gerados com `npm run voice:generate` (OpenAI `gpt-4o-mini-tts`, voz `shimmer`, português do Brasil), que grava no web e no Android. Para regenerar só alguns: `npm run voice:generate welcome_new receipt`.
-- Ao mudar um texto, regenere o áudio. Ao incluir uma resposta nova, inclua o ID em `screenContexts` (rota), em `VOICE_CUES` se houver botão a destacar, e em `VOICE_IDS` no Android.
+- Os áudios são gerados com `npm run voice:generate` (ElevenLabs `eleven_v4`, voz `GDzHdQOi6jjf8zaXhCYD`, português do Brasil, com `ELEVENLABS_API_KEY` no ambiente de geração), que grava no web e no Android. Para regenerar só alguns: `npm run voice:generate welcome_new receipt`.
+- Ao mudar um texto, regenere o áudio. Ao incluir uma resposta nova, inclua o ID em `screenContexts` (rota) e em `VOICE_IDS` no Android. Para sincronizar um destaque com uma frase, cadastre a ação e a frase em `phrases` no gerador. O comando grava os intervalos de reprodução nos dois aplicativos.
 
 ## Configuração
 

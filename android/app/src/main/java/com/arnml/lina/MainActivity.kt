@@ -145,13 +145,6 @@ private val VOICE_ACTIONS = mapOf(
     "welcome_back" to "continue-wallet",
     "create_wallet" to "create-wallet-submit",
 )
-// Brilho só no trecho do áudio em que o botão é citado (ação, início e fim em ms). Sem entrada aqui, brilha durante todo o áudio.
-private val VOICE_CUES = mapOf(
-    "wallet_help_buy" to listOf(Triple("holdings", 3100L, 5800L), Triple("buy", 7400L, 8500L)),
-    "wallet_created" to listOf(Triple("buy", 4200L, 5200L)),
-    "wallet_buy_help" to listOf(Triple("buy", 1700L, 2700L)),
-    "wallet_pending" to listOf(Triple("pending", 2700L, 4200L), Triple("buy", 6500L, 7700L)),
-)
 private const val VOICE_PERMISSION_REQUEST_CODE = 2048
 /** How long the app may stay in the background before the saved session asks for the PIN again. */
 private const val LOCK_GRACE_MS = 30_000L
@@ -184,6 +177,16 @@ class MainActivity : FragmentActivity() {
     private var voiceFile: File? = null
     private var voiceStartedAtMs = 0L
     private var voicePlayer: MediaPlayer? = null
+    private val voiceCues by lazy {
+        val json = resources.openRawResource(R.raw.voice_cues).bufferedReader().use { JSONObject(it.readText()) }
+        json.keys().asSequence().associateWith { id ->
+            val parts = json.getJSONArray(id)
+            List(parts.length()) { index ->
+                val part = parts.getJSONObject(index)
+                Triple(part.getString("action"), (part.getDouble("from") * 1000).toLong(), (part.getDouble("to") * 1000).toLong())
+            }
+        }
+    }
     private val voiceCueHandler = Handler(Looper.getMainLooper())
     private var isInForeground = true
     /** Profile the screens act for: "luiza" (also every created wallet) or "guardian" (demo only). */
@@ -697,7 +700,7 @@ class MainActivity : FragmentActivity() {
             return
         }
         voiceState = "speaking"
-        val cue = VOICE_CUES[safeId]
+        val cue = voiceCues[safeId]
         voiceHighlightAction = if (cue == null) VOICE_ACTIONS[safeId] else null
         if (cue != null) {
             cue.forEach { (action, from, to) ->
