@@ -1292,7 +1292,7 @@ class MainActivity : FragmentActivity() {
         }
         if (demoActionsAvailable) {
             Spacer(Modifier.height(12.dp))
-            Note("Limite diário: ${shares(wallet.dailyLimit.remaining)} · renova à meia-noite")
+            Note("Limite diário de saída: ${shares(wallet.dailyLimit.remaining)} · renova à meia-noite")
         }
         if (wallet.chainMode == "sepolia") {
             Spacer(Modifier.height(14.dp))

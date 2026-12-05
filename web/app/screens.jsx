@@ -140,7 +140,7 @@ export function Wallet({ wallet, busy, onInvest, onOpenOrder, onReviewRedeem, on
     <h1 className="wallet-greeting">Olá, {profile?.id === "guardian" ? "pessoa de confiança" : (profile?.displayName ?? "Luiza").split(" ")[0]}</h1>
     {wallet.demoProfile && <p className="demo-badge"><span aria-hidden="true" />Perfil de demonstração · dados fictícios</p>}
     <section className="balance"><span>Saldo de cotas</span><strong><CountUp value={balance} profileKey={profile?.id} /></strong></section>
-    {canUseDemoActions && <section className="daily-limit"><span>Limite diário: {sharesLabel(dailyLimit?.remaining ?? 5)} · renova à meia-noite de Brasília</span></section>}
+    {canUseDemoActions && <section className="daily-limit"><span>Limite diário de saída: {sharesLabel(dailyLimit?.remaining ?? 5)} · renova à meia-noite de Brasília</span></section>}
     {isSepolia && <section className="card notice wallet-info" aria-label="O que é real nesta demonstração"><strong>Suas cotas ficam num registro público</strong><dl className="wallet-facts"><div><dt>Registro</dt><dd>Público, em ambiente de teste</dd></div><div><dt>No registro</dt><dd>Compra, transferência e resgate</dd></div><div><dt>Taxa de rede</dt><dd>Paga pela Lina</dd></div><div><dt>Simulado</dt><dd>Pix e login</dd></div></dl>{wallet.chainAddress && <p><a href={`https://sepolia.etherscan.io/address/${wallet.chainAddress}`} target="_blank" rel="noreferrer">Conferir registro da carteira</a></p>}</section>}
     {wallet.chainMode === "invalid" && <section className="card notice"><strong>Rede indisponível</strong><p>Corrija a configuração para comprar, resgatar, transferir ou recuperar a conta.</p></section>}
     {balance > 0 && <section className="wallet-content">
@@ -374,7 +374,7 @@ export function Transfer({ balance, quantity, receiver, dailyLimit, chainMode = 
 
 export function Transferred({ quantity, receiver, chainMode = "simulation", txHash, busy, onViewWallet }) {
   const destination = receiver === "Pessoa de confiança" ? "a pessoa de confiança" : receiver;
-  return <><h1>Transferência concluída</h1><p className="intro" role="status" aria-live="polite">{sharesLabel(quantity)} transferidas para a carteira de {destination}.</p>
+  return <><h1>Transferência concluída</h1><p className="intro" role="status" aria-live="polite">{sharesLabel(quantity)} {quantity === 1 ? "transferida" : "transferidas"} para a carteira {destination === "a pessoa de confiança" ? "da pessoa de confiança" : `de ${destination}`}.</p>
     <Detail label="Situação">{chainMode === "sepolia" ? "Anotada no registro público" : "Registrada na demonstração"}</Detail>
     {chainMode === "sepolia" && txHash && <p className="chain-receipt">Transferência anotada no registro público. <a href={`https://sepolia.etherscan.io/tx/${txHash}`} target="_blank" rel="noreferrer">Conferir registro</a></p>}
     <footer><Button disabled={busy} onClick={onViewWallet}>Voltar à carteira</Button></footer></>;

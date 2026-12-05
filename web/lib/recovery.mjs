@@ -38,7 +38,7 @@ async function summaryFor(recovery) {
   const balance = await read(v2().token, ABI.token, "balanceOf", [recovery.account]).catch(() => null);
   const shares = balance === null ? "as cotas" : `${balance / SHARE} ${balance / SHARE === 1n ? "cota" : "cotas"}`;
   const delay = (await accountRow(recovery.sessionId, recovery.ownerIdentity))?.recoveryDelay ?? 120;
-  return `${owner} pediu para voltar a acessar a conta Lina no aparelho "${recovery.deviceLabel}". Ao aprovar, ${shares} continuam na mesma conta e só o aparelho novo poderá confirmar operações. Antes de valer há um prazo de segurança de ${Math.round(delay / 60) || 1} min, em que ${owner} pode cancelar pelo aparelho antigo.`;
+  return `${owner} pediu para voltar a acessar a conta Lina no aparelho "${recovery.deviceLabel}". Ao aprovar, a conta continua a mesma, com ${shares}, e só o aparelho novo poderá confirmar operações. Antes de valer há um prazo de segurança de ${Math.round(delay / 60) || 1} min, em que ${owner} pode cancelar pelo aparelho antigo.`;
 }
 
 /** Public view of a recovery for the UI (both sides). */

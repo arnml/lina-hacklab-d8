@@ -253,6 +253,8 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
 
   /** Recovery actions; each answer carries the updated recovery. */
   async function recoveryStep(body) {
+    const step = { recoveryBegin: "Pedir recuperação da conta", recoveryApprove: "Aprovar recuperação da conta", recoveryCancel: "Cancelar recuperação da conta", recoveryFinalize: "Concluir recuperação da conta" }[body.action];
+    setBioSummary(step ? [["Operação", step]] : null);
     const data = await send(body, { demo });
     if (!data) return;
     if (data.recovery && ["completed", "cancelled"].includes(data.recovery.state)) setRecoveryFlash({ ...data.recovery, justFinished: true });
