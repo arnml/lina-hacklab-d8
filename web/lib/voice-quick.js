@@ -9,6 +9,7 @@ const INTENTS = {
   main: [
     "o que eu posso fazer aqui?", "o que eu faço aqui?", "o que é essa tela?", "como funciona?", "me ajuda",
     "não sei o que fazer", "para que serve isso?", "o que tem aqui?", "pode me explicar essa tela?", "preciso de ajuda",
+    "o que que essa tela faz?", "me explica esta tela", "onde eu estou?", "o que significa isso aqui?",
   ],
   wallet_buy_help: [
     "como faço para comprar cotas?", "como eu invisto?", "como compro?", "onde eu invisto meu dinheiro?", "quero investir, o que eu aperto?",

@@ -285,13 +285,28 @@ export function Pix({ order, orderCode, busy, onViewWallet, onOpenBank }) {
   </>;
 }
 
+// Real time feel: the next step starts by itself after a short, varied wait, like a bank or network answering.
+// Each step runs once automatically per order and state; the button stays for anyone who prefers to tap.
+const autoStepsDone = new Set();
+function useAutoStep(key, enabled, action, minMs = 2500, maxMs = 6000) {
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    if (!enabled || !key || autoStepsDone.has(key)) { setPending(false); return; }
+    setPending(true);
+    const timer = setTimeout(() => { autoStepsDone.add(key); setPending(false); action(); }, minMs + Math.random() * (maxMs - minMs));
+    return () => clearTimeout(timer);
+  }, [key, enabled]); // eslint-disable-line react-hooks/exhaustive-deps
+  return pending;
+}
+
 export function Processing({ order, chainMode = "simulation", busy, onViewWallet, onCheckRegistration }) {
+  const auto = useAutoStep(`register:${order.id}`, !busy && chainMode !== "invalid", onCheckRegistration, 2000, 5000);
   return <>
-    <h1>Pix recebido</h1><p className="intro">{chainMode === "invalid" ? "Pedido salvo. O registro volta quando a rede estiver disponível." : "Seu pagamento chegou. Agora consulte o registro para receber as cotas."}</p>
+    <h1>Pix recebido</h1><p className="intro">{chainMode === "invalid" ? "Pedido salvo. O registro volta quando a rede estiver disponível." : "Seu pagamento chegou. A Lina já vai consultar o registro para entregar suas cotas."}</p>
     <PixStepper stage={1} />
     <section className="card order-status">
       <div><strong>Pagamento</strong><span>Confirmado · {purchaseValue(order.quantity)}</span></div>
-      <div><strong>Registro das cotas</strong><span>{chainMode === "invalid" ? "Indisponível" : "Aguardando consulta"}</span></div>
+      <div><strong>Registro das cotas</strong><span>{chainMode === "invalid" ? "Indisponível" : auto ? "Consultando em instantes…" : "Aguardando consulta"}</span></div>
     </section>
     {chainMode !== "invalid" && <p>Se falhar, tente de novo. O pedido será retomado sem novo Pix.</p>}
     <footer>
@@ -342,7 +357,7 @@ export function Redeem({ balance, quantity, dailyLimit, pixDestination, chainMod
     {dailyLimit?.remaining === 0 && <p className="limit-exhausted">Limite diário atingido; renova à meia-noite.</p>}
     <Detail label="Prazo">Até 1 dia útil</Detail>
     <section className="card mint notice"><strong>Estimativa variável</strong><p>Câmbio e preço da cota podem mudar até o resgate.</p></section>
-    {chainMode === "sepolia" && <section className="card notice"><strong>Pix simulado, baixa das cotas real</strong><p>O Pix não será enviado. As cotas resgatadas recebem baixa no registro público e o comprovante traz o link para conferir.</p></section>}
+    {chainMode === "sepolia" && <section className="card notice"><strong>Baixa real no registro público</strong><p>As cotas resgatadas saem do registro público de verdade, e o comprovante traz o link para conferir. Só o Pix é simulado.</p></section>}
     {chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     {chainMode === "simulation" && <p className="simulation-label">Demonstração: Pix não enviado.</p>}
     {demo && <p className="simulation-label">Ao confirmar, a digital é simulada e a Lina assina por este perfil de demonstração.</p>}
@@ -402,6 +417,7 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
   const paidOut = ["pix_credited", "finalized"].includes(redemption.state);
   const burnUrl = redemption.burnTxHash ? `https://sepolia.etherscan.io/tx/${redemption.burnTxHash}` : null;
   const cancellable = ["locked", "verified"].includes(redemption.state);
+  const auto = useAutoStep(next ? `redeem:${redemption.id}:${redemption.state}` : null, !busy && chainMode !== "invalid", onAdvance, cancellable ? 4000 : 1500, cancellable ? 7000 : 4000);
   return <>
     <h1>{title}</h1><p className="intro">{description}</p>
     <section className="card order-status saga-status" role="status" aria-live="polite">
@@ -417,6 +433,7 @@ export function RedemptionProgress({ redemption, chainMode = "simulation", busy,
       : <p className="simulation-label">Etapas simuladas.</p>}
     {next && chainMode === "invalid" && <section className="card notice"><strong>Resgate indisponível</strong><p>Corrija a configuração da rede para continuar.</p></section>}
     <footer>
+      {auto && <p className="simulation-label" role="status">A Lina continua sozinha em instantes…</p>}
       {next && <Button voiceAction="continue-redemption" disabled={busy || chainMode === "invalid"} onClick={onAdvance}>{next}</Button>}
       {paidOut && onOpenBank && <Button variant="secondary" disabled={busy} onClick={onOpenBank}>Ver Pix no app do banco</Button>}
       {next && <Button variant="secondary" disabled={busy} onClick={onViewWallet}>Continuar depois</Button>}
