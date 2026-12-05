@@ -11,6 +11,7 @@ const sha256 = text => createHash("sha256").update(text, "utf8").digest("hex");
 
 /** Plain-language labels for the UI timeline. */
 export const AUDIT_LABELS = Object.freeze({
+  pix_webhook: "Banco Aurora confirmou o Pix (webhook assinado)",
   pix_received: "Pix recebido",
   account_created: "Conta Lina criada no registro público",
   shares_issued: "Cotas registradas na sua conta",

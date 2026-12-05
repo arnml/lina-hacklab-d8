@@ -3,10 +3,10 @@ import { NextResponse } from "next/server";
 import { isValidQuantity, isValidRedeemQuantity, TRANSITIONS } from "../../../lib/orders.mjs";
 import { clearSessionCookie, isNativeClient, isUuid, sessionIdFrom, setSessionCookie } from "../../../lib/session.mjs";
 import { enrollDemoPasskey, issueChallenge, passkeyMode, signDemoChallenge, registerPasskey, relyingParty, verifyActionSignature } from "../../../lib/passkey.mjs";
-import { auditSafe } from "../../../lib/audit.mjs";
+import { payWithBancoAurora } from "../../../lib/pix-webhook.mjs";
 import { chainV2Enabled } from "../../../lib/chain-v2.mjs";
 import { authorizeChainOperation, chainOperationChallenge, CHAIN_TARGETS, handleDificilAction } from "../../../lib/dificil-api.mjs";
-import { advanceOrder, advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, cleanDisplayName, EMPTY_WALLET, getWallet, redeemShares, registerOrder, resolveIdentity, setDisplayName, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
+import { advanceRedemption, approveRecovery, cancelRecovery, cancelRedemption, completeRecovery, createOrder, cleanDisplayName, EMPTY_WALLET, getWallet, redeemShares, registerOrder, resolveIdentity, setDisplayName, startRecovery, switchDemoProfile, transferShares } from "../../../lib/wallet.mjs";
 
 export const maxDuration = 60;
 
@@ -167,16 +167,14 @@ export async function POST(request) {
   }
 
   if (Object.hasOwn(TRANSITIONS, action) && isUuid(orderId)) {
+    // "pay": Banco Aurora settles the Pix and confirms it through the signed, idempotent webhook (lib/pix-webhook.mjs).
     const result = action === "register"
       ? await registerOrder(sessionId, orderId, profileId)
-      : await advanceOrder(sessionId, orderId, action, profileId);
+      : await payWithBancoAurora({ sessionId, identityId: await resolveIdentity(sessionId, profileId), orderId, origin: request.nextUrl.origin });
     if (!result.ok) {
       const response = fail(result.error, result.status);
       if (action === "register" && result.status === 503) response.headers.set("Retry-After", "5");
       return response;
-    }
-    if (action === "pay") {
-      await auditSafe({ sessionId, identityId: await resolveIdentity(sessionId, profileId), subjectType: "order", subjectId: orderId, eventType: "pix_received", dedupeKey: `pix:${orderId}` });
     }
     return NextResponse.json({ ...await getWallet(sessionId, profileId), orderId });
   }
