@@ -1396,10 +1396,6 @@ class MainActivity : FragmentActivity() {
             Detail("Preço por cota", dollars(Pricing.SHARE_PRICE_USD))
             Detail("Taxas", money(0.0))
             Detail("Taxa de rede", "Paga pela Lina", divider = false)
-            if (wallet.demoProfile) {
-                Spacer(Modifier.height(10.dp))
-                Note("Ao gerar o Pix, você confirma com a digital simulada da demonstração.")
-            }
             if (wallet.chainMode == "invalid") {
                 Spacer(Modifier.height(12.dp))
                 Banner("Compra indisponível. Corrija a configuração da rede para gerar um Pix.")

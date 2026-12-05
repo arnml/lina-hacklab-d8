@@ -214,7 +214,7 @@ function RecoveryDelay({ recovery, busy, onCancel, onComplete }) {
     </>;
 }
 
-export function Offer({ quantity, chainMode = "simulation", busy, demo, onQuantityChange, onCreateOrder }) {
+export function Offer({ quantity, chainMode = "simulation", busy, onQuantityChange, onCreateOrder }) {
   return <>
     <h1>Cotas Tesouro EUA</h1><p className="intro">Cada cota representa uma parte de uma carteira de títulos dos EUA.</p>
     <section className="card mint quantity"><h3>Quantidade de cotas</h3><p>{purchaseValue(1)} por cota nesta cotação</p>
@@ -230,7 +230,6 @@ export function Offer({ quantity, chainMode = "simulation", busy, demo, onQuanti
       <Detail label="Taxas">{formatBrl(0)}</Detail>
       <Detail label="Taxa de rede">Paga pela Lina</Detail>
     </details>
-    {demo && <p className="simulation-label">Ao gerar o Pix, você confirma com a digital simulada da demonstração.</p>}
     {chainMode === "invalid" && <section className="card notice"><strong>Compra indisponível</strong><p>Corrija a configuração da rede para gerar um Pix.</p></section>}
     <footer>
       <div className="purchase-total">Total a pagar<strong>{purchaseValue(quantity)}</strong></div>

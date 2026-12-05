@@ -673,7 +673,7 @@ function LinaPhone({ profileId, active, ownerName, onOwnerName, onProfileChange 
         onSwitchProfile={switchRecoveryProfile} onDone={() => { setRecoveryFlash(null); setView(VIEW.WALLET); }} />}
       {view === VIEW.AUDIT && <AuditTimeline events={audit?.events ?? []} integrity={audit?.integrity} />}
       {view === VIEW.OFFER && (
-        <Offer quantity={quantity} chainMode={wallet.chainMode} busy={busy} demo={demo} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />
+        <Offer quantity={quantity} chainMode={wallet.chainMode} busy={busy} onQuantityChange={setQuantity} onCreateOrder={() => act("create", VIEW.PIX, { quantity })} />
       )}
       {view === VIEW.PIX && order && (
         <Pix order={order} orderCode={orderCode} busy={busy} onViewWallet={goTo(VIEW.WALLET)} onOpenBank={() => openBank(VIEW.BANK_PAY)} />
