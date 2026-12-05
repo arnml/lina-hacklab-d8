@@ -1,6 +1,6 @@
 # Página do projeto · textos para a plataforma
 
-Textos prontos para colar nos campos da [Área de Times](https://www.hacklabglina.com/times). Antes de enviar, troque `VIDEO_URL` e confira o selo “Projeto enviado”.
+Textos prontos para colar nos campos da [Área de Times](https://www.hacklabglina.com/times). Antes de enviar, confira o selo “Projeto enviado”.
 
 ## (i) Nome do projeto
 
@@ -19,7 +19,7 @@ Lina torna investir no Tesouro americano tão fácil quanto mandar um Pix. A Lui
 ## (iii) Vídeo do pitch
 
 ```
-VIDEO_URL
+https://drive.google.com/drive/folders/1K3ZwmGbkmJFrf1KxaMcgcyK8CAI9qv2T?usp=sharing
 ```
 
 ## (iv) Repositório
@@ -60,6 +60,7 @@ Android: https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.
 - **Passkeys:** WebAuthn com `@simplewebauthn` na web; Credential Manager no Android.
 - **Android:** Kotlin e Jetpack Compose.
 - **Voz:** OpenAI (transcrição, embeddings e classificação) escolhendo áudios pré-gravados.
+- **Chat da banca “Como foi feito?”:** OpenAI `gpt-4o-mini` com contexto fixo do projeto, só no desktop.
 
 ### Testes realizados
 
@@ -107,12 +108,12 @@ Luiza Moya, a pessoa de confiança, o Banco Aurora, saldos bancários, códigos 
 | ZXing core 3.5.3 | QR no Android | Apache-2.0 |
 | Fonte Roboto | Tipografia | SIL OFL 1.1 ([texto](https://github.com/arnml/lina-hacklab-d8/blob/main/web/public/roboto-OFL.txt)) |
 | Personagem Lina | Imagens | © Glina, uso permitido em projetos do Hacklab |
-| OpenAI API | Voz opcional | Termos de uso da OpenAI |
+| OpenAI API | Voz opcional e chat da banca | Termos de uso da OpenAI |
 
 O material original do repositório é licenciado sob CC BY 4.0.
 
 ## (vii) Declaração de uso de IA
 
 ```
-As especificações do produto foram escritas pelo time, sem IA. O código, os testes e a documentação foram escritos com apoio de Claude (Anthropic; modelos Claude Opus 5.5 e Claude Sonnet 5.5) e de modelos da OpenAI (Sol 6 e Sol 6.1), sob direção e revisão do time. Dentro do produto, a ajuda por voz opcional usa a OpenAI para transcrever a pergunta e escolher uma resposta pré-gravada de um catálogo fechado (embeddings e classificação); a IA não gera fala livre nem movimenta dinheiro. Os áudios foram gerados com gpt-4o-mini-tts (voz shimmer). O vídeo do pitch foi produzido com Remotion, com código feito com apoio de IA, e narração gerada com ElevenLabs a partir da voz clonada do próprio fundador. As fotos da personagem fictícia Luiza foram geradas com a OpenAI Images API e trazem a legenda "Imagem gerada por IA"; a trilha usa efeitos do ElevenLabs Sound Effects. O uso das ferramentas respeitou os termos de cada fornecedor. Declaração completa: https://github.com/arnml/lina-hacklab-d8/blob/main/docs/entrega/USO-DE-IA.md
+As especificações do produto foram escritas pelo time, sem IA. O código, os testes e a documentação foram escritos com apoio de Claude (Anthropic; modelos Claude Opus 5.5 e Claude Sonnet 5.5) e de modelos da OpenAI (Sol 6 e Sol 6.1), sob direção e revisão do time. Dentro do produto, a ajuda por voz opcional usa a OpenAI para transcrever a pergunta e escolher uma resposta pré-gravada de um catálogo fechado (embeddings e classificação); a IA não gera fala livre nem movimenta dinheiro. O chat “Como foi feito?”, só no desktop, responde perguntas da banca com gpt-4o-mini a partir de um contexto fixo do projeto, sem acesso à carteira e sem executar ações. Os áudios foram gerados com gpt-4o-mini-tts (voz shimmer). O vídeo do pitch foi produzido com Remotion, com código feito com apoio de IA, e narração gerada com ElevenLabs a partir da voz clonada do próprio fundador. As fotos da personagem fictícia Luiza foram geradas com a OpenAI Images API e trazem a legenda "Imagem gerada por IA"; a trilha usa efeitos do ElevenLabs Sound Effects. O uso das ferramentas respeitou os termos de cada fornecedor. Declaração completa: https://github.com/arnml/lina-hacklab-d8/blob/main/docs/entrega/USO-DE-IA.md
 ```
