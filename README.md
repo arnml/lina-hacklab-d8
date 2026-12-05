@@ -10,20 +10,17 @@ Do Pix à cota registrada em **14,5 segundos**. Sem senha, sem 12 palavras secre
 [![Build Android](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml/badge.svg?branch=main)](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml)
 [![Licença CC BY 4.0](https://img.shields.io/badge/licen%C3%A7a-CC%20BY%204.0-174d42)](#créditos-e-licença)
 
-![Recibo da compra na Lina, dentro da moldura de telefone da demo web](docs/img/recibo.png)
+![Demo web da Lina: recibo da compra no telefone e, ao lado, o chat “Como foi feito?” respondendo à banca](docs/img/demo-banca.png)
 
-Sem cadastro e sem instalar nada: abra no navegador e toque em **Entrar como Luiza**. No Android, baixe o [APK](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk). Dúvidas sobre como a Lina foi feita? Pergunte no chat **“Como foi feito?”**, ao lado da demo no desktop.
+Sem cadastro e sem instalar nada: abra no navegador e toque em **Entrar como Luiza**. No desktop, o chat **“Como foi feito?”** responde à banca sobre arquitetura, provas e uso de IA. No Android, baixe o [APK](https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.apk).
 
 ## A Lina em números
 
-| | |
-|---|---|
-| **14,5 s** | mediana do login ao recibo na demo pública, com registro real na Sepolia: folga de 40 s sobre a meta ([método](docs/entrega/TEMPO.md)) |
-| **3 de 3** | níveis do D-8 entregues, cada item com transação ou script de prova ([tabela](#cobertura-do-d-8)) |
-| **4** | casos de falha provados por script: Pix sem confirmação, conexão perdida com retomada do mesmo pedido, confirmação duplicada, resgate repetido |
-| **0** | emissões duplicadas: o contrato emite uma única vez por pedido |
-| **29/29** | verificações de segurança dos contratos aprovadas na Sepolia: replay, chave errada, dados alterados e emissor movendo cotas alheias, todos recusados |
-| **R$ 0** | de taxa de rede para a pessoa: a Lina paga o gás e registra cada custo |
+| ⏱️&nbsp;14,5&nbsp;s | ✅&nbsp;3/3 | 🔁&nbsp;0 | 🛡️&nbsp;29/29 | 💸&nbsp;R$&nbsp;0 |
+|:---:|:---:|:---:|:---:|:---:|
+| do login ao recibo<br>(meta: 60 s) | níveis do D-8<br>entregues | compras duplicadas<br>em 4 falhas testadas | testes de segurança<br>dos contratos aprovados | de taxa de rede<br>para a Luiza |
+
+Tudo medido na demo pública e na Sepolia: [cronometragem](docs/entrega/TEMPO.md) · [cobertura do D-8](#cobertura-do-d-8) · [scripts de prova](#validação).
 
 ## Avalie em 2 minutos
 
@@ -77,10 +74,18 @@ Escopo oficial: [catálogo D-8, pp. 22–24](https://www.hacklabglina.com/assets
 
 ## Como funciona
 
-```
-Celular (web ou Android) ──passkey──▶ API Lina (Next.js) ──▶ Postgres (Neon): pedidos, Pix, auditoria, gás
-                                          │
-                                          └─ relayer (paga o gás) ──▶ Sepolia: LinaAccount ─▶ LinaShareV2
+```mermaid
+flowchart LR
+    U["📱 Luiza<br/>web ou Android"] -- "assina com passkey" --> API["API Lina<br/>Next.js"]
+    B["🏦 Banco Aurora<br/>Pix"] -- "Pix recebido" --> API
+    API --> DB[("Postgres · Neon<br/>pedidos, Pix,<br/>auditoria, gás")]
+    API --> R["Relayer<br/>Lina paga o gás"]
+    subgraph S["Ethereum Sepolia · registro público"]
+        A["LinaAccount<br/>conta da Luiza"] --> T["LinaShareV2<br/>cotas · limite diário"]
+    end
+    R -- "emite 1× por pedido" --> T
+    R -- "transferência e resgate<br/>assinados pela Luiza" --> A
+    T -. "evento conferido<br/>antes do Pix do resgate" .-> API
 ```
 
 - **Web:** Next.js 16 e React 19, API em `/api/demo`, Postgres Neon, `viem` para a rede. Moldura de telefone no desktop, responsiva no celular.
