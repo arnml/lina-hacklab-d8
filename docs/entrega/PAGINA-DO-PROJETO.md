@@ -38,7 +38,7 @@ https://lina.arnoldmoya.com
 
 ### O que a solução faz
 
-A Lina é uma carteira de investimento para quem usa Pix e nunca usou cripto. A pessoa escolhe cotas fictícias do Tesouro dos EUA, paga com Pix simulado num banco fictício (Banco Aurora) e recebe as cotas numa conta inteligente na Ethereum Sepolia, protegida por passkey. Os estados são explícitos (Pix aguardando, Pix recebido, cotas registradas) e o saldo só sobe depois do registro. No resgate, a pessoa confere quantidade, valor estimado e destino antes de autorizar; o Pix de volta só é liberado depois de a Lina conferir o evento de resgate no registro público. A demo inclui transferência para uma pessoa de confiança, limite diário de 5 cotas imposto pelo contrato, recuperação da conta por guardião com janela de segurança e ajuda por voz opcional. Web e Android nativo usam a mesma API.
+A Lina é uma carteira de investimento para quem usa Pix e nunca usou cripto. A pessoa escolhe cotas fictícias do Tesouro dos EUA, paga com Pix simulado num banco fictício (Banco Aurora), que confirma o pagamento por webhook assinado e idempotente, e recebe as cotas numa conta inteligente na Ethereum Sepolia, protegida por passkey. Os estados são explícitos (Pix aguardando, Pix recebido, cotas registradas) e o saldo só sobe depois do registro. No resgate, a pessoa confere quantidade, valor estimado e destino antes de autorizar; o Pix de volta só é liberado depois de a Lina conferir o evento de resgate no registro público. A demo inclui transferência para uma pessoa de confiança, limite diário de 5 cotas imposto pelo contrato, recuperação da conta por guardião com janela de segurança e ajuda por voz opcional. Web e Android nativo usam a mesma API.
 
 ### Como testar
 
@@ -66,6 +66,7 @@ Android: https://github.com/arnml/lina-hacklab-d8/releases/latest/download/Lina.
 
 - **14,5 s de mediana** do login ao recibo na demo publicada (3 execuções, 4/12/2026).
 - `verify.mjs`: Pix sem confirmação não emite; confirmações concorrentes emitem uma vez; o mesmo pedido é retomado; resgate parcial e idempotente.
+- `verify-pix-webhook.mjs`: Pix confirmado só por webhook assinado (HMAC); assinatura ausente, errada, vencida ou corpo alterado recusados; valor diferente recusado; 6 entregas simultâneas do mesmo pagamento aplicam 1.
 - `verify-abandon.mjs`: conexão cortada durante o registro; a nova consulta registra uma única vez, sem novo Pix.
 - `verify-chain.mjs`: transferência única com confirmação duplicada e queima no resgate, na Sepolia.
 - `verify-passkey.mjs`: assinatura obrigatória; reuso, outra quantidade, operação, origem ou sessão recusados.
@@ -76,7 +77,7 @@ Scripts e provas: https://github.com/arnml/lina-hacklab-d8/tree/main/web/scripts
 
 ### Limitações (hoje na demo → próximo passo)
 
-- Pix simulado no Banco Aurora → PSP Pix com webhook.
+- Pix simulado no Banco Aurora, confirmado por webhook assinado → PSP Pix real no mesmo webhook.
 - Cotas fictícias com NAV do emissor → fundo real via parceiro regulado.
 - Ethereum Sepolia → rede principal ou L2 definida com o parceiro.
 - Perfis prontos assinados por chave de demonstração no servidor; passkey real em “Criar minha carteira” → passkey real para todos.

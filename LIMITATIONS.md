@@ -2,7 +2,7 @@
 
 A Lina percorre a jornada inteira, do Pix ao resgate, com registro verificável na Sepolia. Estes são os pontos em que a demo usa um substituto seguro e o passo seguinte para produção.
 
-- **Pix.** Hoje: Pix simulado no Banco Aurora (fictício), com estados, expiração e retomada reais no Postgres; nenhum dinheiro circula. Próximo: PSP Pix com webhook de confirmação.
+- **Pix.** Hoje: Pix simulado no Banco Aurora (fictício), confirmado por webhook assinado (HMAC) e idempotente, com estados, expiração e retomada reais no Postgres; nenhum dinheiro circula. Próximo: PSP Pix real no mesmo webhook.
 - **Ativo.** Hoje: cotas fictícias do Tesouro dos EUA, até 100 por pedido, com NAV publicado pelo emissor. Próximo: cotas de um fundo real via parceiro emissor regulado.
 - **Rede.** Hoje: Ethereum Sepolia (rede de teste); endereços e saldos só valem lá. Próximo: rede principal ou L2 definida com o parceiro.
 - **Assinatura.** Hoje: “Criar minha carteira” usa passkey real (WebAuthn e Credential Manager); os perfis prontos “Entrar como Luiza” e “Entrar como pessoa de confiança” são assinados no servidor por uma chave de demonstração, para que a banca avalie sem cadastro. Próximo: passkey real para todos, com reentrada em outro aparelho.

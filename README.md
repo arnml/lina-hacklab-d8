@@ -74,7 +74,7 @@ Escopo oficial: [catálogo D-8, pp. 22–24](https://www.hacklabglina.com/assets
 |---|---|---|---|
 | Fácil | Compra com Pix simulado, estados distintos, recibo, resgate com quantidade, valor e destino | ✔ | [Demo](https://lina.arnoldmoya.com) · [`verify.mjs`](web/scripts/verify.mjs) |
 | Médio | Emissão de cotas em rede de teste, uma vez por pedido, com recibo verificável | ✔ | [`LinaShareV2.mintOrder`](web/contracts/LinaShareV2.sol) · [tx de emissão](https://sepolia.etherscan.io/tx/0x67ecd02fb7ca904a83a2ef5281c68707e6f173a9ff951f5c164ac60b0076e2f0) |
-| Médio | Pix sem confirmação, rede indisponível com retomada do mesmo pedido, confirmação duplicada | ✔ | [`verify.mjs`](web/scripts/verify.mjs) · [`verify-abandon.mjs`](web/scripts/verify-abandon.mjs) · [`verify-chain.mjs`](web/scripts/verify-chain.mjs) |
+| Médio | Pix confirmado por webhook assinado e idempotente, Pix sem confirmação, rede indisponível com retomada do mesmo pedido, confirmação duplicada | ✔ | [`verify-pix-webhook.mjs`](web/scripts/verify-pix-webhook.mjs) · [`verify.mjs`](web/scripts/verify.mjs) · [`verify-abandon.mjs`](web/scripts/verify-abandon.mjs) · [`verify-chain.mjs`](web/scripts/verify-chain.mjs) |
 | Difícil | **Conta inteligente com passkey:** endereço previsível, operação só com a assinatura da dona | ✔ | [`LinaAccount.execute`](web/contracts/LinaAccount.sol) · [`LinaAccountFactory`](web/contracts/LinaAccountFactory.sol) · [conta criada](https://sepolia.etherscan.io/tx/0x2eeedcfa774bdf5df432d9bb98fb7a08e60dd7cc90047d155d08dcbe35d7d493) · [transferência assinada](https://sepolia.etherscan.io/tx/0x872a040979562c4e7da912356417e61b53b99cd7c35fdf9bffa9753e7167d915) |
 | Difícil | **Gás patrocinado:** a Lina paga a taxa de rede e registra cada custo num livro no banco; a pessoa não paga nada | ✔ | Relayer e livro `gas_sponsorship` · [livro de gás medido](docs/CONTRATOS.md#prova-na-sepolia) |
 | Difícil | **Recuperação por guardiões:** janela de segurança, cancelamento pela dona, mesma conta e mesmo saldo | ✔ | [`startRecovery` / `finalizeRecovery`](web/contracts/LinaAccount.sol) · [início](https://sepolia.etherscan.io/tx/0x9dd1a5bc11ac470d634d85bccd5a80da5bec3385af482e978541cfd3a90714ec) · [finalização](https://sepolia.etherscan.io/tx/0xf688ab4692eda7232b4543b0248865834d80a7b83d3836f46b20e92fd41ef076) |
@@ -86,7 +86,7 @@ Escopo oficial: [catálogo D-8, pp. 22–24](https://www.hacklabglina.com/assets
 ```mermaid
 flowchart TD
     U["📱 Luiza<br/>web ou Android"] -- "assina com passkey" --> API["API Lina<br/>Next.js"]
-    B["🏦 Banco Aurora<br/>Pix"] -- "Pix recebido" --> API
+    B["🏦 Banco Aurora<br/>Pix"] -- "webhook Pix<br/>assinado (HMAC)" --> API
     API --> DB[("Postgres · Neon<br/>pedidos, Pix,<br/>auditoria, gás")]
     API --> R["Relayer<br/>Lina paga o gás"]
     subgraph S["Ethereum Sepolia · registro público"]
@@ -117,6 +117,7 @@ Cada promessa deste README tem um script. Os de jornada rodam contra a demo publ
 | Script | O que prova |
 |---|---|
 | [`verify.mjs`](web/scripts/verify.mjs) | Jornada completa: Pix sem confirmação não emite, confirmações concorrentes emitem uma vez, registro ocupado responde “tente de novo” e o mesmo pedido é retomado, resgate parcial e idempotente |
+| [`verify-pix-webhook.mjs`](web/scripts/verify-pix-webhook.mjs) | O Pix só é confirmado pelo webhook assinado do Banco Aurora: sem assinatura, outro segredo, corpo alterado ou assinatura vencida dão 401; valor diferente dá 409; 6 entregas simultâneas do mesmo pagamento aplicam 1; webhook repetido após o registro não emite de novo |
 | [`verify-abandon.mjs`](web/scripts/verify-abandon.mjs) | Conexão cortada durante “Consultando o registro” (app fechado): o pedido continua salvo e a nova consulta registra uma única vez, sem novo Pix |
 | [`verify-chain.mjs`](web/scripts/verify-chain.mjs) | Na Sepolia: saldo após emissão, transferência única sob confirmação concorrente e uma única queima no resgate, com conferência da oferta total |
 | [`verify-passkey.mjs`](web/scripts/verify-passkey.mjs) | Assinatura obrigatória; reuso, outra quantidade, outra operação, outra origem e outra sessão recusados |
@@ -140,7 +141,7 @@ A arquitetura já é a de produção; o que muda são as integrações.
 
 | Na demo | Em produção |
 |---|---|
-| Pix no Banco Aurora (fictício), com estados e retomada reais | PSP Pix com webhook de confirmação |
+| Pix no Banco Aurora (fictício), confirmado por webhook assinado e idempotente | Trocar o Banco Aurora por um PSP Pix real: o webhook já existe |
 | Cotas fictícias com NAV publicado pelo emissor | Fundo real de Treasuries via parceiro emissor |
 | Ethereum Sepolia | Rede principal ou L2 escolhida com o parceiro |
 | Perfis prontos assinados por chave de demonstração; passkey do aparelho em “Criar minha carteira” | Passkey do aparelho para todos, com reentrada em outro aparelho |

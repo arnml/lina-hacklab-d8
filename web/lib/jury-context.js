@@ -16,6 +16,7 @@ Lina: projeto do desafio D-8 “Do Pix à cota em 60 segundos”, Hacklab Glina 
 Pix aguardando → Pix recebido → cotas registradas. O saldo só sobe depois do registro. O resgate mostra quantidade, valor estimado e destino antes da assinatura, e o Pix do resgate só sai depois de a Lina conferir o evento Redeemed no registro público. O Banco Aurora é um banco fictício para mostrar o Pix saindo e chegando.
 
 ## Falhas provadas por script (web/scripts)
+- Pix confirmado por webhook: o Banco Aurora (fictício) envia um evento pix.received assinado com HMAC-SHA256 para /api/pix/webhook; a Lina confere assinatura (vale 5 minutos), pedido e valor. O mesmo pagamento entregue várias vezes, até ao mesmo tempo, aplica uma vez (verify-pix-webhook.mjs).
 - Pix sem confirmação não emite cotas (verify.mjs).
 - Rede indisponível ou app fechado em “Consultando o registro”: o mesmo pedido é retomado, sem novo Pix, e registra uma única vez (verify.mjs, verify-abandon.mjs).
 - Confirmação duplicada ou concorrente: uma única emissão; o contrato também recusa emitir duas vezes o mesmo pedido (verify.mjs, verify-chain.mjs).
@@ -28,14 +29,14 @@ measure-time.mjs contra a demo publicada, 4/12/2026, 3 execuções: mediana 14,5
 
 ## Níveis do catálogo
 - Fácil: compra com Pix simulado, estados distintos, recibo, resgate com quantidade, valor e destino.
-- Médio: emissão funcional na Sepolia, uma vez por pedido, com recibo verificável no Etherscan.
+- Médio: Pix confirmado por webhook assinado e idempotente; emissão funcional na Sepolia, uma vez por pedido, com recibo verificável no Etherscan.
 - Difícil: conta inteligente com passkey; gás patrocinado por um relayer da Lina com livro gas_sponsorship; recuperação por pessoa de confiança com janela de segurança e cancelamento; limite diário no contrato; ponte com custódia (Pix só depois do evento on-chain).
 
 ## O que é real
 Emissão e baixa de cotas em contratos reais na Sepolia, com transações conferíveis no Etherscan; conta inteligente por pessoa; passkey real (WebAuthn) em “Criar minha carteira”; estados do pedido, sessão, retomada e idempotência reais no Postgres; gás pago de verdade pelo relayer da Lina e registrado no livro; trilha de auditoria encadeada.
 
 ## O que é simulado (limites honestos)
-Pix simulado (nenhum dinheiro circula); cotas fictícias; Sepolia é rede de teste; os perfis prontos “Entrar como Luiza” são assinados por uma chave de demonstração no servidor, para a banca entrar sem cadastro (a passkey real está em “Criar minha carteira”); contratos sem auditoria externa. Próximos passos: PSP Pix com webhook, parceiro emissor regulado, rede principal ou L2, paymaster ERC-4337, liquidação atômica (DvP), auditoria.
+Pix simulado (nenhum dinheiro circula); cotas fictícias; Sepolia é rede de teste; os perfis prontos “Entrar como Luiza” são assinados por uma chave de demonstração no servidor, para a banca entrar sem cadastro (a passkey real está em “Criar minha carteira”); contratos sem auditoria externa. Próximos passos: PSP Pix real no webhook que já existe, parceiro emissor regulado, rede principal ou L2, paymaster ERC-4337, liquidação atômica (DvP), auditoria.
 
 ## Uso de IA
 - Desenvolvimento: especificações escritas pelo time. Código, testes e documentos feitos com apoio do Claude (Anthropic) e de modelos da OpenAI, sob direção e revisão do time.
