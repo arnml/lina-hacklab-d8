@@ -2,13 +2,14 @@
 
 **Investir no Tesouro americano tão fácil quanto mandar um Pix.**
 
-Do Pix à cota registrada em **14,5 segundos**. Sem senha, sem 12 palavras secretas, sem taxa de rede. Desafio D-8 “Do Pix à cota em 60 segundos” · Hacklab Glina 2026 · **níveis Fácil, Médio e Difícil entregues**.
-
-### [▶ Abrir demo](https://linahacklabd8.vercel.app) · [Ver vídeo (2 min 26 s)](https://drive.google.com/drive/folders/1K3ZwmGbkmJFrf1KxaMcgcyK8CAI9qv2T?usp=sharing) · [Conferir uma emissão no Etherscan](https://sepolia.etherscan.io/tx/0x67ecd02fb7ca904a83a2ef5281c68707e6f173a9ff951f5c164ac60b0076e2f0)
-
 [![Build web](https://github.com/arnml/lina-hacklab-d8/actions/workflows/web-build.yml/badge.svg?branch=main)](https://github.com/arnml/lina-hacklab-d8/actions/workflows/web-build.yml)
 [![Build Android](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml/badge.svg?branch=main)](https://github.com/arnml/lina-hacklab-d8/actions/workflows/android-apk.yml)
 [![Licença CC BY 4.0](https://img.shields.io/badge/licen%C3%A7a-CC%20BY%204.0-174d42)](#créditos-e-licença)
+
+Do Pix à cota registrada em **14,5 segundos**. Sem senha, sem 12 palavras secretas, sem taxa de rede. Desafio D-8 “Do Pix à cota em 60 segundos” · Hacklab Glina 2026 · **níveis Fácil, Médio e Difícil entregues**.
+
+[Abrir demo](https://linahacklabd8.vercel.app) | [Ver vídeo (2 min 26 s)](https://drive.google.com/drive/folders/1K3ZwmGbkmJFrf1KxaMcgcyK8CAI9qv2T?usp=sharing) | 
+[Conferir uma emissão no Etherscan](https://sepolia.etherscan.io/tx/0x67ecd02fb7ca904a83a2ef5281c68707e6f173a9ff951f5c164ac60b0076e2f0)
 
 ![Demo web da Lina: recibo da compra no telefone e, ao lado, o chat “Como foi feito?” respondendo à banca](docs/img/demo-banca.png)
 
